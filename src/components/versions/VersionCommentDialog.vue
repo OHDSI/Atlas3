@@ -62,6 +62,7 @@ import { updateVersion as updateConceptSetVersion } from '@/services/concept-set
 import { updatePathwayVersion } from '@/services/pathway-versions.service'
 import { updateIncidenceRateVersion } from '@/services/incidence-rate-versions.service'
 import { updateVersion as updateCharacterizationVersion } from '@/services/characterization-versions.service'
+import { updateReusableVersion } from '@/services/reusable-versions.service'
 
 // Props
 const props = defineProps<{
@@ -136,7 +137,13 @@ const updateVersionAPI =
             })
         : props.assetType === 'characterization'
           ? updateCharacterizationVersion
-          : updateConceptSetVersion
+          : props.assetType === 'reusable'
+            ? (id: number, version: number, payload: CommentUpdatePayload) =>
+                updateReusableVersion(id, version, {
+                  comment: payload.comment,
+                  archived: payload.archived,
+                })
+            : updateConceptSetVersion
 
 /**
  * Handle save button click

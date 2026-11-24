@@ -28,12 +28,14 @@ const copyConceptSet = vi.fn()
 const copyPathway = vi.fn()
 const copyIR = vi.fn()
 const copyCharacterization = vi.fn()
+const copyReusable = vi.fn()
 const getPathwayVersions = vi.fn()
 const saveCohortPreview = vi.fn()
 const saveConceptSetPreview = vi.fn()
 const savePathwayPreview = vi.fn()
 const saveIRPreview = vi.fn()
 const saveCharacterizationPreview = vi.fn()
+const saveReusablePreview = vi.fn()
 
 vi.mock('@/services/cohort-definition-versions.service', () => ({
   getVersions: vi.fn().mockResolvedValue([]),
@@ -62,6 +64,12 @@ vi.mock('@/services/characterization-versions.service', () => ({
   copyVersion: (...args: unknown[]) => copyCharacterization(...args),
 }))
 
+vi.mock('@/services/reusable-versions.service', () => ({
+  getReusableVersions: vi.fn().mockResolvedValue([]),
+  updateReusableVersion: vi.fn(),
+  copyReusableVersion: (...args: unknown[]) => copyReusable(...args),
+}))
+
 vi.mock('@/stores/cohort', () => ({
   useCohortStore: () => ({ savePreviewAsCurrent: saveCohortPreview }),
 }))
@@ -76,6 +84,9 @@ vi.mock('@/stores/incidence-rate', () => ({
 }))
 vi.mock('@/stores/characterization', () => ({
   useCharacterizationStore: () => ({ savePreviewAsCurrent: saveCharacterizationPreview }),
+}))
+vi.mock('@/stores/reusable', () => ({
+  useReusableStore: () => ({ savePreviewAsCurrent: saveReusablePreview }),
 }))
 
 const VersionsTableStub = defineComponent({
@@ -142,6 +153,7 @@ const copyServices = {
   'pathway-analysis': copyPathway,
   ir: copyIR,
   characterization: copyCharacterization,
+  reusable: copyReusable,
 } as const
 
 async function flushAsync() {
@@ -158,12 +170,14 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     copyPathway.mockResolvedValue({ id: 103 })
     copyIR.mockResolvedValue({ id: 104 })
     copyCharacterization.mockResolvedValue({ id: 105 })
+    copyReusable.mockResolvedValue({ id: 106 })
     getPathwayVersions.mockResolvedValue([])
     saveCohortPreview.mockResolvedValue(true)
     saveConceptSetPreview.mockResolvedValue(true)
     savePathwayPreview.mockResolvedValue(true)
     saveIRPreview.mockResolvedValue(true)
     saveCharacterizationPreview.mockResolvedValue(true)
+    saveReusablePreview.mockResolvedValue(true)
   })
 
   for (const assetType of Object.keys(copyServices) as (keyof typeof copyServices)[]) {
@@ -319,6 +333,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
       ['pathway-analysis', savePathwayPreview, 'danger'],
       ['ir', saveIRPreview, 'danger'],
       ['characterization', saveCharacterizationPreview, 'success'],
+      ['reusable', saveReusablePreview, 'success'],
     ]
 
     for (const [assetType, save, severity] of cases) {
