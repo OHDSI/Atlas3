@@ -46,6 +46,7 @@ import { copyVersion as copyConceptSetVersion } from '@/services/concept-set-ver
 import { copyPathwayVersion } from '@/services/pathway-versions.service'
 import { copyIncidenceRateVersion } from '@/services/incidence-rate-versions.service'
 import { copyVersion as copyCharacterizationVersion } from '@/services/characterization-versions.service'
+import { copyReusableVersion } from '@/services/reusable-versions.service'
 import { ASSET_ROUTE_SEGMENT, ASSET_DETAIL_ROUTE_SEGMENT } from './types'
 import type { VersionsConfig, VersionsTableItem, Version } from './types'
 
@@ -81,6 +82,7 @@ const COPY_VERSION_API: Record<
   'pathway-analysis': copyPathwayVersion,
   ir: copyIncidenceRateVersion,
   characterization: copyCharacterizationVersion,
+  reusable: copyReusableVersion,
 }
 const copyVersionAPI = COPY_VERSION_API[props.config.assetType]
 
