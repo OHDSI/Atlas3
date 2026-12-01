@@ -679,13 +679,21 @@
         selectable
         class="mt-4"
       />
+
+      <SourceCodeStandardMappings
+        v-model:target="sourceCodeImportTarget"
+        :sources="filteredSourceCodeConcepts"
+        :standards-by-source="sourceCodeStandardsBySource"
+        :loading="sourceCodeMappingsLoading"
+        :failed="sourceCodeMappingsFailed"
+      />
     </template>
 
     <template #actions>
       <ConceptAddOptions
         v-if="sourceCodeResolved.length"
         v-model="sourceCodeAddFlags"
-        :selected-count="sourceCodeSelectedIds.length"
+        :selected-count="sourceCodeConceptsToAdd.length"
         :disabled="sourceCodeResolving"
         data-testid="source-code-add-options"
         @add="applySourceCodeConcepts"
@@ -892,15 +900,19 @@ import CompareTab from './CompareTab.vue'
 import ConceptSetOptimizeDialog from './ConceptSetOptimizeDialog.vue'
 import ConceptDetailContent from './detail/ConceptDetailContent.vue'
 import ConceptAddOptions from './ConceptAddOptions.vue'
+import SourceCodeStandardMappings from './SourceCodeStandardMappings.vue'
 import { AtlasAlert, AtlasButton, AtlasBadge, AtlasChip, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSideSheet, AtlasTab, AtlasTabs, AtlasTextField, AtlasTooltip } from '@/components/ui'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import { getVersions as getConceptSetVersions } from '@/services/concept-set-versions.service'
-import { getConceptsByIds, getConceptsBySourceCodes } from '@/services/concept-search.service'
+import { getConceptsByIds, getConceptsBySourceCodes, getStandardConceptMappings } from '@/services/concept-search.service'
 import { useWebAPIStore } from '@/stores/webapi'
 import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
 import {
   parsePastedIds,
   parsePastedSourceCodes,
+  indexStandardConceptsBySource,
+  conceptsForImportTarget,
+  type SourceCodeImportTarget,
   parseConceptSetJson,
 } from './concept-set-import'
 import { conceptSetItemToExpressionItem } from '@/utils/api-mappers'
@@ -1071,6 +1083,19 @@ const {
   setTextFilter: setSourceCodeTextFilter,
   clearFilters: clearSourceCodeFilters,
 } = useConceptFacets(sourceCodeResolved, sourceCodeFilterFacets)
+const sourceCodeStandardsBySource = ref<Map<number, Concept[]>>(new Map())
+const sourceCodeMappingsLoading = ref(false)
+const sourceCodeMappingsFailed = ref(false)
+const sourceCodeImportTarget = ref<SourceCodeImportTarget>('source')
+let sourceCodeMappingsRequest = 0
+const sourceCodeConceptsToAdd = computed(() => {
+  const selectedIds = new Set(sourceCodeSelectedIds.value)
+  return conceptsForImportTarget(
+    sourceCodeResolved.value.filter(concept => selectedIds.has(concept.conceptId)),
+    sourceCodeStandardsBySource.value,
+    sourceCodeImportTarget.value
+  )
+})
 
 // Import by JSON dialog state.
 const showJsonDialog = ref(false)
@@ -1666,8 +1691,42 @@ watch(sourceCodeInput, () => {
       includeMapped: false,
     }
     clearSourceCodeFilters()
+    resetSourceCodeMappings()
   }
 })
+
+function resetSourceCodeMappings() {
+  sourceCodeMappingsRequest++
+  sourceCodeStandardsBySource.value = new Map()
+  sourceCodeMappingsLoading.value = false
+  sourceCodeMappingsFailed.value = false
+  sourceCodeImportTarget.value = 'source'
+}
+
+// A failed mapping lookup must not block the import: the source concepts stay
+// addable and the dialog reports that the mappings are unavailable.
+async function loadSourceCodeMappings(concepts: Concept[]) {
+  resetSourceCodeMappings()
+  if (concepts.length === 0) return
+  const request = sourceCodeMappingsRequest
+  sourceCodeMappingsLoading.value = true
+  try {
+    const mappings = await getStandardConceptMappings(
+      sourceKey.value,
+      concepts.map(concept => concept.conceptId)
+    )
+    if (request !== sourceCodeMappingsRequest) return
+    sourceCodeStandardsBySource.value = indexStandardConceptsBySource(mappings)
+  } catch (err) {
+    if (request !== sourceCodeMappingsRequest) return
+    logger.error('ConceptSetEditor', 'Failed to resolve standard concept mappings', err)
+    sourceCodeMappingsFailed.value = true
+  } finally {
+    if (request === sourceCodeMappingsRequest) {
+      sourceCodeMappingsLoading.value = false
+    }
+  }
+}
 
 async function resolvePastedSourceCodes() {
   const codes = parsePastedSourceCodes(sourceCodeInput.value)
@@ -1699,14 +1758,11 @@ async function resolvePastedSourceCodes() {
   } finally {
     sourceCodeResolving.value = false
   }
+  await loadSourceCodeMappings(sourceCodeResolved.value)
 }
 
 function applySourceCodeConcepts() {
-  const selectedIds = new Set(sourceCodeSelectedIds.value)
-  applyConceptsToSet(
-    sourceCodeResolved.value.filter(concept => selectedIds.has(concept.conceptId)),
-    sourceCodeAddFlags.value
-  )
+  applyConceptsToSet(sourceCodeConceptsToAdd.value, sourceCodeAddFlags.value)
   closeSourceCodeDialog()
 }
 
@@ -1718,6 +1774,7 @@ function closeSourceCodeDialog() {
   sourceCodeSelectedIds.value = []
   clearSourceCodeFilters()
   sourceCodeResolving.value = false
+  resetSourceCodeMappings()
 }
 
 // ============================================================================

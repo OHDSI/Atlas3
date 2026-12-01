@@ -24,7 +24,12 @@ vi.mock('@/composables/useI18n', async () => {
 
 vi.mock('@/services/concept-search.service', async importOriginal => {
   const actual = await importOriginal<typeof import('@/services/concept-search.service')>()
-  return { ...actual, getConceptsByIds: vi.fn(), getConceptsBySourceCodes: vi.fn() }
+  return {
+    ...actual,
+    getConceptsByIds: vi.fn(),
+    getConceptsBySourceCodes: vi.fn(),
+    getStandardConceptMappings: vi.fn().mockResolvedValue([]),
+  }
 })
 
 vi.mock('@/services/concept-set-versions.service', async importOriginal => {

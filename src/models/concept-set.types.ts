@@ -63,6 +63,20 @@ export const MappedSourceCodeResponseSchema = z.array(
 
 export type ConceptSearchResponse = z.infer<typeof ConceptSearchResponseSchema>
 
+// related-standard returns each standard concept once, with the ids of the
+// requested concepts that map to it. Some WebAPI builds serialise those ids as
+// strings (the SQL casts them to VARCHAR), hence the coercion.
+export const RelatedStandardResponseSchema = z.array(
+  CirceConceptSchema.extend({
+    mapped_from: z.array(z.coerce.number()).nullish(),
+  })
+)
+
+export interface StandardConceptMapping {
+  concept: Concept
+  mappedFromIds: number[]
+}
+
 // WebAPI RecommendedConcept extends the circe Concept, which has no validity dates.
 export const RecommendedConceptSchema = ConceptSearchResponseItemSchema.extend({
   VALID_START_DATE: z.number().optional(),

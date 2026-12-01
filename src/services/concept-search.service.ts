@@ -5,11 +5,13 @@
 import {
   ConceptSearchResponseSchema,
   MappedSourceCodeResponseSchema,
+  RelatedStandardResponseSchema,
   RecommendedConceptsResponseSchema,
   ComparisonResultSchema,
   type Concept,
   type ComparisonResultItem,
   type ConceptSetExpression,
+  type StandardConceptMapping,
 } from '@/models/concept-set.types'
 import { mapConceptFromAPI, mapComparisonItemFromAPI } from '@/utils/api-mappers'
 import { logger } from '@/utils/logger'
@@ -199,6 +201,42 @@ export async function getMappedSourceCodes(
       DOMAIN_ID: item.DOMAIN_ID ?? '',
     })
   )
+}
+
+/**
+ * Resolve the *standard* concepts a set of (usually non-standard) concept IDs
+ * map to, the reverse direction of getMappedSourceCodes. Uses
+ * `POST /vocabulary/{sourceKey}/related-standard`, which follows the valid
+ * 'Maps to' relationships and reports, per standard concept, which of the
+ * requested IDs map to it.
+ */
+export async function getStandardConceptMappings(
+  sourceKey: string,
+  conceptIds: number[],
+  signal?: AbortSignal,
+): Promise<StandardConceptMapping[]> {
+  if (!sourceKey || sourceKey.trim() === '' || sourceKey === 'null' || sourceKey === 'undefined') {
+    throw new Error('Invalid vocabulary source. Please select a valid source in Configuration.')
+  }
+
+  if (conceptIds.length === 0) return []
+
+  const raw = await httpPostRead<unknown>(
+    `/vocabulary/${sourceKey}/related-standard`,
+    conceptIds,
+    { signal },
+  )
+
+  const parsed = RelatedStandardResponseSchema.safeParse(raw)
+  if (!parsed.success) {
+    logger.error('ConceptSearch', 'related-standard validation error', parsed.error)
+    throw new Error('Invalid standard concept mapping response format')
+  }
+
+  return parsed.data.map(({ mapped_from, ...concept }) => ({
+    concept: mapConceptFromAPI(concept),
+    mappedFromIds: mapped_from ?? [],
+  }))
 }
 
 export async function getConceptRecordCounts(

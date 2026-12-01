@@ -3,7 +3,7 @@
  * codes / Paste JSON). Kept framework-free so they can be unit-tested in
  * isolation from the Vue component.
  */
-import type { ConceptSetItem } from '@/models/concept-set.types'
+import type { Concept, ConceptSetItem, StandardConceptMapping } from '@/models/concept-set.types'
 import { mapConceptSetFromAPI, type ConceptSetAPIExpression } from '@/utils/api-mappers'
 
 /**
@@ -121,4 +121,62 @@ export function parseConceptSetObject(raw: unknown): ParsedJsonImport {
   })
 
   return { ok: true, items: mapped.items }
+}
+
+export type SourceCodeImportTarget = 'source' | 'standard' | 'both'
+
+/**
+ * Index standard-concept mappings by the source concept they were mapped from.
+ * A source concept that maps to several standard concepts lists each once, in
+ * the order the mappings arrived.
+ */
+export function indexStandardConceptsBySource(
+  mappings: StandardConceptMapping[]
+): Map<number, Concept[]> {
+  const bySource = new Map<number, Concept[]>()
+  for (const { concept, mappedFromIds } of mappings) {
+    for (const sourceId of new Set(mappedFromIds)) {
+      const standards = bySource.get(sourceId) ?? []
+      if (!standards.some(existing => existing.conceptId === concept.conceptId)) {
+        standards.push(concept)
+      }
+      bySource.set(sourceId, standards)
+    }
+  }
+  return bySource
+}
+
+/**
+ * The distinct standard concepts the given source concepts map to, in source
+ * order. Source concepts without a mapping contribute nothing.
+ */
+export function collectStandardConcepts(
+  sources: Concept[],
+  standardsBySource: Map<number, Concept[]>
+): Concept[] {
+  return dedupeConcepts(sources.flatMap(source => standardsBySource.get(source.conceptId) ?? []))
+}
+
+/**
+ * The concepts an import adds for the chosen target. 'both' lists the source
+ * concepts first and never repeats a concept, so a pasted code that is itself
+ * standard (and therefore maps to itself) is added once.
+ */
+export function conceptsForImportTarget(
+  sources: Concept[],
+  standardsBySource: Map<number, Concept[]>,
+  target: SourceCodeImportTarget
+): Concept[] {
+  if (target === 'source') return dedupeConcepts(sources)
+  const standards = collectStandardConcepts(sources, standardsBySource)
+  return target === 'standard' ? standards : dedupeConcepts([...sources, ...standards])
+}
+
+function dedupeConcepts(concepts: Concept[]): Concept[] {
+  const seen = new Set<number>()
+  return concepts.filter(concept => {
+    if (seen.has(concept.conceptId)) return false
+    seen.add(concept.conceptId)
+    return true
+  })
 }
