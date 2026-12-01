@@ -12,6 +12,7 @@ import type {
 } from '@/components/generation/DataSourceRunTable.vue'
 import { useAuthStore } from '@/stores/auth'
 import { emptyEntityAccess } from '@/models/auth.types'
+import { getAuthConfig, setAuthConfig } from '@/config/auth.config'
 
 const vuetify = createVuetify({ components, directives })
 
@@ -47,6 +48,7 @@ function mountTable(props: Partial<{
   runDisabledReason: string
   noSourcesText: string
   selectedExecutionId: number | string | null
+  onRunMany: (sourceKeys: string[]) => void
 }> = {}) {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -192,6 +194,185 @@ describe('DataSourceRunTable', () => {
     const btn = w.find('[data-testid="run-btn-CCAE"]')
     expect(btn.attributes('disabled')).toBeDefined()
     expect(w.text()).toContain('Save the design first')
+  })
+})
+
+describe('DataSourceRunTable bulk runs', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  const runSelected = '[data-testid="ds-run-table-run-selected"]'
+  const rerunAll = '[data-testid="ds-run-table-rerun-all"]'
+
+  function checkbox(w: ReturnType<typeof mountTable>, testId: string) {
+    const el = w.find(`[data-testid="${testId}"]`)
+    return el.element.tagName === 'INPUT' ? el : el.find('input')
+  }
+
+  function rowCheckbox(w: ReturnType<typeof mountTable>, sourceKey: string) {
+    return checkbox(w, `ds-run-table-select-${sourceKey}`)
+  }
+
+  function isDisabled(w: ReturnType<typeof mountTable>, selector: string) {
+    return w.find(selector).attributes('disabled') !== undefined
+  }
+
+  it('labels each checkbox with the data source it selects', () => {
+    const w = mountTable()
+    expect(rowCheckbox(w, 'MDCD').attributes('aria-label')).toBe('Select data source Medicaid')
+    expect(checkbox(w, 'ds-run-table-select-all').attributes('aria-label')).toBe('Select all data sources')
+  })
+
+  it('keeps the run selected button disabled until a source is selected', async () => {
+    const w = mountTable()
+    expect(isDisabled(w, runSelected)).toBe(true)
+    expect(w.find(runSelected).text()).toContain('(0)')
+
+    await rowCheckbox(w, 'MDCD').setValue(true)
+    expect(isDisabled(w, runSelected)).toBe(false)
+    expect(w.find(runSelected).text()).toContain('(1)')
+  })
+
+  it('emits run once per selected source and clears the selection', async () => {
+    const w = mountTable()
+    await rowCheckbox(w, 'CCAE').setValue(true)
+    await rowCheckbox(w, 'OPTUM').setValue(true)
+    await w.find(runSelected).trigger('click')
+
+    expect(w.emitted('run')).toEqual([['CCAE'], ['OPTUM']])
+    expect((rowCheckbox(w, 'CCAE').element as HTMLInputElement).checked).toBe(false)
+    expect((rowCheckbox(w, 'OPTUM').element as HTMLInputElement).checked).toBe(false)
+    expect(isDisabled(w, runSelected)).toBe(true)
+  })
+
+  it('hands the whole batch to a run-many listener instead of emitting run', async () => {
+    const onRunMany = vi.fn()
+    const w = mountTable({ onRunMany })
+    await rowCheckbox(w, 'CCAE').setValue(true)
+    await rowCheckbox(w, 'MDCD').setValue(true)
+    await w.find(runSelected).trigger('click')
+
+    expect(onRunMany).toHaveBeenCalledTimes(1)
+    expect(onRunMany).toHaveBeenCalledWith(['CCAE', 'MDCD'])
+    expect(w.emitted('run')).toBeUndefined()
+  })
+
+  it('select-all only touches the rows left by the filter', async () => {
+    const w = mountTable()
+    await rowCheckbox(w, 'CCAE').setValue(true)
+    await w.find('[data-testid="ds-run-table-filter"] input').setValue('medicaid')
+    await checkbox(w, 'ds-run-table-select-all').setValue(true)
+    await w.find('[data-testid="ds-run-table-filter"] input').setValue('')
+
+    expect((rowCheckbox(w, 'CCAE').element as HTMLInputElement).checked).toBe(true)
+    expect((rowCheckbox(w, 'MDCD').element as HTMLInputElement).checked).toBe(true)
+    expect((rowCheckbox(w, 'OPTUM').element as HTMLInputElement).checked).toBe(false)
+
+    await w.find('[data-testid="ds-run-table-filter"] input').setValue('medicaid')
+    await checkbox(w, 'ds-run-table-select-all').setValue(false)
+    await w.find('[data-testid="ds-run-table-filter"] input').setValue('')
+    await w.find(runSelected).trigger('click')
+    expect(w.emitted('run')).toEqual([['CCAE']])
+  })
+
+  it('select-all selects every runnable row and skips running ones', async () => {
+    const w = mountTable({
+      executions: [exec({ id: 7, sourceKey: 'MDCD', status: 'RUNNING' })],
+    })
+    expect(rowCheckbox(w, 'MDCD').attributes('disabled')).toBeDefined()
+
+    await checkbox(w, 'ds-run-table-select-all').setValue(true)
+    expect(w.find(runSelected).text()).toContain('(2)')
+    await w.find(runSelected).trigger('click')
+    expect(w.emitted('run')).toEqual([['CCAE'], ['OPTUM']])
+  })
+
+  it('drops a selected source from the selection once it starts running', async () => {
+    const w = mountTable()
+    await rowCheckbox(w, 'CCAE').setValue(true)
+    await rowCheckbox(w, 'MDCD').setValue(true)
+    await w.setProps({ executions: [exec({ id: 7, sourceKey: 'CCAE', status: 'PENDING' })] })
+    expect(w.find(runSelected).text()).toContain('(1)')
+
+    await w.setProps({ executions: [exec({ id: 7, sourceKey: 'CCAE', status: 'COMPLETED' })] })
+    expect(w.find(runSelected).text()).toContain('(1)')
+    expect((rowCheckbox(w, 'CCAE').element as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('rerun all starts every source that has run before, except running ones', async () => {
+    const w = mountTable({
+      executions: [
+        exec({ id: 1, sourceKey: 'CCAE', status: 'COMPLETED' }),
+        exec({ id: 2, sourceKey: 'MDCD', status: 'FAILED' }),
+        exec({ id: 3, sourceKey: 'MDCD', status: 'RUNNING', startTime: 1_700_000_100_000 }),
+        exec({ id: 4, sourceKey: 'OPTUM', status: 'CANCELED' }),
+      ],
+    })
+    expect(w.find(rerunAll).text()).toContain('(2)')
+    await w.find(rerunAll).trigger('click')
+    expect(w.emitted('run')).toEqual([['CCAE'], ['OPTUM']])
+  })
+
+  it('rerun all ignores the filter and is disabled when nothing has run', async () => {
+    const none = mountTable()
+    expect(isDisabled(none, rerunAll)).toBe(true)
+
+    const w = mountTable({
+      executions: [
+        exec({ id: 1, sourceKey: 'CCAE' }),
+        exec({ id: 2, sourceKey: 'OPTUM' }),
+      ],
+    })
+    await w.find('[data-testid="ds-run-table-filter"] input').setValue('optum')
+    await w.find(rerunAll).trigger('click')
+    expect(w.emitted('run')).toEqual([['CCAE'], ['OPTUM']])
+  })
+
+  it('disables selection and both bulk buttons when runDisabled is set', () => {
+    const w = mountTable({
+      executions: [exec({ id: 1, sourceKey: 'CCAE' })],
+      runDisabled: true,
+      runDisabledReason: 'Save the design first',
+    })
+    expect(isDisabled(w, runSelected)).toBe(true)
+    expect(isDisabled(w, rerunAll)).toBe(true)
+    expect(rowCheckbox(w, 'CCAE').attributes('disabled')).toBeDefined()
+    expect(checkbox(w, 'ds-run-table-select-all').attributes('disabled')).toBeDefined()
+  })
+
+  it('does not offer sources the user cannot write to', async () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const authStore = useAuthStore()
+    authStore.setUser({
+      login: 'reader',
+      displayName: 'reader',
+      permissionIdx: {},
+      entityAccess: { ...emptyEntityAccess(), source: { '1': ['WRITE'], '2': ['READ'] } },
+    })
+    const authEnabled = getAuthConfig().userAuthenticationEnabled
+    setAuthConfig({ userAuthenticationEnabled: true })
+    try {
+      const w = mount(DataSourceRunTable, {
+        global: { plugins: [vuetify, pinia] },
+        props: {
+          sources: [
+            { sourceId: 1, sourceKey: 'CCAE', sourceName: 'Truven CCAE' },
+            { sourceId: 2, sourceKey: 'MDCD', sourceName: 'Medicaid' },
+          ],
+          executions: [
+            exec({ id: 1, sourceKey: 'CCAE' }),
+            exec({ id: 2, sourceKey: 'MDCD' }),
+          ],
+        },
+      })
+
+      expect(rowCheckbox(w, 'CCAE').attributes('disabled')).toBeUndefined()
+      expect(rowCheckbox(w, 'MDCD').attributes('disabled')).toBeDefined()
+      await w.find(rerunAll).trigger('click')
+      expect(w.emitted('run')).toEqual([['CCAE']])
+    } finally {
+      setAuthConfig({ userAuthenticationEnabled: authEnabled })
+    }
   })
 })
 

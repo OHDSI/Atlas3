@@ -49,6 +49,7 @@
           :run-disabled-reason="runDisabledReason"
           data-testid="char-workbench-run-table"
           @run="handleRun"
+          @run-many="handleRunMany"
           @cancel="handleCancel"
           @select-result="onSelectHistoryExecution"
           @show-history="handleShowHistory"
@@ -545,16 +546,31 @@ onBeforeUnmount(() => {
   store.dispose()
 })
 
-async function handleRun(sourceKey: string): Promise<void> {
-  if (props.characterizationId == null) return
+async function startRun(sourceKey: string): Promise<CharacterizationExecution | null> {
+  if (props.characterizationId == null) return null
   try {
     const exec = await store.runExecution(props.characterizationId, sourceKey)
-    if (exec) onRunStarted(exec)
+    if (exec) pollRun(exec)
+    return exec
   } catch (err) {
     logger.error('CharacterizationWorkbench', 'Run failed', err)
     const msg = err instanceof Error ? err.message : tv('cc.fa.runError')
     emit('snackbar', msg, 'error')
+    return null
   }
+}
+
+async function handleRun(sourceKey: string): Promise<void> {
+  const exec = await startRun(sourceKey)
+  if (exec) showRun(exec)
+}
+
+// One navigation for the whole batch: a router.replace per started run would
+// race, leaving the canvas on whichever run happened to resolve last.
+async function handleRunMany(sourceKeys: string[]): Promise<void> {
+  const started = await Promise.all(sourceKeys.map(startRun))
+  const first = started.find(exec => exec != null)
+  if (first) showRun(first)
 }
 
 async function handleCancel(sourceKey: string): Promise<void> {
@@ -584,8 +600,11 @@ function onSelectHistoryExecution(id: number | string | undefined): void {
   void router.push({ query: { ...route.query, run: String(numericId) } })
 }
 
-function onRunStarted(exec: CharacterizationExecution): void {
+function showRun(exec: CharacterizationExecution): void {
   void router.replace({ query: { ...route.query, run: String(exec.id) } })
+}
+
+function pollRun(exec: CharacterizationExecution): void {
   store.pollExecution(exec.id, () => {
     if (props.characterizationId != null) {
       void store.loadExecutions(props.characterizationId)

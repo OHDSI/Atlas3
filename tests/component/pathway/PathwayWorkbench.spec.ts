@@ -7,7 +7,7 @@ import * as directives from 'vuetify/directives'
 import { nextTick } from 'vue'
 import PathwayWorkbench from '@/components/pathway/PathwayWorkbench.vue'
 import { usePathwayStore } from '@/stores/pathway'
-import { listPathwayExecutions } from '@/services/pathway.service'
+import { generatePathway, listPathwayExecutions } from '@/services/pathway.service'
 
 const vuetify = createVuetify({ components, directives })
 
@@ -245,6 +245,60 @@ describe('PathwayWorkbench', () => {
 
     await w.findComponent({ name: 'PreviousRunsDialog' }).vm.$emit('select', 11)
     expect(w.emitted('execution:select')?.at(-1)).toEqual([11])
+  })
+
+  it('starts a batch of sources directly and polls the list until every run has finished', async () => {
+    vi.useFakeTimers()
+    try {
+      const store = usePathwayStore()
+      store.createNewPathway()
+      if (store.currentPathway) store.currentPathway.id = 1
+      composableMocks.design.value = store.currentPathway
+      vi.mocked(generatePathway).mockImplementation(async (_id, sourceKey) => (
+        sourceKey === 's2'
+          ? { success: false, error: new Error('s2 is offline') }
+          : { success: true, data: null }
+      ) as never)
+      vi.mocked(listPathwayExecutions).mockResolvedValue({
+        success: true,
+        data: [
+          { id: 12, sourceKey: 's1', status: 'RUNNING', executionDate: Date.now() },
+          { id: 13, sourceKey: 's3', status: 'COMPLETED', executionDate: Date.now() },
+        ],
+      } as never)
+
+      const w = mount(PathwayWorkbench, {
+        props: { pathwayId: 1, selectedExecutionId: 13 },
+        global: { plugins: [vuetify], stubs: stubChildren },
+      })
+      await flushPromises()
+
+      await w.findComponent({ name: 'DataSourceRunTable' }).vm.$emit('run-many', ['s1', 's2', 's3'])
+      await flushPromises()
+
+      expect(vi.mocked(generatePathway).mock.calls).toEqual([[1, 's1'], [1, 's2'], [1, 's3']])
+      expect(composableMocks.generation.start).not.toHaveBeenCalled()
+
+      const listCalls = () => vi.mocked(listPathwayExecutions).mock.calls.length
+      const afterStart = listCalls()
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(listCalls()).toBe(afterStart + 1)
+
+      vi.mocked(listPathwayExecutions).mockResolvedValue({
+        success: true,
+        data: [
+          { id: 12, sourceKey: 's1', status: 'COMPLETED', executionDate: Date.now() },
+          { id: 13, sourceKey: 's3', status: 'COMPLETED', executionDate: Date.now() },
+        ],
+      } as never)
+      await vi.advanceTimersByTimeAsync(2000)
+      const settled = listCalls()
+      await vi.advanceTimersByTimeAsync(6000)
+      expect(listCalls()).toBe(settled)
+      w.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('selects a pathway result from the main run table eye', async () => {

@@ -49,6 +49,7 @@
           :run-disabled="!canGenerate"
           :run-disabled-reason="runDisabledReason"
           @run="onRun"
+          @run-many="onRunMany"
           @cancel="onCancel"
           @select-result="onHistorySelect"
           @show-history="onShowHistory"
@@ -138,7 +139,7 @@ import { usePathwayResults } from '@/composables/usePathwayResults'
 import { usePathwayGeneration } from '@/composables/usePathwayGeneration'
 import { usePathwayStore } from '@/stores/pathway'
 import { useDataSourcesStore } from '@/stores/datasources'
-import { listPathwayExecutions } from '@/services/pathway.service'
+import { generatePathway, listPathwayExecutions } from '@/services/pathway.service'
 import { logger } from '@/utils/logger'
 import { filterGeneratedSources } from '@/utils/generation-source-filter'
 import PathwayDesignForm from './PathwayDesignForm.vue'
@@ -165,6 +166,7 @@ import {
   maybeFetchPathwaySources,
   refreshPathwayExecutions,
   runPathwayGeneration,
+  runPathwayGenerations,
 } from './pathway-workbench-actions'
 
 const props = defineProps<{
@@ -294,38 +296,60 @@ watch(
   }
 )
 
+const LIST_POLL_MS = 2000
+const LIST_POLL_MAX = 150
+const TERMINAL_STATUSES = ['COMPLETED', 'FAILED', 'CANCELED']
+let listPollTimer: ReturnType<typeof setInterval> | null = null
+
+function stopListPolling() {
+  if (listPollTimer) {
+    clearInterval(listPollTimer)
+    listPollTimer = null
+  }
+}
+
+function pollExecutionsUntil(isSettled: () => boolean) {
+  stopListPolling()
+  let ticks = 0
+  listPollTimer = setInterval(async () => {
+    ticks += 1
+    await refreshExecutions()
+    if (isSettled() || ticks >= LIST_POLL_MAX) stopListPolling()
+  }, LIST_POLL_MS)
+}
+
+// The generation composable follows a single execution, so a batch started
+// through it would leave every run but the last without live status. Start the
+// batch directly and poll the execution list until all of it has finished.
+async function onRunMany(sourceKeys: string[]) {
+  await runPathwayGenerations({
+    pathwayId: props.pathwayId,
+    sourceKeys,
+    start: generatePathway,
+    refreshExecutions,
+    logError: (message, error) => logger.error('PathwayWorkbench', message, error),
+  })
+  pollExecutionsUntil(() =>
+    executions.value.every(execution => TERMINAL_STATUSES.includes(execution.status))
+  )
+}
+
 // A run started by the agent doesn't go through this component's generation
 // composable, so nothing was polling it: the page showed "No runs yet" until a
 // manual reload, making a perfectly good run look like it never happened. Poll
 // here until the newest execution reaches a terminal state.
-const AGENT_POLL_MS = 2000
-const AGENT_POLL_MAX = 150
-let agentPollTimer: ReturnType<typeof setInterval> | null = null
-
-function stopAgentPolling() {
-  if (agentPollTimer) {
-    clearInterval(agentPollTimer)
-    agentPollTimer = null
-  }
-}
-
 watch(
   () => pathwayStore.agentGenerationSignal,
   () => {
-    stopAgentPolling()
-    let ticks = 0
     void refreshExecutions()
-    agentPollTimer = setInterval(async () => {
-      ticks += 1
-      await refreshExecutions()
+    pollExecutionsUntil(() => {
       const latest = executions.value?.[0]
-      const terminal = latest && ['COMPLETED', 'FAILED', 'CANCELED'].includes(latest.status)
-      if (terminal || ticks >= AGENT_POLL_MAX) stopAgentPolling()
-    }, AGENT_POLL_MS)
+      return !!latest && TERMINAL_STATUSES.includes(latest.status)
+    })
   }
 )
 
-onBeforeUnmount(stopAgentPolling)
+onBeforeUnmount(stopListPolling)
 
 onMounted(async () => {
   await maybeFetchPathwaySources({
