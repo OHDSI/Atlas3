@@ -39,6 +39,7 @@ vi.mock('@/composables/usePagination', () => ({
 
 // Mock webapi services
 vi.mock('@/services/cohort-definition.service', () => ({
+  availableCohortName: vi.fn(),
   deleteCohort: vi.fn(),
   getCohortDefinition: vi.fn(),
   getCohortPrintFriendly: vi.fn(),
@@ -110,7 +111,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from '@/composables/useI18n'
 import { useCohorts } from '@/composables/useCohorts'
 import { usePagination } from '@/composables/usePagination'
-import { saveCohortDefinition } from '@/services/cohort-definition.service'
+import { availableCohortName, saveCohortDefinition } from '@/services/cohort-definition.service'
 import { createI18nMock, tr } from '../../helpers/i18n-mock'
 
 // Create mock implementations
@@ -335,5 +336,234 @@ describe('CohortsView cohort import', () => {
     wrapper.vm.importJson = '{}'
     await wrapper.vm.$nextTick()
     expect(wrapper.vm.canImport).toBe(true)
+  })
+})
+
+describe('CohortsView Strategus specification import', () => {
+  const expression = (conceptSetName: string) => ({
+    ConceptSets: [{ id: 0, name: conceptSetName, expression: { items: [] } }],
+    PrimaryCriteria: { CriteriaList: [] },
+  })
+
+  const specification = (cohortDefinitions: unknown[], extra: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      sharedResources: [{ cohortDefinitions, ...extra }],
+      moduleSpecifications: [],
+    })
+
+  const threeCohorts = () =>
+    specification([
+      { cohortId: 1, cohortName: 'Celecoxib', cohortDefinition: JSON.stringify(expression('a')) },
+      { cohortId: 2, cohortName: 'Diclofenac', cohortDefinition: JSON.stringify(expression('b')) },
+      { cohortId: 3, cohortName: 'GI bleed', cohortDefinition: expression('c') },
+    ])
+
+  async function mountWithJson(json: string) {
+    const wrapper = mount(CohortsView, { global: { plugins: [vuetify] } })
+    wrapper.vm.handleImportCohort()
+    wrapper.vm.importJson = json
+    await wrapper.vm.$nextTick()
+    // Discards the list load on mount so assertions only see refreshes after an import.
+    mockFetchCohorts.mockClear()
+    return wrapper
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    setActivePinia(createPinia())
+    vi.mocked(availableCohortName).mockImplementation(async (name: string) => name)
+    let nextId = 100
+    vi.mocked(saveCohortDefinition).mockImplementation(async cohort => ({
+      success: true,
+      data: { id: nextId++, name: cohort.name },
+    }))
+  })
+
+  it('lists the embedded cohorts with all of them selected and no name required', async () => {
+    const wrapper = await mountWithJson(threeCohorts())
+
+    expect(wrapper.vm.strategus?.cohorts.map(cohort => cohort.cohortName)).toEqual([
+      'Celecoxib',
+      'Diclofenac',
+      'GI bleed',
+    ])
+    expect(wrapper.vm.strategusSelection).toEqual([true, true, true])
+    expect(wrapper.vm.importName).toBe('')
+    expect(wrapper.vm.canImport).toBe(true)
+    const list = document.body.querySelector('[data-testid="strategus-cohort-list"]')
+    expect(list?.textContent).toContain('Diclofenac')
+    expect(list?.textContent).toContain(tr('cohortDefinitions.strategus.cohortId', { id: 2 }))
+    wrapper.unmount()
+  })
+
+  it('saves every selected cohort under its own name and reports each one', async () => {
+    const wrapper = await mountWithJson(threeCohorts())
+
+    await wrapper.vm.confirmImport()
+
+    expect(vi.mocked(saveCohortDefinition).mock.calls.map(([cohort]) => cohort)).toEqual([
+      { name: 'Celecoxib', expressionType: 'SIMPLE_EXPRESSION', expression: expression('a') },
+      { name: 'Diclofenac', expressionType: 'SIMPLE_EXPRESSION', expression: expression('b') },
+      { name: 'GI bleed', expressionType: 'SIMPLE_EXPRESSION', expression: expression('c') },
+    ])
+    expect(wrapper.vm.strategusResults).toEqual([
+      { name: 'Celecoxib', id: 100, error: null },
+      { name: 'Diclofenac', id: 101, error: null },
+      { name: 'GI bleed', id: 102, error: null },
+    ])
+    expect(mockFetchCohorts).toHaveBeenCalledTimes(1)
+    expect(mockPush).not.toHaveBeenCalled()
+    expect(wrapper.vm.showImportDialog).toBe(true)
+    expect(wrapper.vm.importing).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('imports only the cohorts left selected', async () => {
+    const wrapper = await mountWithJson(threeCohorts())
+    wrapper.vm.strategusSelection = [false, true, false]
+
+    await wrapper.vm.confirmImport()
+
+    expect(vi.mocked(saveCohortDefinition).mock.calls.map(([cohort]) => cohort.name)).toEqual(['Diclofenac'])
+    wrapper.unmount()
+  })
+
+  it('cannot import when nothing is selected', async () => {
+    const wrapper = await mountWithJson(threeCohorts())
+    wrapper.vm.strategusSelection = [false, false, false]
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.canImport).toBe(false)
+    await wrapper.vm.confirmImport()
+
+    expect(saveCohortDefinition).not.toHaveBeenCalled()
+    expect(wrapper.vm.strategusResults).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('keeps going when one cohort fails to save or to validate', async () => {
+    vi.mocked(saveCohortDefinition)
+      .mockResolvedValueOnce({ success: false, error: new ApiError('boom', 500, null) })
+      .mockRejectedValueOnce(new Error('network'))
+    const wrapper = await mountWithJson(
+      specification([
+        { cohortId: 1, cohortName: 'Rejected', cohortDefinition: expression('a') },
+        { cohortId: 2, cohortName: 'Thrown', cohortDefinition: expression('b') },
+        { cohortId: 3, cohortName: 'Misspelled', cohortDefinition: { ...expression('c'), PrimaryCriterias: {} } },
+        { cohortId: 4, cohortName: 'Fine', cohortDefinition: expression('d') },
+      ])
+    )
+
+    await wrapper.vm.confirmImport()
+    await wrapper.vm.$nextTick()
+
+    const results = wrapper.vm.strategusResults ?? []
+    expect(results.map(result => result.name)).toEqual(['Rejected', 'Thrown', 'Misspelled', 'Fine'])
+    expect(results[0].error).toBe(tr('cohortDefinitions.strategus.saveFailed'))
+    expect(results[1].error).toBe(tr('cohortDefinitions.strategus.saveFailed'))
+    expect(results[2].error).toContain('PrimaryCriterias')
+    expect(results[3]).toEqual({ name: 'Fine', id: 100, error: null })
+    expect(saveCohortDefinition).toHaveBeenCalledTimes(3)
+    expect(mockFetchCohorts).toHaveBeenCalledTimes(1)
+    const summary = document.body.querySelector('[data-testid="strategus-results"]')
+    expect(summary?.textContent).toContain('Fine')
+    expect(summary?.textContent).toContain(tr('cohortDefinitions.strategus.saveFailed'))
+    wrapper.unmount()
+  })
+
+  it('does not refresh the list when every cohort fails', async () => {
+    vi.mocked(saveCohortDefinition).mockResolvedValue({
+      success: false,
+      error: new ApiError('boom', 500, null),
+    })
+    const wrapper = await mountWithJson(threeCohorts())
+
+    await wrapper.vm.confirmImport()
+
+    expect(wrapper.vm.strategusResults?.every(result => result.error !== null)).toBe(true)
+    expect(mockFetchCohorts).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('saves under the free name when the cohort name is already taken', async () => {
+    vi.mocked(availableCohortName).mockImplementation(async (name: string) => `${name} (2)`)
+    const wrapper = await mountWithJson(
+      specification([{ cohortId: 1, cohortName: 'Celecoxib', cohortDefinition: expression('a') }])
+    )
+
+    await wrapper.vm.confirmImport()
+
+    expect(vi.mocked(saveCohortDefinition).mock.calls[0][0].name).toBe('Celecoxib (2)')
+    expect(wrapper.vm.strategusResults).toEqual([{ name: 'Celecoxib (2)', id: 100, error: null }])
+    wrapper.unmount()
+  })
+
+  it('names a cohort without a name after its id', async () => {
+    const wrapper = await mountWithJson(specification([{ cohortId: 7, cohortDefinition: expression('a') }]))
+
+    await wrapper.vm.confirmImport()
+
+    expect(vi.mocked(saveCohortDefinition).mock.calls[0][0].name).toBe(
+      tr('cohortDefinitions.strategus.unnamedCohortWithId', { id: 7 })
+    )
+    wrapper.unmount()
+  })
+
+  it('leaves a cohort whose definition is not valid JSON unselected and does not import it', async () => {
+    const wrapper = await mountWithJson(
+      specification([
+        { cohortId: 1, cohortName: 'Broken', cohortDefinition: '{ "ConceptSets": [' },
+        { cohortId: 2, cohortName: 'Fine', cohortDefinition: JSON.stringify(expression('b')) },
+      ])
+    )
+
+    expect(wrapper.vm.strategusSelection).toEqual([false, true])
+    expect(document.body.textContent).toContain(tr('cohortDefinitions.strategus.invalidJson'))
+    wrapper.vm.strategusSelection = [true, true]
+    await wrapper.vm.confirmImport()
+
+    expect(vi.mocked(saveCohortDefinition).mock.calls.map(([cohort]) => cohort.name)).toEqual(['Fine'])
+    wrapper.unmount()
+  })
+
+  it('tells the user how many subset definitions were skipped', async () => {
+    const wrapper = await mountWithJson(
+      specification(
+        [{ cohortId: 1, cohortName: 'Celecoxib', cohortDefinition: expression('a') }],
+        { subsetDefs: [JSON.stringify({ name: 'Adults' }), JSON.stringify({ name: 'Women' })] }
+      )
+    )
+
+    expect(wrapper.vm.strategus?.subsetDefinitionCount).toBe(2)
+    expect(document.body.querySelector('[data-testid="strategus-subsets-skipped"]')?.textContent).toContain(
+      tr('cohortDefinitions.strategus.subsetsSkipped', { count: 2 })
+    )
+    wrapper.unmount()
+  })
+
+  it('reports a specification without cohort definitions and does not save', async () => {
+    const wrapper = await mountWithJson(specification([]))
+
+    expect(wrapper.vm.importError).toBe(tr('cohortDefinitions.strategus.noCohorts'))
+    expect(wrapper.vm.canImport).toBe(false)
+    wrapper.vm.importName = 'Named'
+    await wrapper.vm.confirmImport()
+
+    expect(wrapper.vm.importError).toBe(tr('cohortDefinitions.strategus.noCohorts'))
+    expect(saveCohortDefinition).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('returns to the single cohort form when the dialog is reopened', async () => {
+    const wrapper = await mountWithJson(threeCohorts())
+    await wrapper.vm.confirmImport()
+
+    wrapper.vm.handleImportCohort()
+    await wrapper.vm.$nextTick()
+
+    expect(wrapper.vm.strategus).toBeNull()
+    expect(wrapper.vm.strategusResults).toBeNull()
+    expect(wrapper.vm.strategusSelection).toEqual([])
+    wrapper.unmount()
   })
 })
