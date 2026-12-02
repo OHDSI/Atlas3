@@ -5,6 +5,7 @@ import type {
   InclusionRule,
   ObservationPeriod,
 } from './cohort.types'
+import type { CohortExpression } from './circe-types'
 
 export interface StandaloneConceptSetItem {
   conceptId: number
@@ -141,6 +142,10 @@ export interface UpdateIncidenceRatePayload {
 }
 
 export type AgentProposal =
+  // A whole Circe definition, for designs the per-part proposals cannot
+  // express: several OR'd entry events, an age limit on one of them, a
+  // continuous-drug exit over a concept set, or a library phenotype verbatim.
+  | { kind: 'setCohortExpression'; expression: CohortExpression }
   // `replace` distinguishes set_entry_event (which promises to replace the
   // entry event) from add_criterion group=entry (which adds another OR'd one).
   | { kind: 'addEntryEvent'; event: CohortEvent; replace?: boolean }

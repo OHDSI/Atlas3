@@ -3,6 +3,7 @@ import type { ExitStrategy } from '@/models/cohort.types'
 import routeManifest from '@/router/routes.manifest.json'
 import { criteriaTypeForDomain } from '@/components/circe/criteria/criteria-registry'
 import { logger } from '@/utils/logger'
+import { CohortExpressionSchema } from '@/models/circe-types'
 
 interface ConceptRefArgs {
   conceptId?: number
@@ -161,6 +162,59 @@ function uid(): string {
 
 // CIRCE's canonical encoding for "patient must NOT have X": the criterion's
 // occurrence count is EXACTLY 0. Shared by every exclusion path below.
+type CohortExpressionValue = ReturnType<typeof CohortExpressionSchema.parse>
+
+// The concept fields Circe needs are id, name, domain and vocabulary; the
+// codes and captions are what the editor displays. A definition written by
+// hand (or by the agent) leaves the captions out, and the schema requiring
+// them turned down valid definitions, so fill them in from the fields they
+// describe.
+function withConceptDisplayFields(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw
+  const copy = JSON.parse(JSON.stringify(raw)) as { ConceptSets?: unknown }
+  const sets = Array.isArray(copy.ConceptSets) ? copy.ConceptSets : []
+  for (const set of sets as Array<{ expression?: { items?: unknown } }>) {
+    const items = Array.isArray(set?.expression?.items) ? set.expression!.items as Array<{ concept?: Record<string, unknown> }> : []
+    for (const item of items) {
+      const c = item?.concept
+      if (!c || typeof c !== 'object') continue
+      c.CONCEPT_CODE ??= ''
+      c.STANDARD_CONCEPT_CAPTION ??=
+        c.STANDARD_CONCEPT === 'S' ? 'Standard' : c.STANDARD_CONCEPT === 'C' ? 'Classification' : 'Non-Standard'
+      c.INVALID_REASON_CAPTION ??= !c.INVALID_REASON || c.INVALID_REASON === 'V' ? 'Valid' : 'Invalid'
+    }
+  }
+  return copy
+}
+
+/**
+ * Read set_cohort_expression's argument: the Circe expression as an object or
+ * a JSON string. Returns it ready to apply, or a short description of what is
+ * wrong, which goes back to the agent so it can fix the definition.
+ */
+export function parseCohortExpressionArg(
+  args: Record<string, unknown>,
+): { expression: CohortExpressionValue } | { problem: string } {
+  let raw = args.expression
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw) } catch { return { problem: 'expression is not valid JSON' } }
+  }
+  if (!raw || typeof raw !== 'object') return { problem: 'expression is missing; pass the Circe CohortExpression object' }
+  const filled = withConceptDisplayFields(raw)
+  const result = CohortExpressionSchema.safeParse(filled)
+  if (!result.success) {
+    const issues = result.error.issues.slice(0, 3).map(i => `${i.path.join('.') || '(root)'}: ${i.message}`)
+    return { problem: `not a Circe cohort expression — ${issues.join('; ')}` }
+  }
+  // Validate with the schema, but apply the filled original: z.object strips
+  // the keys it does not model, which would silently drop parts of a valid
+  // definition (a library phenotype's cdmVersionRange or CensorWindow).
+  const expression = filled as CohortExpressionValue
+  if (!Array.isArray(expression.ConceptSets)) return { problem: 'ConceptSets must be an array' }
+  if (!expression.PrimaryCriteria?.CriteriaList?.length) return { problem: 'PrimaryCriteria.CriteriaList has no entry event' }
+  return { expression }
+}
+
 const ZERO_OCCURRENCE_CARDINALITY = { type: 'EXACTLY', count: 0, countingMethod: 'ALL' } as const
 
 /**
@@ -797,6 +851,15 @@ export function translateCapability(
         kind: 'removeEntryEvent',
         match: { conceptId: a.conceptId, conceptName: a.conceptName },
       } as unknown as AgentProposal
+    }
+
+    case 'set_cohort_expression': {
+      const parsed = parseCohortExpressionArg(args)
+      if ('problem' in parsed) {
+        logger.warn('translate', `set_cohort_expression: ${parsed.problem}`)
+        return null
+      }
+      return { kind: 'setCohortExpression', expression: parsed.expression } as unknown as AgentProposal
     }
 
     case 'set_entry_event': {

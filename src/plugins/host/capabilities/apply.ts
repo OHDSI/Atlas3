@@ -1,4 +1,4 @@
-import { translateCapability } from './translate'
+import { translateCapability, parseCohortExpressionArg } from './translate'
 import { applyProposalDirect } from '@/plugins/host/pythiaBridge'
 import { logger } from '@/utils/logger'
 
@@ -15,7 +15,15 @@ export async function applyCapability(
   args: Record<string, unknown>
 ): Promise<ApplyResult> {
   const proposal = translateCapability(name, args)
-  if (!proposal) return { applied: false }
+  if (!proposal) {
+    // Say why when we can, so the agent fixes the definition instead of
+    // retrying the same one blind.
+    if (name === 'set_cohort_expression') {
+      const parsed = parseCohortExpressionArg(args)
+      if ('problem' in parsed) return { applied: false, error: parsed.problem }
+    }
+    return { applied: false }
+  }
   try {
     const res = await applyProposalDirect(proposal)
     if (res?.applied === false) {

@@ -543,6 +543,19 @@ export const useCohortStore = defineStore('cohort', () => {
         expression.InclusionRules = kept
         break
       }
+      case 'setCohortExpression': {
+        const incoming = proposal.expression
+        if (!incoming?.PrimaryCriteria?.CriteriaList?.length) {
+          return { applied: false, reason: 'untranslatable-criteria' }
+        }
+        // Replace the contents, not the object: the mounted editor holds this
+        // instance, which is how every other proposal reaches the screen.
+        const copy = JSON.parse(JSON.stringify(incoming)) as Record<string, unknown>
+        const target = expression as unknown as Record<string, unknown>
+        for (const key of Object.keys(target)) delete target[key]
+        Object.assign(target, copy)
+        break
+      }
       case 'removeEntryEvent': {
         const codesetIds = codesetIdsMatching(expression, proposal.match)
         const criteriaList = expression.PrimaryCriteria?.CriteriaList ?? []

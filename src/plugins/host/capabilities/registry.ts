@@ -224,6 +224,25 @@ export const CAPABILITIES: Capability[] = [
     requiresApproval: true,
   },
   {
+    name: 'set_cohort_expression',
+    description: "Replace the whole cohort definition with a complete Circe CohortExpression (ConceptSets, PrimaryCriteria, InclusionRules, EndStrategy, limits). Use it when the design needs what the per-part tools cannot express: entry on any of several events (a diagnosis OR a drug OR a procedure), an age limit on one entry event only, a continuous-drug exit over a set of ingredients, or importing a phenotype definition exactly. Check the expression with validate_circe first, and take every concept id from a vocabulary or library lookup. Everything currently in the editor is replaced; save_cohort and generate_analysis follow as usual.",
+    schema: {
+      type: 'object',
+      properties: {
+        expression: {
+          type: 'object',
+          description: 'The Circe CohortExpression JSON, as validate_circe accepts it. Concept sets carry their concepts in expression.items[].concept with CONCEPT_ID, CONCEPT_NAME, DOMAIN_ID, VOCABULARY_ID and STANDARD_CONCEPT.',
+        },
+        summary: {
+          type: 'string',
+          description: 'One or two sentences the user sees on the approval card: entry, rules and exit in plain words.',
+        },
+      },
+      required: ['expression'],
+    },
+    requiresApproval: true,
+  },
+  {
     name: 'set_entry_event',
     description: "Set the cohort's primary qualifying entry event. Replaces any existing entry event.",
     schema: {

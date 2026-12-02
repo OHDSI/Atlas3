@@ -187,7 +187,7 @@ async function applyProposalInner(
       // event, and each inclusion rule cleared the rule before it. The agent
       // could not add anything to a cohort it had just saved, and the saved
       // definition kept only whatever the final proposal put there.
-      const startsNewDefinition = proposal.kind === 'addEntryEvent'
+      const startsNewDefinition = proposal.kind === 'addEntryEvent' || proposal.kind === 'setCohortExpression'
       // requestNewCohort (not createNewCohort) so the MOUNTED editor re-syncs:
       // the plain reset clears the store but leaves the editor's local refs
       // holding the previous cohort's criteria.
