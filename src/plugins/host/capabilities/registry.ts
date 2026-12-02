@@ -44,6 +44,35 @@ const relatedEventsProperties: Record<string, JsonSchema> = {
   },
 }
 
+const conceptListProperties: Record<string, JsonSchema> = {
+  concepts: {
+    type: 'array',
+    description: 'Several concepts for this one criterion, kept as one concept set: every ingredient of a drug class, or a general diagnosis plus the site-specific codes its descendants miss. Use instead of conceptId/conceptName. Mark a concept isExcluded to cut it (and, with includeDescendants, its descendants) out of the set.',
+    items: {
+      type: 'object',
+      properties: {
+        conceptId: { type: 'number', description: 'OMOP concept ID' },
+        conceptName: { type: 'string', description: 'Human-readable concept name' },
+        includeDescendants: { type: 'boolean', description: 'Default true.' },
+        isExcluded: { type: 'boolean', description: 'Remove this concept from the set. Default false.' },
+      },
+      required: ['conceptId', 'conceptName'],
+    },
+  },
+  conceptSetName: { type: 'string', description: 'Name for the concept set built from `concepts`, e.g. "Opioid analgesics".' },
+}
+
+// Restrictions on this event only; add_demographic_criterion restricts the
+// whole cohort instead.
+const eventAttributeProperties: Record<string, JsonSchema> = {
+  minAge: { type: 'number', description: 'Lowest age in years at THIS event, inclusive. Only this event is restricted; other entry events keep their own ages.' },
+  maxAge: { type: 'number', description: 'Highest age in years at this event, inclusive.' },
+  sex: { type: 'string', enum: ['male', 'female'], description: 'Only events of persons of this sex.' },
+  firstOccurrence: { type: 'boolean', description: "Only the first time this event appears in the person's history." },
+  startDateAfter: { type: 'string', description: 'Only events starting on or after this date, YYYY-MM-DD.' },
+  startDateBefore: { type: 'string', description: 'Only events starting on or before this date, YYYY-MM-DD.' },
+}
+
 const criterionSchema: JsonSchema = {
   type: 'object',
   properties: {
@@ -58,9 +87,11 @@ const criterionSchema: JsonSchema = {
     },
     value: { type: 'number', description: 'Threshold value (only for Measurement domain)' },
     value2: { type: 'number', description: 'Upper bound for between operator' },
+    ...conceptListProperties,
+    ...eventAttributeProperties,
     ...relatedEventsProperties,
   },
-  required: ['conceptId', 'conceptName', 'domain', 'group', 'includeDescendants'],
+  required: ['domain', 'group'],
 }
 
 const conceptRefSchema: JsonSchema = {
@@ -73,6 +104,13 @@ const conceptRefSchema: JsonSchema = {
     isExcluded: { type: 'boolean', description: 'Optional exclusion flag for concept-set items' },
   },
   required: ['conceptId', 'conceptName', 'domain'],
+}
+
+// The concept reference a single-event capability takes: one concept or a list.
+const eventConceptProperties: Record<string, JsonSchema> = {
+  ...(conceptRefSchema.properties as Record<string, JsonSchema>),
+  ...conceptListProperties,
+  ...eventAttributeProperties,
 }
 
 const temporalWindowSchema: JsonSchema = {
@@ -121,11 +159,12 @@ export const CAPABILITIES: Capability[] = [
     name: 'add_qualifying_criterion',
     description: "Restrict the ENTRY EVENT itself rather than the person — the editor's \"Restrict initial events\". Use when the qualifying event must coincide with something, e.g. an inpatient visit, a diagnosis recorded on the same admission. Distinct from add_criterion, which qualifies the person over a window.",
     schema: {
-      ...conceptRefSchema,
+      type: 'object',
       properties: {
-        ...(conceptRefSchema.properties as Record<string, JsonSchema>),
+        ...eventConceptProperties,
         ...relatedEventsProperties,
       },
+      required: ['domain'],
     },
     requiresApproval: true,
   },
@@ -273,11 +312,17 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     name: 'set_entry_event',
-    description: "Set the cohort's primary qualifying entry event. Replaces any existing entry event.",
+    description: "Set the cohort's primary qualifying entry event. Replaces any existing entry event unless mode is 'add', which adds it as another way in: a person enters on any of the entry events (a diagnosis OR a drug OR a procedure). Pass `concepts` for several concepts in one event, and age or date limits that apply to this event only.",
     schema: {
-      ...conceptRefSchema,
+      type: 'object',
+      required: ['domain'],
       properties: {
-        ...(conceptRefSchema.properties as Record<string, JsonSchema>),
+        ...eventConceptProperties,
+        mode: {
+          type: 'string',
+          enum: ['replace', 'add'],
+          description: "'replace' (default) makes this the only entry event; 'add' keeps the existing ones, so a person enters on any of them.",
+        },
         firstOccurrence: {
           type: 'boolean',
           description: "Only the first time this event appears in the person's whole history (the editor's 'for the first time in the person's history'). Set it for new-user and first-diagnosis designs: without it, a person who started the drug years ago can enter at a later exposure once they have enough prior observation.",
@@ -314,6 +359,12 @@ export const CAPABILITIES: Capability[] = [
         persistenceWindow: { type: 'number', description: 'Gap days between exposures for continuous_drug' },
         surveillanceWindow: { type: 'number', description: 'Trailing days after final exposure for continuous_drug' },
         concept: { ...conceptRefSchema, description: 'Drug concept whose exposure eras define the exit (for continuous_drug)' },
+        concepts: {
+          ...conceptListProperties.concepts,
+          description: 'For continuous_drug: several drugs whose combined exposure defines the exit, e.g. every ingredient the cohort entered on. Use instead of concept.',
+        },
+        conceptSetName: conceptListProperties.conceptSetName,
+        daysSupplyOverride: { type: 'number', description: 'For continuous_drug: treat every exposure as lasting this many days, for data without reliable days supply.' },
       },
       required: ['strategy'],
     },
@@ -323,7 +374,11 @@ export const CAPABILITIES: Capability[] = [
   {
     name: 'set_censor_event',
     description: "Add a censoring criterion that ends a patient's time-at-risk when the event occurs.",
-    schema: conceptRefSchema,
+    schema: {
+      type: 'object',
+      properties: eventConceptProperties,
+      required: ['domain'],
+    },
     requiresApproval: true,
   },
 

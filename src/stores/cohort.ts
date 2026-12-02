@@ -387,6 +387,7 @@ export const useCohortStore = defineStore('cohort', () => {
                 DrugCodesetId: drugCodesetId,
                 GapDays: ec.persistenceWindow ?? 0,
                 Offset: ec.surveillanceWindow ?? ec.offset ?? 0,
+                ...(typeof ec.daysSupplyOverride === 'number' ? { DaysSupplyOverride: ec.daysSupplyOverride } : {}),
               },
             }
             break
