@@ -3,16 +3,36 @@ import type { ExitStrategy } from '@/models/cohort.types'
 import routeManifest from '@/router/routes.manifest.json'
 import { criteriaTypeForDomain } from '@/components/circe/criteria/criteria-registry'
 import { logger } from '@/utils/logger'
+import { checkCohortExpression, parsePatchOperations, type CheckedExpression } from './cohort-expression'
 
-interface ConceptRefArgs {
+interface ConceptItemArgs {
   conceptId?: number
   conceptName?: string
-  domain?: string
   includeDescendants?: boolean
   isExcluded?: boolean
 }
 
-interface CriterionArgs extends ConceptRefArgs {
+interface ConceptRefArgs extends ConceptItemArgs {
+  domain?: string
+  // Several concepts for one criterion, filed as one concept set. Takes the
+  // place of conceptId/conceptName.
+  concepts?: ConceptItemArgs[]
+  conceptSetName?: string
+}
+
+// Restrictions on the event itself (circe's criterion attributes), as opposed
+// to the cohort-wide demographic rule: "the inhaler at 55 or older" while the
+// diagnosis counts at any age.
+interface EventAttributeArgs {
+  minAge?: number
+  maxAge?: number
+  sex?: 'male' | 'female'
+  firstOccurrence?: boolean
+  startDateAfter?: string
+  startDateBefore?: string
+}
+
+interface CriterionArgs extends ConceptRefArgs, EventAttributeArgs {
   group?: 'inclusion' | 'exclusion'
   operator?: 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'between'
   value?: number
@@ -38,6 +58,9 @@ interface ExitCriterionArgs {
   persistenceWindow?: number
   surveillanceWindow?: number
   concept?: ConceptRefArgs
+  concepts?: ConceptItemArgs[]
+  conceptSetName?: string
+  daysSupplyOverride?: number
 }
 
 interface AgentTemporalWindow {
@@ -159,6 +182,19 @@ function uid(): string {
   return Math.random().toString(36).slice(2, 12)
 }
 
+/**
+ * Read set_cohort_expression's argument: the Circe expression as an object or
+ * a JSON string. Returns it ready to apply, or a short description of what is
+ * wrong, which goes back to the agent so it can fix the definition.
+ */
+export function parseCohortExpressionArg(args: Record<string, unknown>): CheckedExpression {
+  let raw = args.expression
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw) } catch { return { problem: 'expression is not valid JSON' } }
+  }
+  return checkCohortExpression(raw)
+}
+
 // CIRCE's canonical encoding for "patient must NOT have X": the criterion's
 // occurrence count is EXACTLY 0. Shared by every exclusion path below.
 const ZERO_OCCURRENCE_CARDINALITY = { type: 'EXACTLY', count: 0, countingMethod: 'ALL' } as const
@@ -232,37 +268,109 @@ function deriveRuleName(items: CriterionArgs[], group?: string, logic?: string):
 // Items use the internal ConceptSetItem shape, which is what the cohort builder,
 // extractConceptSets and the Atlas converter all read. The metadata the agent
 // cannot know is a placeholder; the concept-set editor re-resolves it on load.
-function embeddedConceptSet(c: {
-  conceptId: number
-  conceptName: string
-  domain?: string
-  includeDescendants?: boolean
-  isExcluded?: boolean
-}): Record<string, unknown> {
+function conceptSetItem(c: ConceptItemArgs & { domain?: string }): Record<string, unknown> {
+  return {
+    conceptId: c.conceptId,
+    conceptName: c.conceptName,
+    conceptCode: '',
+    domainId: c.domain ?? '',
+    vocabularyId: '',
+    conceptClassId: '',
+    standardConcept: 'S',
+    standardConceptCaption: 'Standard',
+    invalidReason: null,
+    invalidReasonCaption: 'Unknown',
+    validStartDate: Date.UTC(1970, 0, 1),
+    validEndDate: Date.UTC(2090, 0, 1),
+    includeDescendants: c.includeDescendants ?? true,
+    isExcluded: c.isExcluded ?? false,
+    includeMapped: false,
+  }
+}
+
+/**
+ * The concept set a criterion carries inside the cohort: one concept
+ * (conceptId/conceptName) or a list (`concepts`). Null when neither is usable,
+ * or when any listed concept lacks an id or name: dropping one would quietly
+ * narrow the criterion.
+ */
+function embeddedConceptSet(c: ConceptRefArgs): Record<string, unknown> | null {
+  const list = Array.isArray(c.concepts) && c.concepts.length > 0 ? c.concepts : null
+  if (list) {
+    if (list.some(x => !x || typeof x.conceptId !== 'number' || !x.conceptName)) return null
+    const included = list.filter(x => !x.isExcluded).map(x => x.conceptName as string)
+    const fallbackName = included.length > 2 ? `${included.slice(0, 2).join(', ')} and ${included.length - 2} more` : included.join(', ')
+    return {
+      id: uid(),
+      name: (typeof c.conceptSetName === 'string' && c.conceptSetName.trim()) || fallbackName || 'Concept set',
+      conceptCount: list.length,
+      items: list.map(x => conceptSetItem({ ...x, domain: c.domain })),
+    }
+  }
+  if (typeof c.conceptId !== 'number' || !c.conceptName) return null
   return {
     id: uid(),
     name: c.conceptName,
     conceptCount: 1,
-    items: [
-      {
-        conceptId: c.conceptId,
-        conceptName: c.conceptName,
-        conceptCode: '',
-        domainId: c.domain ?? '',
-        vocabularyId: '',
-        conceptClassId: '',
-        standardConcept: 'S',
-        standardConceptCaption: 'Standard',
-        invalidReason: null,
-        invalidReasonCaption: 'Unknown',
-        validStartDate: Date.UTC(1970, 0, 1),
-        validEndDate: Date.UTC(2090, 0, 1),
-        includeDescendants: c.includeDescendants ?? true,
-        isExcluded: c.isExcluded ?? false,
-        includeMapped: false,
-      },
-    ],
+    items: [conceptSetItem(c)],
   }
+}
+
+const genderConcept = (id: number, name: string) => ({
+  CONCEPT_ID: id,
+  CONCEPT_NAME: name,
+  STANDARD_CONCEPT: 'S',
+  STANDARD_CONCEPT_CAPTION: 'Standard',
+  INVALID_REASON: null,
+  INVALID_REASON_CAPTION: 'Unknown',
+  CONCEPT_CODE: String(id),
+  DOMAIN_ID: 'Gender',
+  VOCABULARY_ID: 'Gender',
+  CONCEPT_CLASS_ID: 'Gender',
+  VALID_START_DATE: Date.UTC(1970, 0, 1),
+  VALID_END_DATE: Date.UTC(2090, 0, 1),
+})
+
+// The OMOP gender concepts are fixed CDM vocabulary, not something the model
+// should be recalling or searching for per source.
+const GENDER_CONCEPTS = { male: genderConcept(8507, 'MALE'), female: genderConcept(8532, 'FEMALE') } as const
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
+const ATLAS_OPERATOR: Record<string, string> = { gt: 'gt', gte: 'gte', lt: 'lt', lte: 'lte', eq: 'eq', between: 'bt' }
+
+/**
+ * Circe criterion fields for the attributes on one event: age at the event,
+ * sex, a start-date range, and a measurement value. Undefined when there are
+ * none; null when one is malformed (refused rather than dropped, since a
+ * dropped restriction widens the criterion).
+ */
+function eventCriteriaFields(args: CriterionArgs): Record<string, unknown> | null | undefined {
+  const fields: Record<string, unknown> = {}
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
+  if (args.minAge !== undefined && !num(args.minAge)) return null
+  if (args.maxAge !== undefined && !num(args.maxAge)) return null
+  if (num(args.minAge) && num(args.maxAge)) fields.Age = { Op: 'bt', Value: args.minAge, Extent: args.maxAge }
+  else if (num(args.minAge)) fields.Age = { Op: 'gte', Value: args.minAge }
+  else if (num(args.maxAge)) fields.Age = { Op: 'lte', Value: args.maxAge }
+  if (args.sex !== undefined) {
+    if (args.sex !== 'male' && args.sex !== 'female') return null
+    fields.Gender = [GENDER_CONCEPTS[args.sex]]
+  }
+  const after = args.startDateAfter, before = args.startDateBefore
+  if ((after !== undefined && !(typeof after === 'string' && ISO_DATE.test(after)))
+    || (before !== undefined && !(typeof before === 'string' && ISO_DATE.test(before)))) return null
+  if (after && before) fields.OccurrenceStartDate = { Op: 'bt', Value: after, Extent: before }
+  else if (after) fields.OccurrenceStartDate = { Op: 'gte', Value: after }
+  else if (before) fields.OccurrenceStartDate = { Op: 'lte', Value: before }
+  // The measurement value was carried as measurementOperator/Value, which the
+  // store never wrote into circe, so "HbA1c above 6.5" matched every HbA1c.
+  if (args.operator && num(args.value)) {
+    const op = ATLAS_OPERATOR[args.operator]
+    if (!op) return null
+    if (op === 'bt' && !num(args.value2)) return null
+    fields.ValueAsNumber = op === 'bt' ? { Op: op, Value: args.value, Extent: args.value2 } : { Op: op, Value: args.value }
+  }
+  return Object.keys(fields).length > 0 ? fields : undefined
 }
 
 const OCCURRENCE_TYPES: Record<string, 'AT_LEAST' | 'AT_MOST' | 'EXACTLY'> = {
@@ -272,12 +380,17 @@ const OCCURRENCE_TYPES: Record<string, 'AT_LEAST' | 'AT_MOST' | 'EXACTLY'> = {
 }
 
 function buildEventFromCriterion(args: CriterionArgs): Record<string, unknown> | null {
-  if (!args.conceptId || !args.conceptName) return null
+  const conceptSet = embeddedConceptSet(args)
+  if (!conceptSet) return null
+  const criteriaFields = eventCriteriaFields(args)
+  if (criteriaFields === null) return null
   const event: Record<string, unknown> = {
     id: uid(),
     criteriaType: domainToCriteriaType(args.domain),
-    conceptSet: embeddedConceptSet(args as Parameters<typeof embeddedConceptSet>[0]),
+    conceptSet,
   }
+  if (criteriaFields) event.criteriaFields = criteriaFields
+  if (args.firstOccurrence === true) event.firstOccurrence = true
   if (args.operator && typeof args.value === 'number') {
     event.measurementOperator = args.operator
     event.measurementValue = args.value
@@ -721,35 +834,7 @@ export function translateCapability(
       if (sex) {
         // The OMOP gender concepts are fixed CDM vocabulary, not something the
         // model should be recalling or searching for per source.
-        const concept = sex === 'male'
-          ? {
-              CONCEPT_ID: 8507,
-              CONCEPT_NAME: 'MALE',
-              STANDARD_CONCEPT: 'S',
-              STANDARD_CONCEPT_CAPTION: 'Standard',
-              INVALID_REASON: null,
-              INVALID_REASON_CAPTION: 'Unknown',
-              CONCEPT_CODE: '8507',
-              DOMAIN_ID: 'Gender',
-              VOCABULARY_ID: 'Gender',
-              CONCEPT_CLASS_ID: 'Gender',
-              VALID_START_DATE: Date.UTC(1970, 0, 1),
-              VALID_END_DATE: Date.UTC(2090, 0, 1),
-            }
-          : {
-              CONCEPT_ID: 8532,
-              CONCEPT_NAME: 'FEMALE',
-              STANDARD_CONCEPT: 'S',
-              STANDARD_CONCEPT_CAPTION: 'Standard',
-              INVALID_REASON: null,
-              INVALID_REASON_CAPTION: 'Unknown',
-              CONCEPT_CODE: '8532',
-              DOMAIN_ID: 'Gender',
-              VOCABULARY_ID: 'Gender',
-              CONCEPT_CLASS_ID: 'Gender',
-              VALID_START_DATE: Date.UTC(1970, 0, 1),
-              VALID_END_DATE: Date.UTC(2090, 0, 1),
-            }
+        const concept = GENDER_CONCEPTS[sex]
         attributes.push({ type: 'concept', attributeKey: 'gender', concepts: [concept] })
       }
 
@@ -799,15 +884,36 @@ export function translateCapability(
       } as unknown as AgentProposal
     }
 
+    case 'set_cohort_expression': {
+      const parsed = parseCohortExpressionArg(args)
+      if ('problem' in parsed) {
+        logger.warn('translate', `set_cohort_expression: ${parsed.problem}`)
+        return null
+      }
+      return { kind: 'setCohortExpression', expression: parsed.expression } as unknown as AgentProposal
+    }
+
+    case 'edit_cohort_expression': {
+      // The operations apply to whatever the editor holds when the user
+      // accepts, so they are checked here for shape only; the bridge applies
+      // them and checks the result.
+      const parsed = parsePatchOperations(args.operations)
+      if ('problem' in parsed) {
+        logger.warn('translate', `edit_cohort_expression: ${parsed.problem}`)
+        return null
+      }
+      return { kind: 'patchCohortExpression', operations: parsed.operations } as unknown as AgentProposal
+    }
+
     case 'set_entry_event': {
-      const ref = args as ConceptRefArgs
-      const event = buildEventFromCriterion(ref as CriterionArgs)
+      const event = buildEventFromCriterion(args as CriterionArgs)
       if (!event) return null
-      if ((args as { firstOccurrence?: unknown }).firstOccurrence === true) event.firstOccurrence = true
-      // The capability's contract is "replaces any existing entry event". Without
-      // this the store appended, so changing the entry event left the cohort
-      // qualifying on either one — twice the population, no error anywhere.
-      return { kind: 'addEntryEvent', event, replace: true } as unknown as AgentProposal
+      // Replacing is the default contract. Without it the store appended, so
+      // changing the entry event left the cohort qualifying on either one —
+      // twice the population, no error anywhere. mode 'add' is the explicit
+      // way to qualify on any of several events.
+      const replace = (args as { mode?: unknown }).mode !== 'add'
+      return { kind: 'addEntryEvent', event, replace } as unknown as AgentProposal
     }
 
     case 'generate_analysis': {
@@ -851,10 +957,16 @@ export function translateCapability(
       if (e.dateField) exitCriteria.dateField = e.dateField
       if (typeof e.persistenceWindow === 'number') exitCriteria.persistenceWindow = e.persistenceWindow
       if (typeof e.surveillanceWindow === 'number') exitCriteria.surveillanceWindow = e.surveillanceWindow
-      if (e.concept?.conceptId && e.concept?.conceptName) {
-        exitCriteria.conceptSet = embeddedConceptSet(
-          e.concept as Parameters<typeof embeddedConceptSet>[0],
-        )
+      if (typeof e.daysSupplyOverride === 'number') exitCriteria.daysSupplyOverride = e.daysSupplyOverride
+      // The drugs whose continuous exposure defines the exit: a list (every
+      // ingredient of the class the cohort entered on) or a single concept.
+      const exitConcepts = Array.isArray(e.concepts) && e.concepts.length > 0
+        ? { concepts: e.concepts, conceptSetName: e.conceptSetName, domain: 'Drug' }
+        : e.concept?.conceptId && e.concept?.conceptName ? e.concept : null
+      if (exitConcepts) {
+        const set = embeddedConceptSet(exitConcepts)
+        if (!set) return null
+        exitCriteria.conceptSet = set
       }
       return { kind: 'setCohortExit', exitCriteria } as unknown as AgentProposal
     }
