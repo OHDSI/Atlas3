@@ -141,11 +141,22 @@ export interface UpdateIncidenceRatePayload {
   studyWindow?: { startDate: string; endDate: string } | null
 }
 
+/** One JSON Patch (RFC 6902) operation on a cohort expression. */
+export interface PatchOperation {
+  op: 'add' | 'remove' | 'replace' | 'move' | 'copy' | 'test'
+  path: string
+  value?: unknown
+  from?: string
+}
+
 export type AgentProposal =
   // A whole Circe definition, for designs the per-part proposals cannot
   // express: several OR'd entry events, an age limit on one of them, a
   // continuous-drug exit over a concept set, or a library phenotype verbatim.
   | { kind: 'setCohortExpression'; expression: CohortExpression }
+  // JSON Patch operations against the definition open in the editor: change one
+  // part of a whole-definition cohort without restating the rest.
+  | { kind: 'patchCohortExpression'; operations: PatchOperation[] }
   // `replace` distinguishes set_entry_event (which promises to replace the
   // entry event) from add_criterion group=entry (which adds another OR'd one).
   | { kind: 'addEntryEvent'; event: CohortEvent; replace?: boolean }

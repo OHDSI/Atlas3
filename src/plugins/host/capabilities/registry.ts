@@ -243,6 +243,35 @@ export const CAPABILITIES: Capability[] = [
     requiresApproval: true,
   },
   {
+    name: 'edit_cohort_expression',
+    description: "Change part of the cohort open in the editor with JSON Patch (RFC 6902) operations on its Circe CohortExpression, without restating the rest: add a concept to a concept set, add or drop an entry event or inclusion rule, change an age limit, a window, the exit or the event limit. Paths are JSON Pointers into the expression, e.g. /ConceptSets/0/expression/items/- (append), /PrimaryCriteria/CriteriaList/1/DrugExposure/Age, /InclusionRules/2, /EndStrategy. Read the current definition first (get_artifact for a saved cohort, or the expression you last set), and guard edits by position with a test operation. The operations apply all or nothing; if one fails, or the result is not a valid definition, nothing changes and the reason comes back.",
+    schema: {
+      type: 'object',
+      properties: {
+        operations: {
+          type: 'array',
+          description: 'JSON Patch operations, applied in order.',
+          items: {
+            type: 'object',
+            properties: {
+              op: { type: 'string', enum: ['add', 'remove', 'replace', 'move', 'copy', 'test'] },
+              path: { type: 'string', description: 'JSON Pointer into the CohortExpression; "-" appends to an array.' },
+              value: { description: 'The value for add, replace and test.' },
+              from: { type: 'string', description: 'Source pointer for move and copy.' },
+            },
+            required: ['op', 'path'],
+          },
+        },
+        summary: {
+          type: 'string',
+          description: 'One sentence the user sees on the approval card: what changes, in plain words.',
+        },
+      },
+      required: ['operations', 'summary'],
+    },
+    requiresApproval: true,
+  },
+  {
     name: 'set_entry_event',
     description: "Set the cohort's primary qualifying entry event. Replaces any existing entry event.",
     schema: {

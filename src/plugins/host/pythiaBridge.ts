@@ -16,6 +16,7 @@ import type {
   FeatureAnalysisCreatePayload,
   IncidenceRateCreatePayload,
   NavigateRoute,
+  PatchOperation,
   PathwayCreatePayload,
   StandaloneConceptSetPayload,
   UpdateCharacterizationPayload,
@@ -41,6 +42,7 @@ import type { IncidenceRate } from '@/models/incidence-rate.types'
 import { logger } from '@/utils/logger'
 import { applyCapability, type ApplyResult } from './capabilities/apply'
 import { domainToCriteriaType } from './capabilities/translate'
+import { applyJsonPatch, checkCohortExpression } from './capabilities/cohort-expression'
 
 const PLUGIN_ID = 'pythia-plugin'
 
@@ -170,6 +172,8 @@ async function applyProposalInner(
       return await handleUpdatePathway(proposal.payload)
     case 'updateIncidenceRate':
       return await handleUpdateIncidenceRate(proposal.payload)
+    case 'patchCohortExpression':
+      return await handlePatchCohortExpression(proposal.operations)
     default: {
       const cohortStore = useCohortStore()
       const currentRoute = router.currentRoute.value
@@ -213,6 +217,32 @@ async function applyProposalInner(
       return { applied: true }
     }
   }
+}
+
+// edit_cohort_expression: patch the definition open in the editor. Never
+// starts a new cohort; there must be one to edit. The patched definition goes
+// through the same check as set_cohort_expression and replaces the editor's
+// contents in one step, so a patch that would break the definition leaves it
+// as it was and the agent hears why.
+async function handlePatchCohortExpression(operations: PatchOperation[]): Promise<ProposalOutcome> {
+  const cohortStore = useCohortStore()
+  if (!cohortStore.currentCohort?.expression) {
+    return { applied: false, error: 'no cohort is open to edit; use set_cohort_expression to start one' }
+  }
+  await ensureOnCohortRoute()
+  await waitForCohortDocument()
+  const patched = applyJsonPatch(cohortStore.currentCohort.expression, operations)
+  if ('problem' in patched) return { applied: false, error: patched.problem }
+  const checked = checkCohortExpression(patched.doc)
+  if ('problem' in checked) return { applied: false, error: `the edited definition is invalid: ${checked.problem}` }
+  const proposal = { kind: 'setCohortExpression', expression: checked.expression } as unknown as AgentProposal
+  adoptProposalConceptSets(proposal)
+  const result = cohortStore.applyProposal(proposal)
+  if (!result.applied) {
+    showSnackbar(REFUSAL_MESSAGES[result.reason ?? 'unsupported-kind'], 'error')
+    return { applied: false }
+  }
+  return { applied: true }
 }
 
 // The editor attaches its document while mounting, which the router only

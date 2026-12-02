@@ -1,4 +1,5 @@
 import { translateCapability, parseCohortExpressionArg } from './translate'
+import { parsePatchOperations } from './cohort-expression'
 import { applyProposalDirect } from '@/plugins/host/pythiaBridge'
 import { logger } from '@/utils/logger'
 
@@ -20,6 +21,10 @@ export async function applyCapability(
     // retrying the same one blind.
     if (name === 'set_cohort_expression') {
       const parsed = parseCohortExpressionArg(args)
+      if ('problem' in parsed) return { applied: false, error: parsed.problem }
+    }
+    if (name === 'edit_cohort_expression') {
+      const parsed = parsePatchOperations(args.operations)
       if ('problem' in parsed) return { applied: false, error: parsed.problem }
     }
     return { applied: false }
