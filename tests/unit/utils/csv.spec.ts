@@ -4,7 +4,7 @@
  * browser-download trigger (incl. the no-DOM short-circuit).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { arrayToCsv, downloadCsv } from '@/utils/csv'
+import { arrayToCsv, downloadBlob, downloadCsv } from '@/utils/csv'
 
 describe('arrayToCsv', () => {
   it('renders header + body with the given column order', () => {
@@ -97,5 +97,25 @@ describe('downloadCsv', () => {
       throw new Error('blob unavailable')
     })
     expect(() => downloadCsv('x.csv', 'a')).not.toThrow()
+  })
+
+  it('downloads an arbitrary blob under the given file name', () => {
+    const anchors: HTMLAnchorElement[] = []
+    const originalCreate = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      const el = originalCreate(tag)
+      if (tag === 'a') {
+        (el as HTMLAnchorElement).click = vi.fn()
+        anchors.push(el as HTMLAnchorElement)
+      }
+      return el
+    })
+    const zip = new Blob(['PK'], { type: 'application/octet-stream' })
+
+    downloadBlob('cohortdefinition-conceptsets-7.zip', zip)
+
+    expect(createObjectURL).toHaveBeenCalledWith(zip)
+    expect(anchors[0]?.download).toBe('cohortdefinition-conceptsets-7.zip')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock')
   })
 })

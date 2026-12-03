@@ -108,6 +108,18 @@ export async function deleteCohortDefinition(id: number): Promise<ApiResult<void
 }
 
 /**
+ * The saved cohort's concept sets as the ATLAS 2.x zip: conceptSetExpression.csv,
+ * includedConcepts.csv and mappedConcepts.csv.
+ * Endpoint: GET /cohortdefinition/{id}/export/conceptset
+ */
+export async function exportCohortConceptSets(id: number): Promise<ApiResult<Blob>> {
+  return unwrap(
+    () => httpGet<Blob>(`/cohortdefinition/${id}/export/conceptset`, { responseType: 'blob' }),
+    CONTEXT
+  )
+}
+
+/**
  * Assign tag to cohort definition
  */
 export async function assignTagToCohort(cohortId: number, tagId: number): Promise<ApiResult<void>> {

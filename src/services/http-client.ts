@@ -86,6 +86,8 @@ export interface HttpClientOptions extends Omit<RequestInit, 'body'> {
    * endpoint proven idempotent server-side.
    */
   retryNonIdempotent?: boolean
+  /** 'blob' returns the raw body, e.g. a zip download, instead of parsed JSON. */
+  responseType?: 'json' | 'blob'
 }
 
 export interface HttpClientResponse<T> {
@@ -119,6 +121,7 @@ export async function httpClient<T>(endpoint: string, options: HttpClientOptions
         maxRetries: _,
         initialRetryDelay: __,
         retryNonIdempotent: ___,
+        responseType,
         ...restOptions
       } = options
       const requestInit: RequestInit = { ...restOptions, headers }
@@ -171,6 +174,10 @@ export async function httpClient<T>(endpoint: string, options: HttpClientOptions
           continue
         }
         throw error
+      }
+
+      if (responseType === 'blob') {
+        return (await response.blob()) as T
       }
 
       const text = await response.text()

@@ -26,6 +26,7 @@ import {
   validateCohortDefinition,
   getCohortPrintFriendly,
   availableCohortName,
+  exportCohortConceptSets,
 } from '@/services/cohort-definition.service'
 
 describe('services/cohort-definition.service', () => {
@@ -35,6 +36,26 @@ describe('services/cohort-definition.service', () => {
     vi.clearAllMocks()
     mockFetch = vi.fn()
     global.fetch = mockFetch
+  })
+
+  describe('exportCohortConceptSets', () => {
+    it('downloads the saved cohort\'s concept set zip from WebAPI', async () => {
+      const zip = new Blob(['PK'], { type: 'application/octet-stream' })
+      mockFetch.mockResolvedValue({ ok: true, status: 200, blob: async () => zip })
+
+      const result = await exportCohortConceptSets(7)
+
+      expect(String(mockFetch.mock.calls[0]?.[0])).toMatch(/\/cohortdefinition\/7\/export\/conceptset$/)
+      expect(result).toEqual({ success: true, data: zip })
+    })
+
+    it('fails with the server status and message', async () => {
+      mockFetch.mockResolvedValue({ ok: false, status: 404, statusText: 'Not Found', text: async () => 'no cohort' })
+
+      const result = await exportCohortConceptSets(7)
+
+      expect(result).toMatchObject({ success: false, error: { status: 404, message: 'HTTP 404: no cohort' } })
+    })
   })
 
   describe('getCohortDefinition', () => {

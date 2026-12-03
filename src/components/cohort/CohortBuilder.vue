@@ -102,6 +102,18 @@
         >
           {{ t('components.conceptSetBuilder.newConceptSet').value }}
         </AtlasButton>
+        <DisabledReasonTooltip :reason="exportConceptSetsDisabledReason">
+          <AtlasButton
+            variant="secondary"
+            icon="mdi-download"
+            :disabled="exportConceptSetsDisabledReason !== '' || expressionConceptSets.length === 0"
+            :loading="exportingConceptSets"
+            data-testid="cohort-concept-sets-export"
+            @click="handleExportConceptSets"
+          >
+            {{ t('cohortDefinitions.conceptSetsDialog.exportAll').value }}
+          </AtlasButton>
+        </DisabledReasonTooltip>
       </template>
     </concept-sets-list-dialog>
 
@@ -338,7 +350,7 @@ import { useI18n } from '@/composables/useI18n'
 import { useCohortValidation } from '@/composables/useCohortValidation'
 import { usePermissions } from '@/composables/usePermissions'
 import { useEntityAccess } from '@/composables/useEntityAccess'
-import { getCohortDefinition } from '@/services/cohort-definition.service'
+import { exportCohortConceptSets, getCohortDefinition } from '@/services/cohort-definition.service'
 import { getConceptSetById } from '@/services/concept-set.service'
 import type { CohortDefinition, ConceptSetReference } from '@/models/cohort.types'
 import type { ConceptSetItem } from '@/models/concept-set.types'
@@ -365,6 +377,8 @@ import CohortToolbarStatus from './CohortToolbarStatus.vue'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
 import { nextConceptSetId } from '@/utils/concept-set-id'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import { downloadBlob } from '@/utils/csv'
+import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import ConceptSetsListDialog from './ConceptSetsListDialog.vue'
 import CohortJsonDialog from './CohortJsonDialog.vue'
 import CohortSqlDialog from './CohortSqlDialog.vue'
@@ -1451,6 +1465,35 @@ function openSqlDialog() {
 }
 
 /** Open the legacy WebAPI-rendered, readable cohort definition view. */
+const exportingConceptSets = ref(false)
+
+// WebAPI builds the zip from the saved definition, so unsaved edits or a
+// previewed version would not be what gets downloaded.
+const exportConceptSetsDisabledReason = computed<string>(() => {
+  if (cohortId.value === null || hasUnsavedChanges.value) {
+    return tv('cohortDefinitions.conceptSetsDialog.exportNeedsSave')
+  }
+  if (isPreviewingVersion.value) return tv('cohortDefinitions.conceptSetsDialog.exportNotInPreview')
+  return ''
+})
+
+async function handleExportConceptSets() {
+  const id = cohortId.value
+  if (id === null) return
+  exportingConceptSets.value = true
+  try {
+    const result = await exportCohortConceptSets(id)
+    if (result.success) {
+      downloadBlob(`cohortdefinition-conceptsets-${id}.zip`, result.data)
+    } else {
+      errorMessage.value = tv('cohortDefinitions.conceptSetsDialog.exportFailed', { message: result.error.message })
+      showError.value = true
+    }
+  } finally {
+    exportingConceptSets.value = false
+  }
+}
+
 function openPrintFriendlyDialog() {
   printFriendlyExpression.value = normalizeForCirce(toRaw(expression.value))
   showPrintFriendlyDialog.value = true
