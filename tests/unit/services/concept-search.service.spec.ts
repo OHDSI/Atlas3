@@ -55,6 +55,7 @@ import {
   getConceptById,
   getConceptsByIds,
   getMappedSourceCodes,
+  getStandardConceptMappings,
   getConceptsBySourceCodes,
   getConceptRecordCounts,
   getRecommendedConcepts,
@@ -375,6 +376,73 @@ describe('ConceptSearchService', () => {
         expect.any(String),
         expect.objectContaining({ signal: ctrl.signal }),
       )
+    })
+  })
+
+  describe('getStandardConceptMappings', () => {
+    const standardConcept = (id: number, mappedFrom: Array<number | string>) => ({
+      CONCEPT_ID: id,
+      CONCEPT_NAME: `Standard ${id}`,
+      DOMAIN_ID: 'Condition',
+      VOCABULARY_ID: 'SNOMED',
+      CONCEPT_CLASS_ID: 'Clinical Finding',
+      STANDARD_CONCEPT: 'S',
+      STANDARD_CONCEPT_CAPTION: 'Standard',
+      CONCEPT_CODE: String(id),
+      INVALID_REASON: 'V',
+      INVALID_REASON_CAPTION: 'Valid',
+      RELATIONSHIPS: [{ RELATIONSHIP_NAME: 'Maps to', RELATIONSHIP_DISTANCE: 1 }],
+      mapped_from: mappedFrom,
+    })
+
+    it('POSTs the concept-id array to related-standard and maps the response', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () =>
+          Promise.resolve(JSON.stringify([standardConcept(201826, [45542738, '44824073'])])),
+      })
+
+      const result = await getStandardConceptMappings('SYNPUF1K', [45542738, 44824073])
+
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/vocabulary/SYNPUF1K/related-standard'),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify([45542738, 44824073]),
+        })
+      )
+      expect(result).toHaveLength(1)
+      expect(result[0].concept).toMatchObject({
+        conceptId: 201826,
+        conceptName: 'Standard 201826',
+        vocabularyId: 'SNOMED',
+        standardConcept: 'S',
+      })
+      expect(result[0].mappedFromIds).toEqual([45542738, 44824073])
+    })
+
+    it('returns [] without a request when no concept ids are given', async () => {
+      await expect(getStandardConceptMappings('SYNPUF1K', [])).resolves.toEqual([])
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('rejects an invalid source key', async () => {
+      await expect(getStandardConceptMappings('', [1])).rejects.toThrow('Invalid vocabulary source')
+    })
+
+    it('throws and logs when the response is malformed', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify([{ CONCEPT_ID: 'nope' }])),
+      })
+
+      await expect(getStandardConceptMappings('SYNPUF1K', [1])).rejects.toThrow(
+        'Invalid standard concept mapping response format'
+      )
+      expect(logger.error).toHaveBeenCalled()
     })
   })
 
