@@ -22,6 +22,7 @@ vi.mock('@/stores/auth', () => ({
 
 import {
   listCharacterizations,
+  listCharacterizationsUsingFeatureAnalysis,
   getCharacterization,
   createCharacterization,
   updateCharacterization,
@@ -114,6 +115,31 @@ describe('services/characterization.service', () => {
       } else {
         expect(result.error.message).toBe('network error')
       }
+    })
+  })
+
+  describe('listCharacterizationsUsingFeatureAnalysis', () => {
+    it('returns the characterizations whose design includes the feature analysis', async () => {
+      ok({
+        content: [
+          { id: 1, name: 'Uses it', featureAnalyses: [{ id: 3 }, { id: 7 }], cohorts: [] },
+          { id: 2, name: 'Does not', featureAnalyses: [{ id: 3 }], cohorts: [] },
+          { id: 3, name: 'Empty design', featureAnalyses: null },
+        ],
+      })
+
+      const result = await listCharacterizationsUsingFeatureAnalysis(7)
+
+      expect(mockFetch.mock.calls[0]![0]).toContain('/cohort-characterization/design?size=')
+      expect(result).toEqual({ success: true, data: [{ id: 1, name: 'Uses it' }] })
+    })
+
+    it('reports a failed request as a failure', async () => {
+      mockFetch.mockRejectedValueOnce(new Error('network error'))
+
+      const result = await listCharacterizationsUsingFeatureAnalysis(7)
+
+      expect(result.success).toBe(false)
     })
   })
 

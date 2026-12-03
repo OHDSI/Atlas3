@@ -126,6 +126,39 @@
     @close="showDeleteDialog = false"
   >
     <span v-if="selectedFA">{{ deleteMessage }}</span>
+    <p
+      v-if="usageState === 'checking'"
+      class="mt-3 mb-0"
+      data-testid="feature-analyses-delete-usage-checking"
+    >
+      {{ t('featureAnalyses.list.deleteUsageChecking') }}
+    </p>
+    <AtlasAlert
+      v-else-if="usage.length > 0"
+      severity="warning"
+      density="compact"
+      class="mt-3"
+      data-testid="feature-analyses-delete-usage"
+    >
+      {{ t('featureAnalyses.list.deleteInUse', { count: usage.length }) }}
+      <ul class="mt-1 mb-0">
+        <li
+          v-for="characterization in usage"
+          :key="characterization.id"
+        >
+          {{ characterization.name }}
+        </li>
+      </ul>
+    </AtlasAlert>
+    <AtlasAlert
+      v-else-if="usageState === 'failed'"
+      severity="info"
+      density="compact"
+      class="mt-3"
+      data-testid="feature-analyses-delete-usage-unknown"
+    >
+      {{ t('featureAnalyses.list.deleteUsageUnknown') }}
+    </AtlasAlert>
     <template #actions>
       <AtlasButton
         variant="ghost"
@@ -136,6 +169,7 @@
       <AtlasButton
         variant="danger"
         :loading="deleting"
+        :disabled="usageState === 'checking'"
         @click="confirmDelete"
       >
         {{ t('common.delete') }}
@@ -146,6 +180,7 @@
 
 <script setup lang="ts">
 import {
+  AtlasAlert,
   AtlasButton,
   AtlasCard,
   AtlasChip,
@@ -173,6 +208,10 @@ import {
   featureAnalysisSearchText,
 } from '@/composables/useFeatureAnalysisFacets'
 import { useAuthStore } from '@/stores/auth'
+import {
+  listCharacterizationsUsingFeatureAnalysis,
+  type CharacterizationReference,
+} from '@/services/characterization.service'
 
 type SortItem = { key: string; order: 'asc' | 'desc' }
 
@@ -277,6 +316,9 @@ const headers = computed(() => [
 const showDeleteDialog = ref(false)
 const selectedFA = ref<FeatureAnalysisListItem | null>(null)
 const deleting = ref(false)
+const usage = ref<CharacterizationReference[]>([])
+const usageState = ref<'checking' | 'checked' | 'failed'>('checked')
+let usageRequest = 0
 
 const deleteMessage = computed(() => {
   if (!selectedFA.value) return ''
@@ -316,10 +358,23 @@ async function handleCopy(item: FeatureAnalysisListItem) {
   }
 }
 
-function handleDeleteClick(item: FeatureAnalysisListItem) {
+async function handleDeleteClick(item: FeatureAnalysisListItem) {
   if (isPreset(item)) return
   selectedFA.value = item
+  usage.value = []
+  usageState.value = 'checking'
   showDeleteDialog.value = true
+
+  const request = ++usageRequest
+  const result = await listCharacterizationsUsingFeatureAnalysis(item.id)
+  if (request !== usageRequest) return
+  if (result.success) {
+    usage.value = result.data
+    usageState.value = 'checked'
+  } else {
+    logger.warn('FeatureAnalysesView', 'Failed to check which characterizations use the feature analysis', result.error)
+    usageState.value = 'failed'
+  }
 }
 
 async function confirmDelete() {
