@@ -402,6 +402,8 @@ function onView(c: Concept) {
 <style scoped>
 .included-concepts-table {
   width: 100%;
+  /* The tab window clips overflow, which would cut off the floating label of the record count select. */
+  padding-top: 8px;
 }
 
 .included-concepts-table__filters {

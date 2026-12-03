@@ -431,7 +431,7 @@ describe('DataSourcesSection server cache', () => {
     await clickIcon('.mdi-server')
 
     expect(confirmSpy).toHaveBeenCalledWith('Are you sure you want to clear the server cache?')
-    expect(mockHttpPost).not.toHaveBeenCalled()
+    expect(mockHttpGet).not.toHaveBeenCalledWith('/cache/clear')
     expect(snackbar('success').props('modelValue')).toBe(false)
   })
 
@@ -447,7 +447,7 @@ describe('DataSourcesSection server cache', () => {
   it('falls back to FAILED when clearing fails without an Error', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await mountSection()
-    mockHttpPost.mockRejectedValue('nope')
+    mockHttpGet.mockRejectedValue('nope')
 
     await clickIcon('.mdi-server')
 

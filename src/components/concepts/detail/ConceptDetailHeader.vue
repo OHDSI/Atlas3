@@ -40,10 +40,12 @@ function handleBack() {
     drawer.close()
     return
   }
-  if (window.history.length > 1) {
+  // history.length also counts pages from before the app (a fresh tab opened by URL);
+  // vue-router's state.back is null on the first in-app entry.
+  if (window.history.state?.back) {
     router.back()
   } else {
-    router.push('/concepts')
+    router.push({ path: '/concepts', query: { tab: 'search' } })
   }
 }
 

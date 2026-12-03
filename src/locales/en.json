@@ -732,6 +732,8 @@
       "saveSuccess": "Cohort saved successfully",
       "saveError": "Failed to save cohort",
       "loadError": "Failed to load cohort",
+      "notFound": "There is no cohort definition with ID {id}.",
+      "backToCohorts": "Back to cohort definitions",
       "parseError": "Failed to parse cohort definition",
       "exportDownloaded": "Cohort JSON downloaded",
       "copiedToClipboard": "Cohort JSON copied to clipboard",
@@ -1724,6 +1726,19 @@
       "importSourceCodesMenuSubtitle": "Import codes from the specified vocabularies",
       "importSourceCodesTitle": "Import by source code",
       "importSourceCodesHint": "Separate source codes with commas, semicolons, or newlines. We resolve each code against the vocabulary before adding.",
+      "importSourceCodesMappingsTitle": "Mapped standard concepts",
+      "importSourceCodesMappingsSummary": "{mapped} of {total} source code(s) map to {standard} standard concept(s)",
+      "importSourceCodesMappingsFailed": "The standard concept mappings could not be loaded. You can still add the source concepts.",
+      "importSourceCodesMappingsSourceCode": "Source code",
+      "importSourceCodesMappingsSourceVocabulary": "Source vocabulary",
+      "importSourceCodesMappingsStandardId": "Standard concept ID",
+      "importSourceCodesMappingsStandardName": "Standard concept name",
+      "importSourceCodesMappingsStandardVocabulary": "Standard vocabulary",
+      "importSourceCodesNoStandardMapping": "No standard mapping",
+      "importSourceCodesTargetLabel": "Add to concept set",
+      "importSourceCodesTargetSource": "Source concepts",
+      "importSourceCodesTargetStandard": "Mapped standard concepts",
+      "importSourceCodesTargetBoth": "Both",
       "importJson": "Import JSON",
       "importJsonMenuSubtitle": "Append/Overwrite from JSON",
       "importFromRepository": "Import from repository",
@@ -2240,7 +2255,9 @@
         "inclusionTitle": "Inclusion rule report",
         "samplesTitle": "Cohort samples"
       },
-      "failed": "Generation failed"
+      "failed": "Generation failed",
+      "completedNotification": "Cohort \"{name}\" generated on {source}",
+      "failedNotification": "Cohort \"{name}\" failed to generate on {source}"
     },
     "cohortreports": {
       "tabs": {
@@ -2714,7 +2731,8 @@
     "dataSources": {
       "reportNotImplemented": "Report type \"{type}\" is not yet implemented.",
       "noSources": "No data sources available.",
-      "selectSourceHint": "Select a data source to view its reports."
+      "selectSourceHint": "Select a data source to view its reports.",
+      "sourceNotFound": "Data source \"{sourceKey}\" was not found."
     },
     "profile": {
       "eyebrow": "PROFILE"

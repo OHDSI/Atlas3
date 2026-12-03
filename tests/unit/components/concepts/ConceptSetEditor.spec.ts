@@ -1,7 +1,7 @@
 /**
  * ConceptSetEditor Component Tests (T131)
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
 // Some sandboxed jsdom builds don't expose a global `localStorage`, which the
@@ -50,6 +50,7 @@ vi.mock('@/services/concept-search.service', async (importOriginal) => {
     ...actual,
     getConceptsByIds: vi.fn(),
     getConceptsBySourceCodes: vi.fn(),
+    getStandardConceptMappings: vi.fn().mockResolvedValue([]),
   }
 })
 
@@ -882,6 +883,129 @@ describe('ConceptSetEditor', () => {
         expect.objectContaining({ conceptId: drugConcept.conceptId }),
         expect.any(Object)
       )
+    })
+
+    describe('mapped standard concepts (#551)', () => {
+      const e119: Concept = {
+        ...mockConcept,
+        conceptId: 45542738,
+        conceptName: 'Type 2 diabetes mellitus without complications',
+        conceptCode: 'E11.9',
+        vocabularyId: 'ICD10CM',
+        standardConcept: null,
+      }
+      const icd9: Concept = {
+        ...e119,
+        conceptId: 44824073,
+        conceptCode: '250.00',
+        vocabularyId: 'ICD9CM',
+      }
+      const unmapped: Concept = { ...e119, conceptId: 45600000, conceptCode: 'Z99.9' }
+      const t2dm: Concept = {
+        ...mockConcept,
+        conceptId: 201826,
+        conceptName: 'Type 2 diabetes mellitus',
+        conceptCode: '44054006',
+        vocabularyId: 'SNOMED',
+      }
+
+      afterEach(() => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValue([])
+      })
+
+      interface SourceCodeVm {
+        sourceCodeInput: string
+        resolvePastedSourceCodes: () => Promise<void>
+        applySourceCodeConcepts: () => void
+        sourceCodeSelectedIds: number[]
+        sourceCodeImportTarget: 'source' | 'standard' | 'both'
+        sourceCodeStandardsBySource: Map<number, Concept[]>
+        sourceCodeMappingsFailed: boolean
+        sourceCodeConceptsToAdd: Concept[]
+      }
+
+      async function resolveCodes() {
+        const webapi = useWebAPIStore()
+        vi.spyOn(webapi, 'getValidVocabularySource').mockReturnValue('MY_VOCAB')
+        vi.mocked(conceptSearchService.getConceptsBySourceCodes).mockResolvedValue([
+          e119,
+          icd9,
+          unmapped,
+        ])
+        const wrapper = mountComponent({ conceptSet: { name: 'Set', items: [] } })
+        const store = useConceptSetsStore()
+        store.currentSet = { name: 'Set', items: [] }
+        const vm = wrapper.vm as unknown as SourceCodeVm
+        vm.sourceCodeInput = 'E11.9, 250.00, Z99.9'
+        await vm.resolvePastedSourceCodes()
+        return { vm, store }
+      }
+
+      it('looks up the standard concepts for the resolved source concepts', async () => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValue([
+          { concept: t2dm, mappedFromIds: [e119.conceptId, icd9.conceptId] },
+        ])
+
+        const { vm } = await resolveCodes()
+
+        expect(conceptSearchService.getStandardConceptMappings).toHaveBeenCalledWith('MY_VOCAB', [
+          e119.conceptId,
+          icd9.conceptId,
+          unmapped.conceptId,
+        ])
+        expect(vm.sourceCodeStandardsBySource.get(e119.conceptId)).toEqual([t2dm])
+        expect(vm.sourceCodeStandardsBySource.has(unmapped.conceptId)).toBe(false)
+        expect(vm.sourceCodeImportTarget).toBe('source')
+      })
+
+      it('adds each mapped standard concept once, with the chosen flags', async () => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValue([
+          { concept: t2dm, mappedFromIds: [e119.conceptId, icd9.conceptId] },
+        ])
+        const { vm, store } = await resolveCodes()
+        const addSpy = vi.spyOn(store, 'addConceptToSet')
+
+        vm.sourceCodeSelectedIds = [e119.conceptId, icd9.conceptId, unmapped.conceptId]
+        vm.sourceCodeImportTarget = 'standard'
+        expect(vm.sourceCodeConceptsToAdd).toEqual([t2dm])
+
+        vm.applySourceCodeConcepts()
+        expect(addSpy).toHaveBeenCalledTimes(1)
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ conceptId: t2dm.conceptId }),
+          expect.any(Object)
+        )
+        expect(store.currentSet?.items.map(item => item.conceptId)).toEqual([t2dm.conceptId])
+      })
+
+      it('adds source and standard concepts together for the both target', async () => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValue([
+          { concept: t2dm, mappedFromIds: [e119.conceptId, icd9.conceptId] },
+        ])
+        const { vm, store } = await resolveCodes()
+
+        vm.sourceCodeSelectedIds = [e119.conceptId, unmapped.conceptId]
+        vm.sourceCodeImportTarget = 'both'
+        vm.applySourceCodeConcepts()
+
+        expect(store.currentSet?.items.map(item => item.conceptId)).toEqual([
+          e119.conceptId,
+          unmapped.conceptId,
+          t2dm.conceptId,
+        ])
+      })
+
+      it('keeps the source concepts importable when the mapping lookup fails', async () => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockRejectedValue(
+          new Error('404')
+        )
+        const { vm, store } = await resolveCodes()
+
+        expect(vm.sourceCodeMappingsFailed).toBe(true)
+        vm.sourceCodeSelectedIds = [e119.conceptId]
+        vm.applySourceCodeConcepts()
+        expect(store.currentSet?.items.map(item => item.conceptId)).toEqual([e119.conceptId])
+      })
     })
 
     it('resets resolved/unresolved state when the input is edited after a failed resolve (issue #159)', async () => {

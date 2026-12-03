@@ -936,13 +936,14 @@ describe('DataSourcesSection.vue', () => {
 
       await clickIcon('.mdi-server')
 
-      expect(mockHttpPost).toHaveBeenCalledWith('/cache/clear', undefined)
+      expect(mockHttpGet).toHaveBeenCalledWith('/cache/clear')
+      expect(mockHttpPost).not.toHaveBeenCalledWith('/cache/clear', undefined)
       expect(snackbar('success').props('modelValue')).toBe(true)
     })
 
     it('reports the error when clearing the server cache fails', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true)
-      mockHttpPost.mockRejectedValue(new Error('cache down'))
+      mockHttpGet.mockRejectedValue(new Error('cache down'))
 
       await clickIcon('.mdi-server')
 
@@ -951,7 +952,7 @@ describe('DataSourcesSection.vue', () => {
 
     it('falls back to a generic message when clearing the server cache fails without an Error', async () => {
       vi.spyOn(window, 'confirm').mockReturnValue(true)
-      mockHttpPost.mockRejectedValue('nope')
+      mockHttpGet.mockRejectedValue('nope')
 
       await clickIcon('.mdi-server')
 

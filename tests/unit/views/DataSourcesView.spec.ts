@@ -458,6 +458,52 @@ describe('DataSourcesView', () => {
     })
   })
 
+  describe('Unknown source key', () => {
+    const eunomia = () => createMockDataSource({ sourceKey: 'EUNOMIA', sourceId: 1, sourceName: 'Eunomia' })
+
+    it('shows a not-found state instead of another source for an unknown key', async () => {
+      mockListDataSources.mockResolvedValue([eunomia()])
+      mockGetDashboardReport.mockResolvedValue({ summary: {} })
+
+      wrapper = mountComponent({ sourceKey: 'NOPE', reportType: 'dashboard' })
+      await flushPromises()
+
+      expect(store.selectedSourceId).toBeNull()
+      expect(mockGetDashboardReport).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'DashboardReport' }).exists()).toBe(false)
+      expect(wrapper.find('.datasources-view__empty').text()).toContain(
+        tr('views.dataSources.sourceNotFound', { sourceKey: 'NOPE' })
+      )
+    })
+
+    it('clears the earlier selection when the route switches to an unknown key', async () => {
+      mockListDataSources.mockResolvedValue([eunomia()])
+      mockGetDashboardReport.mockResolvedValue({ summary: {} })
+
+      wrapper = mountComponent({ sourceKey: 'EUNOMIA', reportType: 'dashboard' })
+      await flushPromises()
+      expect(store.selectedSourceId).toBe(1)
+
+      await wrapper.setProps({ sourceKey: 'NOPE' })
+      await flushPromises()
+
+      expect(store.selectedSourceId).toBeNull()
+      expect(wrapper.findComponent({ name: 'DashboardReport' }).exists()).toBe(false)
+      expect(wrapper.text()).toContain(tr('views.dataSources.sourceNotFound', { sourceKey: 'NOPE' }))
+    })
+
+    it('still selects the first source when no key is given', async () => {
+      mockListDataSources.mockResolvedValue([eunomia()])
+      mockGetDashboardReport.mockResolvedValue({ summary: {} })
+
+      wrapper = mountComponent()
+      await flushPromises()
+
+      expect(store.selectedSourceId).toBe(1)
+      expect(mockGetDashboardReport).toHaveBeenCalledWith('EUNOMIA')
+    })
+  })
+
   describe('Navigation Handling', () => {
     it('should update URL when source changes', async () => {
       const mockSource = createMockDataSource({ sourceId: 1, sourceKey: 'NEW_SOURCE' })

@@ -5,6 +5,8 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useCohortStore } from '@/stores/cohort'
+import { useNotifications } from '@/stores/notifications'
 import { useSourceAccessFor } from '@/composables/useEntityAccess'
 import type { CDMSource, GenerationJob, CohortGenerationInfoList } from '@/models/webapi.types'
 import { isGenerationActive } from '@/models/webapi.types'
@@ -352,7 +354,11 @@ export const useWebAPIStore = defineStore('webapi', () => {
   const pollingStops = new Map<number, () => void>()
   const cancellationRequests = new Set<number>()
 
-  function applyGenerationInfo(cohortId: number, infoList: CohortGenerationInfoList): void {
+  function applyGenerationInfo(
+    cohortId: number,
+    infoList: CohortGenerationInfoList,
+    cohortName: string
+  ): void {
     for (const info of infoList) {
       // Jobs are keyed by sourceId (matches /info entries directly).
       const existing = generationJobs.value.get(info.id.sourceId)
@@ -393,6 +399,17 @@ export const useWebAPIStore = defineStore('webapi', () => {
       if (!isGenerationActive(isCanceled ? 'CANCELED' : info.status)) {
         cancellationRequests.delete(info.id.sourceId)
       }
+
+      if (isGenerationActive(existing.status) && !isCanceled) {
+        const params = { name: cohortName, source: source?.sourceName ?? sourceKey }
+        if (info.status === 'COMPLETE') {
+          useNotifications().success(tv('cohortDefinitions.generation.completedNotification', params))
+        } else if (info.status === 'FAILED') {
+          useNotifications().danger(tv('cohortDefinitions.generation.failedNotification', params), {
+            message: info.failMessage ?? undefined,
+          })
+        }
+      }
     }
   }
 
@@ -400,6 +417,10 @@ export const useWebAPIStore = defineStore('webapi', () => {
     stopPolling(cohortId)
 
     const startTime = Date.now()
+    // Captured now: the user may leave the cohort page before the run ends.
+    const currentCohort = useCohortStore().currentCohort
+    const cohortName =
+      currentCohort?.id === cohortId && currentCohort.name ? currentCohort.name : `#${cohortId}`
 
     const polling = useExecutionPolling<{ done: boolean }>({
       intervalMs: POLL_INTERVAL_MS,
@@ -410,7 +431,7 @@ export const useWebAPIStore = defineStore('webapi', () => {
         // off generation may not be indexed yet. Keep polling and rely on the
         // per-cohort terminal-state check to stop.
         if (result.success) {
-          applyGenerationInfo(cohortId, result.data)
+          applyGenerationInfo(cohortId, result.data, cohortName)
         }
 
         const stillActive = getJobsByCohortId(cohortId).some(j => isGenerationActive(j.status))
