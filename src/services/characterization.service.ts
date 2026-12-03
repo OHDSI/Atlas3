@@ -36,6 +36,39 @@ export async function listCharacterizations(): Promise<ApiResult<Characterizatio
   }, CONTEXT)
 }
 
+const CharacterizationFeatureAnalysesSchema = z
+  .object({
+    id: z.number(),
+    name: z.string(),
+    featureAnalyses: z.array(z.object({ id: z.number() }).passthrough()).nullish(),
+  })
+  .passthrough()
+
+export interface CharacterizationReference {
+  id: number
+  name: string
+}
+
+/**
+ * List the characterizations whose design includes a feature analysis.
+ * Endpoint: GET /cohort-characterization/design?size=100000
+ */
+export async function listCharacterizationsUsingFeatureAnalysis(
+  featureAnalysisId: number
+): Promise<ApiResult<CharacterizationReference[]>> {
+  return unwrap(async () => {
+    const data = await httpGet<unknown>('/cohort-characterization/design?size=100000')
+    const designs = parseOrThrow(
+      z.array(CharacterizationFeatureAnalysesSchema),
+      unwrapList(data),
+      'Invalid response from /cohort-characterization/design'
+    )
+    return designs
+      .filter(design => design.featureAnalyses?.some(fa => fa.id === featureAnalysisId))
+      .map(({ id, name }) => ({ id, name }))
+  }, CONTEXT)
+}
+
 /**
  * Get the full design of a characterization.
  * Endpoint: GET /cohort-characterization/{id}/design

@@ -1421,6 +1421,9 @@
   "featureAnalyses": {
     "list": {
       "deleteConfirm": "Delete feature analysis '{name}'?",
+      "deleteInUse": "Used by {count} characterization(s). Deleting it removes it from them:",
+      "deleteUsageChecking": "Checking which characterizations use this feature analysis...",
+      "deleteUsageUnknown": "Could not check which characterizations use this feature analysis.",
       "empty": "No feature analyses yet."
     },
     "create": {

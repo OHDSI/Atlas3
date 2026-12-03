@@ -32,6 +32,10 @@ vi.mock('@/services/feature-analysis.service', () => ({
   listFeatureAnalysisAggregates: vi.fn(),
 }))
 
+vi.mock('@/services/characterization.service', () => ({
+  listCharacterizationsUsingFeatureAnalysis: vi.fn(),
+}))
+
 vi.mock('@/utils/logger', () => ({
   logger: {
     debug: vi.fn(),
@@ -42,7 +46,9 @@ vi.mock('@/utils/logger', () => ({
 }))
 
 import { listFeatureAnalyses } from '@/services/feature-analysis.service'
-import { success } from '@/types/api'
+import { listCharacterizationsUsingFeatureAnalysis } from '@/services/characterization.service'
+import { failure, success } from '@/types/api'
+import { ApiError } from '@/services/api-error'
 import FeatureAnalysesView from '@/views/FeatureAnalysesView.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFeatureAnalysesStore } from '@/stores/feature-analyses'
@@ -217,6 +223,7 @@ describe('FeatureAnalysesView', () => {
 
   it('copies and deletes editable analyses', async () => {
     vi.mocked(listFeatureAnalyses).mockResolvedValue(success([sampleList[1]!]))
+    vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValue(success([]))
     mounted = await mountView()
     const store = useFeatureAnalysesStore()
     vi.spyOn(store, 'copy').mockResolvedValue({ ...sampleList[1]!, id: 3 })
@@ -234,6 +241,66 @@ describe('FeatureAnalysesView', () => {
     await flushPromises()
     await (mounted.wrapper.vm as unknown as { confirmDelete(): Promise<void> }).confirmDelete()
     expect(store.remove).toHaveBeenCalledWith(2)
+  })
+
+  describe('delete confirmation', () => {
+    async function openDelete() {
+      vi.mocked(listFeatureAnalyses).mockResolvedValue(success([sampleList[1]!]))
+      mounted = await mountView()
+      mounted.wrapper.findComponent({ name: 'AnalysisDataTable' }).vm.$emit('delete', sampleList[1])
+      await flushPromises()
+      return mounted.wrapper
+    }
+
+    it('names the characterizations that use the feature analysis', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValue(
+        success([
+          { id: 10, name: 'Diabetes baseline' },
+          { id: 11, name: 'Heart failure baseline' },
+        ])
+      )
+
+      const wrapper = await openDelete()
+
+      expect(listCharacterizationsUsingFeatureAnalysis).toHaveBeenCalledWith(2)
+      const alert = wrapper.findComponent('[data-testid="feature-analyses-delete-usage"]')
+      expect(alert.exists()).toBe(true)
+      expect(alert.text()).toContain(tr('featureAnalyses.list.deleteInUse', { count: 2 }))
+      expect(alert.findAll('li').map(li => li.text())).toEqual(['Diabetes baseline', 'Heart failure baseline'])
+    })
+
+    it('shows no usage warning when no characterization uses it', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValue(success([]))
+
+      const wrapper = await openDelete()
+
+      expect(wrapper.findComponent('[data-testid="feature-analyses-delete-usage"]').exists()).toBe(false)
+      expect(wrapper.findComponent('[data-testid="feature-analyses-delete-usage-unknown"]').exists()).toBe(false)
+    })
+
+    it('says the usage is unknown when the check fails, and still allows the delete', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValue(failure(new ApiError('boom', 500, null)))
+
+      const wrapper = await openDelete()
+      const store = useFeatureAnalysesStore()
+      vi.spyOn(store, 'remove').mockResolvedValue(true)
+
+      expect(wrapper.findComponent('[data-testid="feature-analyses-delete-usage-unknown"]').exists()).toBe(true)
+      await (wrapper.vm as unknown as { confirmDelete(): Promise<void> }).confirmDelete()
+      expect(store.remove).toHaveBeenCalledWith(2)
+    })
+
+    it('disables Delete until the usage check has answered', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockReturnValue(new Promise(() => {}))
+
+      const wrapper = await openDelete()
+
+      expect(document.querySelector('[data-testid="feature-analyses-delete-usage-checking"]')).not.toBeNull()
+      const deleteButton = wrapper
+        .findAllComponents({ name: 'AtlasButton' })
+        .find(button => button.props('variant') === 'danger')
+      expect(deleteButton?.props('disabled')).toBe(true)
+    })
   })
 
   it('shows empty state when there are no items', async () => {
