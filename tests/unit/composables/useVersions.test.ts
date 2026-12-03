@@ -8,11 +8,13 @@ import { useVersions } from '@/composables/useVersions'
 import type { VersionsConfig, Version } from '@/components/versions/types'
 import * as cohortVersionsService from '@/services/cohort-definition-versions.service'
 import * as conceptSetVersionsService from '@/services/concept-set-versions.service'
+import * as characterizationVersionsService from '@/services/characterization-versions.service'
 
 // Mock the services
 vi.mock('@/composables/useI18n', async () => (await import('../../helpers/i18n-mock')).mockUseI18n)
 vi.mock('@/services/cohort-definition-versions.service')
 vi.mock('@/services/concept-set-versions.service')
+vi.mock('@/services/characterization-versions.service')
 
 describe('useVersions', () => {
   const mockVersions: Version[] = [
@@ -87,6 +89,18 @@ describe('useVersions', () => {
       await loadVersions()
 
       expect(conceptSetVersionsService.getVersions).toHaveBeenCalledWith(123)
+    })
+
+    it('should use characterization service for characterizations', async () => {
+      vi.spyOn(characterizationVersionsService, 'getVersions').mockResolvedValue(mockVersions)
+
+      const { loadVersions, versions } = useVersions({ ...mockConfig, assetType: 'characterization' })
+
+      await loadVersions()
+
+      expect(characterizationVersionsService.getVersions).toHaveBeenCalledWith(123)
+      expect(conceptSetVersionsService.getVersions).not.toHaveBeenCalled()
+      expect(versions.value).toHaveLength(3)
     })
 
     it('should handle loading errors gracefully', async () => {

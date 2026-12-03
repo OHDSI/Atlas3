@@ -48,6 +48,13 @@ vi.mock('@/services/characterization.service', () => ({
   explorePrevalence: vi.fn(),
 }))
 
+vi.mock('@/services/characterization-versions.service', () => ({
+  getVersions: vi.fn(),
+  getVersion: vi.fn(),
+  updateVersion: vi.fn(),
+  copyVersion: vi.fn(),
+}))
+
 vi.mock('@/services/feature-analysis.service', () => ({
   listFeatureAnalyses: vi.fn(),
 }))
@@ -83,6 +90,7 @@ import {
   exportCharacterization,
   importCharacterization,
 } from '@/services/characterization.service'
+import { getVersions, getVersion } from '@/services/characterization-versions.service'
 import { listFeatureAnalyses } from '@/services/feature-analysis.service'
 import { getCohorts } from '@/services/cohort-definition.service'
 import CharacterizationBuilderView from '@/views/CharacterizationBuilderView.vue'
@@ -125,6 +133,12 @@ function makeRouter(): Router {
       {
         path: '/characterizations/:id',
         name: 'characterization-edit',
+        component: CharacterizationBuilderView,
+        props: true,
+      },
+      {
+        path: '/characterization/:id/version/:version',
+        name: 'characterization-version-preview',
         component: CharacterizationBuilderView,
         props: true,
       },
@@ -194,6 +208,7 @@ describe('CharacterizationBuilderView', () => {
     vi.mocked(listCharacterizationExecutions).mockResolvedValue(success([]))
     vi.mocked(assignCharacterizationTag).mockResolvedValue(success(undefined))
     vi.mocked(unassignCharacterizationTag).mockResolvedValue(success(undefined))
+    vi.mocked(getVersions).mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -299,7 +314,7 @@ describe('CharacterizationBuilderView', () => {
     expect(mounted.wrapper.findComponent({ name: 'CharacterizationMessagesTab' }).exists()).toBe(true)
   })
 
-  it('opens the versions dialog from the action bar icon', async () => {
+  it('opens the versions dialog from the action bar icon and lists the versions', async () => {
     vi.mocked(getCharacterization).mockResolvedValue(success(sampleCharacterization))
 
     mounted = await mountBuilder('/characterizations/42', { id: '42' })
@@ -311,6 +326,99 @@ describe('CharacterizationBuilderView', () => {
     const dialogs = mounted.wrapper.findAllComponents({ name: 'AtlasDialog' })
     const versionsDialog = dialogs.find(dialog => dialog.props('title') === 'Versions')
     expect(versionsDialog?.props('modelValue')).toBe(true)
+    const versionsTab = mounted.wrapper.findComponent({ name: 'VersionsTabContent' })
+    expect(versionsTab.exists()).toBe(true)
+    expect(versionsTab.props('config')).toMatchObject({ assetType: 'characterization', assetId: 42 })
+    expect(getVersions).toHaveBeenCalledWith(42)
+  })
+
+  describe('version preview', () => {
+    const olderDesign: CharacterizationDefinition = {
+      ...sampleCharacterization,
+      description: 'Design as saved in version 2',
+    }
+
+    beforeEach(() => {
+      vi.mocked(getVersion).mockResolvedValue({
+        versionDTO: {
+          version: 2,
+          assetId: 42,
+          createdBy: { id: 7, name: 'Jane Analyst' },
+          createdDate: 1737000000000,
+          archived: false,
+        },
+        entityDTO: olderDesign,
+      })
+    })
+
+    it('opens the earlier version with a banner and a save-as-current action', async () => {
+      mounted = await mountBuilder('/characterization/42/version/2', { id: '42', version: '2' })
+      await flushPromises()
+
+      expect(getVersion).toHaveBeenCalledWith(42, 2)
+      expect(getCharacterization).not.toHaveBeenCalled()
+      const description = mounted.wrapper.get('[data-testid="char-builder-description"]')
+      expect((description.element as HTMLInputElement).value).toBe('Design as saved in version 2')
+      expect(mounted.wrapper.text()).toContain(tr('versions.previewingVersion', { version: 2 }))
+      expect(mounted.wrapper.get('[data-testid="char-builder-save"]').text()).toBe(
+        tr('common.saveAsCurrentVersion')
+      )
+      expect(mounted.wrapper.find('[data-testid="char-builder-back-to-current"]').exists()).toBe(true)
+    })
+
+    it('saves the earlier version as the current one after confirmation', async () => {
+      vi.mocked(updateCharacterization).mockResolvedValue(success(olderDesign))
+
+      mounted = await mountBuilder('/characterization/42/version/2', { id: '42', version: '2' })
+      await flushPromises()
+
+      await mounted.wrapper.get('[data-testid="char-builder-save"]').trigger('click')
+      await flushPromises()
+      expect(updateCharacterization).not.toHaveBeenCalled()
+
+      const confirm = document.body.querySelector<HTMLElement>(
+        '[data-testid="char-builder-save-preview-confirm"]'
+      )
+      expect(confirm).not.toBeNull()
+      confirm!.click()
+      await flushPromises()
+
+      expect(updateCharacterization).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 42, description: 'Design as saved in version 2' })
+      )
+      await vi.waitFor(() => expect(mounted!.router.currentRoute.value.path).toBe('/characterizations/42'))
+      expect(mounted.wrapper.get('[data-testid="char-builder-save"]').text()).toBe(tr('common.save'))
+      expect(mounted.wrapper.text()).not.toContain(tr('versions.previewingVersion', { version: 2 }))
+    })
+
+    it('stays on the preview and reports a failed save', async () => {
+      vi.mocked(updateCharacterization).mockResolvedValue(
+        failure(new ApiError('Forbidden', 403, null))
+      )
+
+      mounted = await mountBuilder('/characterization/42/version/2', { id: '42', version: '2' })
+      await flushPromises()
+
+      await (mounted.wrapper.findComponent(CharacterizationBuilderView).vm as any).$.setupState.confirmSavePreviewAsCurrent()
+      await flushPromises()
+
+      expect(mounted.router.currentRoute.value.path).toBe('/characterization/42/version/2')
+      expect(mounted.wrapper.findComponent({ name: 'AtlasSnackbar' }).props('text')).toBe(
+        tr('versions.saveError')
+      )
+      expect(mounted.wrapper.get('[data-testid="char-builder-save"]').text()).toBe(
+        tr('common.saveAsCurrentVersion')
+      )
+    })
+
+    it('returns to the current version', async () => {
+      mounted = await mountBuilder('/characterization/42/version/2', { id: '42', version: '2' })
+      await flushPromises()
+
+      await mounted.wrapper.get('[data-testid="char-builder-back-to-current"]').trigger('click')
+
+      await vi.waitFor(() => expect(mounted!.router.currentRoute.value.path).toBe('/characterizations/42'))
+    })
   })
 
   it('persists characterization tags when the dialog applies them', async () => {
