@@ -159,6 +159,17 @@ describe('FeatureAnalysesView', () => {
     expect(row?.textContent).toContain('1')
   })
 
+  it('titles the domain column without a form-label colon', async () => {
+    vi.mocked(listFeatureAnalyses).mockResolvedValue(success(sampleList))
+    mounted = await mountView()
+
+    const headers = mounted.wrapper
+      .findAll('[data-testid="feature-analyses-table"] thead th')
+      .map(h => h.text())
+    expect(headers).toContain(tr('columns.domain'))
+    expect(headers.filter(h => h.endsWith(':'))).toEqual([])
+  })
+
   it('renders rows from the store after fetch', async () => {
     vi.mocked(listFeatureAnalyses).mockResolvedValue(success(sampleList))
     mounted = await mountView()
