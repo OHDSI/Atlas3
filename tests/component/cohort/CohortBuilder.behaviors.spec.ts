@@ -29,6 +29,12 @@ vi.mock('@/services/cohort-definition.service', () => ({
   assignTagToCohort: vi.fn().mockResolvedValue({ success: true, data: undefined }),
   unassignTagFromCohort: vi.fn().mockResolvedValue({ success: true, data: undefined }),
   getCohortPrintFriendly: vi.fn().mockResolvedValue({ success: true, data: '<p></p>' }),
+  exportCohortConceptSets: vi.fn(),
+}))
+
+vi.mock('@/utils/csv', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/csv')>()),
+  downloadBlob: vi.fn(),
 }))
 
 vi.mock('@/services/cohort-sql.service', () => ({
@@ -78,7 +84,10 @@ import {
   getCohortDefinition,
   saveCohortDefinition,
   assignTagToCohort,
+  exportCohortConceptSets,
 } from '@/services/cohort-definition.service'
+import { downloadBlob } from '@/utils/csv'
+import { ApiError } from '@/services/api-error'
 import { getConceptSetById, getAllConceptSets } from '@/services/concept-set.service'
 import { getVersions } from '@/services/cohort-definition-versions.service'
 import { useCohortStore } from '@/stores/cohort'
@@ -657,6 +666,100 @@ describe('CohortBuilder behaviors', () => {
 
       expect(openCreate).toHaveBeenCalledTimes(1)
       expect(propOf(wrapper, 'ConceptSetsListDialog', 'modelValue')).toBe(false)
+    })
+  })
+
+  describe('concept sets list export', () => {
+    const ListDialogStub = defineComponent({
+      name: 'ConceptSetsListDialog',
+      props: { modelValue: Boolean },
+      setup(_, { slots }) {
+        return () => h('div', slots.actions?.())
+      },
+    })
+
+    async function mountWithList(overrides: Record<string, unknown> = {}, props: Record<string, unknown> = { id: '42' }) {
+      vi.mocked(getCohortDefinition).mockResolvedValue(cohortResult(overrides) as never)
+      const wrapper = mount(CohortBuilder, {
+        props,
+        global: { plugins: [vuetify, router], stubs: { ...stubs, ConceptSetsListDialog: ListDialogStub } },
+        attachTo: document.body,
+      })
+      mounted.push(wrapper)
+      await flushPromises()
+      child(wrapper, 'CohortToolbarStatus').vm.$emit('show-concept-sets')
+      await flushPromises()
+      return wrapper
+    }
+
+    const withConceptSet = {
+      expression: blankExpression({
+        ConceptSets: [{ id: 0, name: 'Diabetes', expression: { items: [] } }],
+      } as Partial<CohortExpression>),
+    }
+
+    const exportButton = (wrapper: Wrapper) => wrapper.get('[data-testid="cohort-concept-sets-export"]')
+
+    it('downloads the saved cohort\'s concept sets as the ATLAS 2.x zip', async () => {
+      const zip = new Blob(['zip'], { type: 'application/octet-stream' })
+      vi.mocked(exportCohortConceptSets).mockResolvedValue({ success: true, data: zip })
+      const wrapper = await mountWithList(withConceptSet)
+
+      expect(exportButton(wrapper).attributes('disabled')).toBeUndefined()
+      await exportButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(exportCohortConceptSets).toHaveBeenCalledWith(42)
+      expect(downloadBlob).toHaveBeenCalledWith('cohortdefinition-conceptsets-42.zip', zip)
+    })
+
+    it('reports a failed export', async () => {
+      vi.mocked(exportCohortConceptSets).mockResolvedValue({
+        success: false,
+        error: new ApiError('HTTP 500: boom', 500, null),
+      })
+      const wrapper = await mountWithList(withConceptSet)
+
+      await exportButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(downloadBlob).not.toHaveBeenCalled()
+      expect(errorSnackbar(wrapper)?.props('text')).toContain('HTTP 500: boom')
+    })
+
+    it('disables export when there are no concept sets', async () => {
+      const wrapper = await mountWithList()
+      expect(exportButton(wrapper).attributes('disabled')).toBeDefined()
+    })
+
+    it('disables export with a reason while changes are unsaved, since WebAPI exports the saved cohort', async () => {
+      const wrapper = await mountWithList(withConceptSet)
+      await rename(wrapper, 'Renamed')
+
+      expect(exportButton(wrapper).attributes('disabled')).toBeDefined()
+      const tooltips = wrapper.findAllComponents({ name: 'DisabledReasonTooltip' })
+      expect(tooltips.map(t => t.props('reason'))).toContain(
+        'Save the cohort first. The export uses the saved definition.'
+      )
+    })
+
+    it('disables export with a reason while an older version is previewed', async () => {
+      const wrapper = await mountWithList(withConceptSet)
+      useCohortStore().previewVersion = { version: 2 } as never
+      await flushPromises()
+
+      expect(exportButton(wrapper).attributes('disabled')).toBeDefined()
+      const tooltips = wrapper.findAllComponents({ name: 'DisabledReasonTooltip' })
+      expect(tooltips.map(t => t.props('reason'))).toContain(
+        'The export uses the current version, not this preview.'
+      )
+    })
+
+    it('disables export with a reason for a cohort that was never saved', async () => {
+      const wrapper = await mountWithList({}, {})
+      expect(exportButton(wrapper).attributes('disabled')).toBeDefined()
+      const tooltips = wrapper.findAllComponents({ name: 'DisabledReasonTooltip' })
+      expect(tooltips.map(t => t.props('reason'))).toContain('Save the cohort first. The export uses the saved definition.')
     })
   })
 

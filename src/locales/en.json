@@ -2303,7 +2303,11 @@
     },
     "conceptSetsDialog": {
       "title": "Concept Sets",
-      "empty": "No concept sets in this cohort"
+      "empty": "No concept sets in this cohort",
+      "exportAll": "Export All Concept Sets To CSV",
+      "exportNeedsSave": "Save the cohort first. The export uses the saved definition.",
+      "exportNotInPreview": "The export uses the current version, not this preview.",
+      "exportFailed": "Could not export the concept sets: {message}"
     },
     "importValidation": {
       "notAnObject": "Expression must be a JSON object.",

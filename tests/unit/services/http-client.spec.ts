@@ -29,6 +29,16 @@ describe('services/http-client error surfacing', () => {
     )
   })
 
+  it('returns the raw body as a Blob when asked for one', async () => {
+    const zip = new Blob(['PK'], { type: 'application/octet-stream' })
+    const text = vi.fn()
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, blob: async () => zip, text })
+
+    const { httpGet } = await import('@/services/http-client')
+    await expect(httpGet('/cohortdefinition/7/export/conceptset', { skipAuth: true, responseType: 'blob' })).resolves.toBe(zip)
+    expect(text).not.toHaveBeenCalled()
+  })
+
   it('surfaces a plain-text error body when it is not JSON', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,

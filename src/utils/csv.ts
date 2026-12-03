@@ -57,12 +57,19 @@ export function arrayToCsv<T>(rows: T[], columns: CsvColumn<T>[]): string {
  * No-op outside the browser (e.g. SSR, tests without a DOM).
  */
 export function downloadCsv(filename: string, csv: string): void {
+  downloadBlob(filename, new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+}
+
+/**
+ * Trigger a browser download for the given file content.
+ * No-op outside the browser (e.g. SSR, tests without a DOM).
+ */
+export function downloadBlob(filename: string, blob: Blob): void {
   if (typeof document === 'undefined' || typeof URL === 'undefined') {
-    logger.debug('Csv', 'downloadCsv called outside a browser; skipping')
+    logger.debug('Csv', 'downloadBlob called outside a browser; skipping')
     return
   }
   try {
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -73,6 +80,6 @@ export function downloadCsv(filename: string, csv: string): void {
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
   } catch (error) {
-    logger.error('Csv', 'Failed to trigger CSV download', error)
+    logger.error('Csv', 'Failed to trigger download', error)
   }
 }
