@@ -173,7 +173,7 @@ describe('API Mappers', () => {
 
       expect(result.id).toBe(100)
       expect(result.name).toBe('My Concept Set')
-      expect(result.createdBy).toBe('user1')
+      expect(result.createdBy).toBe('User One')
       expect(result.modifiedBy).toBe('user2')
       expect(result.shared).toBe(true)
       expect(result.items).toHaveLength(1)
@@ -193,6 +193,20 @@ describe('API Mappers', () => {
 
       expect(result.createdBy).toBe('admin')
       expect(result.modifiedBy).toBe('admin')
+    })
+
+    it('should fall back to the login when a user object has no name', () => {
+      const apiResponse: ConceptSetAPIResponse = {
+        id: 1,
+        name: 'Test',
+        createdBy: { id: 1, name: null, login: 'b3c1f0e2-login' },
+        modifiedBy: { id: 2, name: '  ', login: 'other-login' },
+      }
+
+      const result = mapConceptSetFromAPI(apiResponse)
+
+      expect(result.createdBy).toBe('b3c1f0e2-login')
+      expect(result.modifiedBy).toBe('other-login')
     })
 
     it('should default to empty items when no expression', () => {

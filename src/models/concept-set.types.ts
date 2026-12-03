@@ -147,9 +147,9 @@ export interface ConceptSet {
   name: string
   description?: string // Optional description
   createdDate?: string | number // ISO 8601 datetime or Unix timestamp
-  createdBy?: string // Username
+  createdBy?: string // Display name, else login
   modifiedDate?: string | number // ISO 8601 datetime or Unix timestamp
-  modifiedBy?: string // Username
+  modifiedBy?: string // Display name, else login
   shared?: boolean // Visible to other users
   tags?: Tag[] // Assigned tags (read from WebAPI; synced via separate endpoints)
   items: ConceptSetItem[] // Concepts in this set
