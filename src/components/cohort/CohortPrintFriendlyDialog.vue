@@ -53,7 +53,7 @@ import { ref, watch } from 'vue'
 import { AtlasAlert, AtlasButton, AtlasDialog, AtlasProgressLinear, AtlasSpacer } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import { getCohortPrintFriendly } from '@/services/cohort-definition.service'
-import { sanitizeHtml } from '@/utils/html'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import type { CohortExpression } from '@/models/circe-types'
 
 interface Props {

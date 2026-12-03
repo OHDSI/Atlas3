@@ -361,7 +361,7 @@ import {
   saveCohortDefinition,
 } from '@/services/cohort-definition.service'
 import { logger } from '@/utils/logger'
-import { sanitizeHtml } from '@/utils/html'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import { describeImportProblems, validateCohortExpression } from '@/components/cohort-editor/import-validation'
 import { AtlasAlert, AtlasButton, AtlasChip, AtlasDialog, AtlasIcon, AtlasPageShell, AtlasProgressCircular, AtlasProgressLinear, AtlasSnackbar, AtlasTextField } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
