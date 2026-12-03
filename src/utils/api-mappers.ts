@@ -12,6 +12,7 @@ import type {
   ComparisonResultItem,
 } from '@/models/concept-set.types'
 import type { Tag } from '@/models/cohort.types'
+import { userDisplayName } from '@/utils/user-display'
 
 /**
  * WebAPI concept set metadata response format
@@ -144,20 +145,13 @@ export function mapExpressionItemsFromAPI(
  * Map WebAPI concept set response to ConceptSet interface
  */
 export function mapConceptSetFromAPI(raw: ConceptSetAPIResponse): ConceptSet {
-  // Extract user login from user object if present
-  const getLogin = (userOrString: string | { login: string } | undefined) => {
-    if (!userOrString) return undefined
-    if (typeof userOrString === 'string') return userOrString
-    return userOrString.login
-  }
-
   return {
     id: raw.id,
     name: raw.name,
     createdDate: raw.createdDate,
-    createdBy: getLogin(raw.createdBy),
+    createdBy: userDisplayName(raw.createdBy) ?? undefined,
     modifiedDate: raw.modifiedDate,
-    modifiedBy: getLogin(raw.modifiedBy),
+    modifiedBy: userDisplayName(raw.modifiedBy) ?? undefined,
     shared: raw.shared ?? false,
     tags: raw.tags ?? [],
     items: mapExpressionItemsFromAPI(raw.expression),
