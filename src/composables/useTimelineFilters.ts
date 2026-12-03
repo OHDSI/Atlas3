@@ -193,8 +193,8 @@ export function useTimelineFilters(): {
       }
     }
     for (const op of store.person?.observationPeriods ?? []) {
-      if (typeof op.startDays === 'number' && op.startDays < min) min = op.startDays
-      if (typeof op.endDays === 'number' && op.endDays > max) max = op.endDays
+      if (typeof op.x1 === 'number' && op.x1 < min) min = op.x1
+      if (typeof op.x2 === 'number' && op.x2 > max) max = op.x2
     }
     return { min, max }
   })

@@ -30,7 +30,7 @@ describe('PersonRecordSchema', () => {
 
 describe('ObservationPeriodSchema', () => {
   it('parses a valid period', () => {
-    const valid = { startDate: 1, endDate: 2, startDays: -10, endDays: 100 }
+    const valid = { startDate: 1, endDate: 2, x1: -10, x2: 100 }
     expect(ObservationPeriodSchema.parse(valid)).toEqual(valid)
   })
 })

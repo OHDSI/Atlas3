@@ -153,14 +153,12 @@ export const useProfileStore = defineStore('profile', () => {
   })
 
   const observationBands = computed<Array<{ x1: number; x2: number }>>(() => {
-    // The WebAPI sometimes omits startDays/endDays — defensively
-    // skip those rows rather than blow up the timeline plot.
     return (person.value?.observationPeriods ?? [])
       .filter(
-        (p): p is typeof p & { startDays: number; endDays: number } =>
-          typeof p.startDays === 'number' && typeof p.endDays === 'number'
+        (p): p is typeof p & { x1: number; x2: number } =>
+          typeof p.x1 === 'number' && typeof p.x2 === 'number'
       )
-      .map(p => ({ x1: p.startDays, x2: p.endDays }))
+      .map(p => ({ x1: p.x1, x2: p.x2 }))
   })
 
   const indexDate = computed<number | null>(() => {

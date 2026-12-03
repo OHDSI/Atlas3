@@ -162,7 +162,7 @@ describe('Profile Store — getters', () => {
         startDay: r.startDay ?? 0, endDay: r.endDay ?? null,
       })),
       cohorts: [], observationPeriods: [
-        { startDate: 1, endDate: 2, startDays: -100, endDays: 100 },
+        { startDate: 1, endDate: 2, x1: -100, x2: 100 },
       ],
     } as never
     return s
