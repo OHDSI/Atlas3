@@ -48,11 +48,17 @@ describe('suppressSmallPathways', () => {
     expect(suppressSmallPathways(results, undefined)).toBe(results)
   })
 
-  it('keeps cohort totals and event codes', () => {
+  it('keeps cohort sizes and event codes', () => {
     const out = suppressSmallPathways(results, 10)
     expect(out.pathwayGroups[0]?.targetCohortCount).toBe(100)
-    expect(out.pathwayGroups[0]?.totalPathwaysCount).toBe(40)
+    expect(out.pathwayGroups[1]?.targetCohortCount).toBe(50)
     expect(out.eventCodes).toEqual(results.eventCodes)
+  })
+
+  it('counts only the shown paths in the pathway total', () => {
+    const out = suppressSmallPathways(results, 10)
+    expect(out.pathwayGroups[0]?.totalPathwaysCount).toBe(30)
+    expect(out.pathwayGroups[1]?.totalPathwaysCount).toBe(0)
   })
 
   it('does not mutate the input', () => {
