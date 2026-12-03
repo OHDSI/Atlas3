@@ -105,6 +105,28 @@ describe('ConceptSetChooserDialog', () => {
     expect(document.body.querySelector('[data-testid="chooser-row-9"]')).toBeNull()
   })
 
+  it('sorts by the author name shown in the row', async () => {
+    makeWrapper({
+      sets: [
+        { id: 1, name: 'A', createdBy: { id: 1, name: 'Zoe Admin', login: 'zoe' } },
+        { id: 5, name: 'B', createdBy: 'bob' },
+        { id: 9, name: 'C', createdBy: { id: 3, name: null, login: 'carl' } },
+      ],
+    })
+    await flushPromises()
+    const authorHeader = [...document.body.querySelectorAll('th')].find(th => th.textContent?.includes('Author'))!
+    const rowIds = () =>
+      [...document.body.querySelectorAll('[data-testid^="chooser-row-"]')].map(row => row.getAttribute('data-testid'))
+
+    authorHeader.click()
+    await flushPromises()
+    expect(rowIds()).toEqual(['chooser-row-5', 'chooser-row-9', 'chooser-row-1'])
+
+    authorHeader.click()
+    await flushPromises()
+    expect(rowIds()).toEqual(['chooser-row-1', 'chooser-row-9', 'chooser-row-5'])
+  })
+
   it('emits select with the row id and closes when the row Select button is clicked', async () => {
     const { wrapper } = makeWrapper()
     await flushPromises()

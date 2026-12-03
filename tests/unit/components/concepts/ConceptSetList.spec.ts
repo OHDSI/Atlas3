@@ -462,6 +462,28 @@ describe('ConceptSetList', () => {
     expect(dataTable.props('items')).toEqual(mockConceptSets)
   })
 
+  it('sorts by the author name shown in the cell', async () => {
+    const store = useConceptSetsStore()
+    vi.spyOn(store, 'fetchAll').mockResolvedValue()
+    const wrapper = mountComponent()
+    store.conceptSets = [
+      { id: 1, name: 'A', createdBy: { id: 1, name: 'Zoe Admin', login: 'zoe' } },
+      { id: 2, name: 'B', createdBy: 'bob' },
+      { id: 3, name: 'C', createdBy: { id: 3, name: null, login: 'carl' } },
+    ]
+    store.filterTerm = ''
+    const sortBy = (wrapper.vm as unknown as { sortBy: Array<{ key: string; order: 'asc' | 'desc' }> }).sortBy
+    const authors = () => wrapper.findAll('tbody tr').map(row => row.findAll('td').at(-2)!.text())
+
+    sortBy.splice(0, sortBy.length, { key: 'createdBy', order: 'asc' })
+    await flushPromises()
+    expect(authors()).toEqual(['bob', 'carl', 'Zoe Admin'])
+
+    sortBy.splice(0, sortBy.length, { key: 'createdBy', order: 'desc' })
+    await flushPromises()
+    expect(authors()).toEqual(['Zoe Admin', 'carl', 'bob'])
+  })
+
   it('should render the filled empty-state container when list is empty', async () => {
     const wrapper = mountComponent()
     const store = useConceptSetsStore()
