@@ -1234,6 +1234,46 @@ describe('ConceptSetEditor', () => {
     })
   })
 
+  describe('version history button (#509)', () => {
+    const versionsButton = (wrapper: ReturnType<typeof mountComponent>) =>
+      wrapper.find('[data-testid="cs-editor-versions-btn"]')
+
+    it('says the badge number is the count of saved versions', async () => {
+      vi.mocked(mockedGetVersions).mockResolvedValueOnce([
+        { version: 1, assetId: 123, createdDate: '2024-01-01T00:00:00Z', archived: false },
+        { version: 2, assetId: 123, createdDate: '2024-01-02T00:00:00Z', archived: false },
+        { version: 3, assetId: 123, createdDate: '2024-01-03T00:00:00Z', archived: false },
+      ])
+      const wrapper = mountComponent({ conceptSet: mockConceptSet })
+      await flushPromises()
+
+      expect(versionsButton(wrapper).attributes('aria-label')).toBe('Version history (3 saved versions)')
+      const tooltip = wrapper
+        .findAllComponents({ name: 'VTooltip' })
+        .find(c => c.props('text') === 'Version history (3 saved versions)')
+      expect(tooltip).toBeDefined()
+    })
+
+    it('uses the singular for one saved version', async () => {
+      vi.mocked(mockedGetVersions).mockResolvedValueOnce([
+        { version: 1, assetId: 123, createdDate: '2024-01-01T00:00:00Z', archived: false },
+      ])
+      const wrapper = mountComponent({ conceptSet: mockConceptSet })
+      await flushPromises()
+
+      expect(versionsButton(wrapper).attributes('aria-label')).toBe('Version history (1 saved version)')
+    })
+
+    it('says when there are no saved versions yet', async () => {
+      const wrapper = mountComponent({ conceptSet: mockConceptSet })
+      await flushPromises()
+
+      expect(versionsButton(wrapper).attributes('aria-label')).toBe(
+        'Version history (no saved versions yet)'
+      )
+    })
+  })
+
   describe('current version row (#509)', () => {
     type CurrentRowVm = { versionsConfig: { currentVersion: () => { createdBy: { id: number; name: string } } } }
     const currentRow = (wrapper: ReturnType<typeof mountComponent>) =>

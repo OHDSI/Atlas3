@@ -1801,7 +1801,10 @@
       "emptyConceptsMessage": "No concepts in this set yet — search for concepts or paste IDs to add them.",
       "editorRailLabel": "Concept set editor",
       "untitledPlaceholder": "Untitled concept set",
-      "deleteConfirmation": "Are you sure you want to delete"
+      "deleteConfirmation": "Are you sure you want to delete",
+      "versionHistoryNone": "Version history (no saved versions yet)",
+      "versionHistoryOne": "Version history (1 saved version)",
+      "versionHistoryMany": "Version history ({count} saved versions)"
     },
     "conceptSet": {
       "recommend": {

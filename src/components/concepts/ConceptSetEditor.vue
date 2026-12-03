@@ -100,7 +100,7 @@
 
             <AtlasTooltip
               v-if="!embedded && isEditMode && props.conceptSet?.id"
-              :text="t('cohortDefinitions.cohortDefinitionManager.tabs.versions').value"
+              :text="versionHistoryLabel"
               location="bottom"
             >
               <template #activator="{ props: tooltipProps }">
@@ -114,9 +114,10 @@
                 >
                   <AtlasIconButton
                     icon="mdi-history"
-                    v-bind="{ ariaLabel: 'Version history' }"
+                    v-bind="{ ariaLabel: versionHistoryLabel }"
                     variant="text"
                     size="sm"
+                    data-testid="cs-editor-versions-btn"
                     @click="showVersionsDialog = true"
                   />
                 </AtlasBadge>
@@ -1035,6 +1036,11 @@ const form = ref<FormData>({
 // Version management state
 const showVersionsDialog = ref(false)
 const versionCount = ref(0)
+const versionHistoryLabel = computed(() => {
+  if (versionCount.value === 0) return t('cs.manager.versionHistoryNone').value
+  if (versionCount.value === 1) return t('cs.manager.versionHistoryOne').value
+  return t('cs.manager.versionHistoryMany', { count: versionCount.value }).value
+})
 
 // Confirmation dialog state — replaces native window.confirm calls
 // so close + delete confirmations match the rest of the app.
