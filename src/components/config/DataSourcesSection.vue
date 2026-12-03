@@ -576,7 +576,7 @@ async function clearServerCache() {
   }
 
   try {
-    await httpPost('/cache/clear')
+    await httpGet('/cache/clear')
     toastMessage.value = tv('configuration.alerts.clearServerCache')
     showToast.value = true
   } catch (error: unknown) {
