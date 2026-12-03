@@ -6,6 +6,7 @@ import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import CompareTab from '@/components/concepts/CompareTab.vue'
 import { useConceptSetsStore } from '@/stores/concept-sets'
+import { arrayToCsv } from '@/utils/csv'
 
 vi.mock('@/composables/useI18n', async () => {
   const { mockUseI18n } = await import('../../../helpers/i18n-mock')
@@ -67,11 +68,58 @@ function primeComparable() {
 describe('CompareTab — mode toggle (#102)', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it('renders Expression / Included mode buttons and hides Source for now', () => {
+  it('renders Expression, Included and Source mode buttons', () => {
     const wrapper = mountComponent()
     expect(wrapper.find('[data-testid="mode-expression"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="mode-included"]').exists()).toBe(true)
-    expect(wrapper.find('[data-testid="mode-source"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="mode-source"]').exists()).toBe(true)
+  })
+
+  it('switching to Source calls loadComparisonForMode with source', async () => {
+    const wrapper = mountComponent()
+    const store = primeComparable()
+    const spy = vi.spyOn(store, 'loadComparisonForMode').mockResolvedValue()
+    await wrapper.vm.$nextTick()
+
+    await wrapper.find('[data-testid="mode-source"]').trigger('click')
+
+    expect(store.comparisonMode).toBe('source')
+    expect(spy).toHaveBeenCalledWith('SRC', 2, 'source')
+  })
+
+  it('says so when a source comparison finds no source codes', async () => {
+    const wrapper = mountComponent()
+    const store = primeComparable()
+    vi.spyOn(store, 'loadComparisonForMode').mockImplementation(async (_k, _id, mode) => {
+      store.comparisonMode = mode
+      store.comparison = []
+    })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="compare-no-rows"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="mode-source"]').trigger('click')
+    await flushPromises()
+
+    const alert = wrapper.find('[data-testid="compare-no-rows"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain('No source codes')
+  })
+
+  it('does not claim an empty result while the comparison failed', async () => {
+    const wrapper = mountComponent()
+    const store = primeComparable()
+    vi.spyOn(store, 'loadComparisonForMode').mockImplementation(async (_k, _id, mode) => {
+      store.comparisonMode = mode
+      store.comparison = []
+      store.comparisonError = 'boom'
+    })
+    await wrapper.vm.$nextTick()
+
+    await wrapper.find('[data-testid="mode-source"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="compare-no-rows"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('boom')
   })
 
   it('switching to Expression calls loadComparisonForMode with expression', async () => {
@@ -193,5 +241,20 @@ describe('CompareTab — mode toggle (#102)', () => {
 
     expect(downloadCsvMock).toHaveBeenCalled()
     expect(downloadCsvMock.mock.calls[0][0]).toMatch(/compare_source_/)
+  })
+
+  it('labels the code and vocabulary export columns as source columns in Source mode', async () => {
+    const wrapper = mountComponent()
+    const store = primeComparable()
+    store.comparisonMode = 'source'
+    await wrapper.vm.$nextTick()
+    vi.mocked(arrayToCsv).mockClear()
+
+    await wrapper.find('[data-testid="compare-export"]').trigger('click')
+
+    const columns = vi.mocked(arrayToCsv).mock.calls[0][1] as { key: string; label: string }[]
+    const labels = Object.fromEntries(columns.map(c => [c.key, c.label]))
+    expect(labels.conceptCode).toBe('Source Code')
+    expect(labels.vocabularyId).toBe('Source Vocabulary')
   })
 })

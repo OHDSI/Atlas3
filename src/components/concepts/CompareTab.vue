@@ -100,6 +100,15 @@
       }}
     </AtlasAlert>
 
+    <AtlasAlert
+      v-if="showNoRows"
+      severity="info"
+      class="mb-4"
+      data-testid="compare-no-rows"
+    >
+      {{ isSourceMode ? t('cs.browser.compare.noSourceCodes') : t('cs.browser.compare.noRows') }}
+    </AtlasAlert>
+
     <div
       v-if="store.loadingComparison && store.comparison.length === 0"
       class="d-flex align-center justify-center py-12"
@@ -347,6 +356,7 @@ function matchTone(label: string): 'neutral' | 'primary' | 'info' | 'success' | 
 function onOtherSelected(id: number) {
   store.comparison = []
   store.comparisonError = null
+  completedMode.value = null
   void preloadOther(id)
 }
 
@@ -368,24 +378,35 @@ async function preloadOther(id: number) {
   }
 }
 
-// Source comparison is implemented in the store but hidden for now; flip to true
-// to re-expose the Source toggle.
-const SOURCE_MODE_ENABLED = false
+const modes = computed(() => [
+  { value: 'expression', label: t('cs.browser.compare.modeExpression').value },
+  { value: 'included', label: t('cs.browser.compare.modeIncluded').value },
+  { value: 'source', label: t('cs.browser.compare.modeSource').value },
+] as const)
 
-const modes = computed(() => {
-  const all = [
-    { value: 'expression', label: t('cs.browser.compare.modeExpression').value },
-    { value: 'included', label: t('cs.browser.compare.modeIncluded').value },
-    { value: 'source', label: t('cs.browser.compare.modeSource').value },
-  ] as const
-  return SOURCE_MODE_ENABLED ? all : all.filter(m => m.value !== 'source')
-})
+const completedMode = ref<ComparisonMode | null>(null)
+
+const showNoRows = computed(
+  () =>
+    completedMode.value === store.comparisonMode &&
+    !store.loadingComparison &&
+    !store.comparisonError &&
+    store.comparison.length === 0
+)
+
+async function runComparison(otherSetId: number | string, mode: ComparisonMode) {
+  completedMode.value = null
+  await store.loadComparisonForMode(sourceKey.value, otherSetId, mode)
+  if (store.comparisonMode === mode && !store.loadingComparison && !store.comparisonError) {
+    completedMode.value = mode
+  }
+}
 
 function onModeChange(mode: ComparisonMode) {
   store.comparisonMode = mode
   // Lazy: compute (or serve from cache) only when a comparison can run.
   if (canCompare.value && store.comparisonOtherSet?.id != null) {
-    void store.loadComparisonForMode(sourceKey.value, store.comparisonOtherSet.id, mode)
+    void runComparison(store.comparisonOtherSet.id, mode)
   }
 }
 
@@ -393,13 +414,14 @@ function onCompare() {
   if (!canCompare.value || store.comparisonOtherSet?.id == null) return
   // A fresh Compare recomputes from scratch, dropping any cached modes.
   store.clearComparisonCache()
-  void store.loadComparisonForMode(sourceKey.value, store.comparisonOtherSet.id, store.comparisonMode)
+  void runComparison(store.comparisonOtherSet.id, store.comparisonMode)
 }
 
 function onClearOther() {
   store.comparisonOtherSet = null
   store.comparison = []
   store.comparisonError = null
+  completedMode.value = null
 }
 
 function onExport() {
@@ -407,10 +429,10 @@ function onExport() {
   const csv = arrayToCsv(visibleRows.value, [
     { key: 'match', label: 'Match' },
     { key: 'conceptId', label: 'Concept Id' },
-    { key: 'conceptCode', label: 'Concept Code' },
+    { key: 'conceptCode', label: isSourceMode.value ? 'Source Code' : 'Concept Code' },
     { key: 'conceptName', label: 'Concept Name' },
     { key: 'domainId', label: 'Domain' },
-    { key: 'vocabularyId', label: 'Vocabulary' },
+    { key: 'vocabularyId', label: isSourceMode.value ? 'Source Vocabulary' : 'Vocabulary' },
     { key: 'conceptClassId', label: 'Class' },
     { key: 'standardConcept', label: 'Standard' },
     { key: 'invalidReason', label: 'Invalid Reason' },

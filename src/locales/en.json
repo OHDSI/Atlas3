@@ -1689,7 +1689,9 @@
         "vennDiagram": "Venn Diagram",
         "vennDiagramTotalAmountConcepts": "The total amount of concepts: {count}",
         "compare": "Compare",
-        "noMatches": "No concept sets match"
+        "noMatches": "No concept sets match",
+        "noSourceCodes": "No source codes map to the included concepts of either concept set.",
+        "noRows": "Neither concept set has any concepts to compare at this level."
       },
       "subtitle": "Browse the OMOP vocabulary and curate reusable concept sets.",
       "pageTitle": "Concepts"

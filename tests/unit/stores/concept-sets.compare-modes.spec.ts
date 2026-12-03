@@ -117,4 +117,88 @@ describe('concept-sets store — comparison modes', () => {
     expect(by[101].conceptIn1And2).toBe(1)
     expect(by[102].conceptIn2Only).toBe(1)
   })
+
+  it('source mode resolves each set against its own expression', async () => {
+    (resolveConceptSetExpression as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce([item(10)])
+      .mockResolvedValueOnce([item(20)])
+    ;(getMappedSourceCodes as ReturnType<typeof vi.fn>).mockResolvedValue([])
+    const store = useConceptSetsStore()
+    store.currentSet = { ...cs1 }
+    await store.loadComparisonForMode('SRC', 2, 'source')
+
+    const exprIds = (resolveConceptSetExpression as ReturnType<typeof vi.fn>).mock.calls.map(
+      ([, expr]) => (expr as { items: { concept: { CONCEPT_ID: number } }[] }).items.map(i => i.concept.CONCEPT_ID)
+    )
+    expect(exprIds).toEqual([[1, 2], [2, 3]])
+    expect(getMappedSourceCodes).toHaveBeenNthCalledWith(1, 'SRC', [10])
+    expect(getMappedSourceCodes).toHaveBeenNthCalledWith(2, 'SRC', [20])
+    expect(store.comparison).toEqual([])
+    expect(store.comparisonError).toBeNull()
+    expect(store.loadingComparison).toBe(false)
+  })
+
+  it('source mode keeps source-to-concept-map codes (concept id 0) apart', async () => {
+    const stcm = (code: string) => ({ ...item(0, code), conceptCode: code, vocabularyId: 'LOCAL' })
+    ;(resolveConceptSetExpression as ReturnType<typeof vi.fn>).mockResolvedValue([item(10)])
+    ;(getMappedSourceCodes as ReturnType<typeof vi.fn>)
+      .mockResolvedValueOnce([stcm('A'), stcm('B')])
+      .mockResolvedValueOnce([stcm('B'), stcm('C')])
+    const store = useConceptSetsStore()
+    store.currentSet = { ...cs1 }
+    await store.loadComparisonForMode('SRC', 2, 'source')
+
+    const by = Object.fromEntries(store.comparison.map(r => [r.conceptCode, r]))
+    expect(store.comparison).toHaveLength(3)
+    expect(by.A.conceptIn1Only).toBe(1)
+    expect(by.B.conceptIn1And2).toBe(1)
+    expect(by.C.conceptIn2Only).toBe(1)
+  })
+
+  it('source mode surfaces a lookup failure as the comparison error', async () => {
+    (resolveConceptSetExpression as ReturnType<typeof vi.fn>).mockResolvedValue([item(10)])
+    ;(getMappedSourceCodes as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('lookup failed'))
+    const store = useConceptSetsStore()
+    store.currentSet = { ...cs1 }
+    await store.loadComparisonForMode('SRC', 2, 'source')
+
+    expect(store.comparisonError).toBe('lookup failed')
+    expect(store.comparison).toEqual([])
+    expect(store.loadingComparison).toBe(false)
+  })
+
+  it('drops rows of the previous mode while a new mode loads', async () => {
+    const store = useConceptSetsStore()
+    store.currentSet = { ...cs1 }
+    await store.loadComparisonForMode('SRC', 2, 'expression')
+    expect(store.comparison.length).toBeGreaterThan(0)
+
+    let resolve: (v: unknown) => void = () => {}
+    ;(compareConceptSets as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(r => { resolve = r }))
+    const pending = store.loadComparisonForMode('SRC', 2, 'included')
+    await Promise.resolve()
+    expect(store.comparison).toEqual([])
+    expect(store.loadingComparison).toBe(true)
+    resolve([])
+    await pending
+  })
+
+  it('ignores a slow response for a mode the user has already left', async () => {
+    let resolveSource: (v: unknown) => void = () => {}
+    ;(resolveConceptSetExpression as ReturnType<typeof vi.fn>).mockReturnValue(
+      new Promise(r => { resolveSource = r })
+    )
+    ;(getMappedSourceCodes as ReturnType<typeof vi.fn>).mockResolvedValue([item(100)])
+    const store = useConceptSetsStore()
+    store.currentSet = { ...cs1 }
+    const slow = store.loadComparisonForMode('SRC', 2, 'source')
+    await store.loadComparisonForMode('SRC', 2, 'expression')
+    const expressionRows = store.comparison
+
+    resolveSource([item(10)])
+    await slow
+    expect(store.comparisonMode).toBe('expression')
+    expect(store.comparison).toBe(expressionRows)
+    expect(store.loadingComparison).toBe(false)
+  })
 })

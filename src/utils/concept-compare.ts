@@ -1,23 +1,37 @@
 import type { Concept, ComparisonResultItem } from '@/models/concept-set.types'
 
 /**
- * Diff two concept lists by `conceptId` into the shared ComparisonResultItem
- * shape (left-only / right-only / both). Used for the client-side Compare modes
- * (expression concepts and source codes); the included-concepts mode is diffed
- * server-side by the WebAPI compare endpoint.
+ * Identity of a source code. Codes that come from the site's
+ * SOURCE_TO_CONCEPT_MAP all carry concept id 0, so they are told apart by
+ * vocabulary and code instead.
  */
-export function diffConceptLists(list1: Concept[], list2: Concept[]): ComparisonResultItem[] {
-  const m1 = new Map(list1.map(c => [c.conceptId, c]))
-  const m2 = new Map(list2.map(c => [c.conceptId, c]))
-  const ids = new Set<number>([...m1.keys(), ...m2.keys()])
+export function sourceCodeKey(c: Concept): string {
+  return c.conceptId > 0 ? String(c.conceptId) : `0|${c.vocabularyId}|${c.conceptCode}`
+}
+
+/**
+ * Diff two concept lists into the shared ComparisonResultItem shape
+ * (left-only / right-only / both), matching rows by `keyOf` (concept id by
+ * default). Used for the client-side Compare modes (expression concepts and
+ * source codes); the included-concepts mode is diffed server-side by the
+ * WebAPI compare endpoint.
+ */
+export function diffConceptLists(
+  list1: Concept[],
+  list2: Concept[],
+  keyOf: (c: Concept) => string = c => String(c.conceptId)
+): ComparisonResultItem[] {
+  const m1 = new Map(list1.map(c => [keyOf(c), c]))
+  const m2 = new Map(list2.map(c => [keyOf(c), c]))
+  const keys = new Set<string>([...m1.keys(), ...m2.keys()])
 
   const rows: ComparisonResultItem[] = []
-  for (const id of ids) {
-    const a = m1.get(id)
-    const b = m2.get(id)
+  for (const key of keys) {
+    const a = m1.get(key)
+    const b = m2.get(key)
     const src = (a ?? b) as Concept
     rows.push({
-      conceptId: id,
+      conceptId: src.conceptId,
       conceptIn1Only: a && !b ? 1 : 0,
       conceptIn2Only: b && !a ? 1 : 0,
       conceptIn1And2: a && b ? 1 : 0,

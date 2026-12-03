@@ -27,7 +27,7 @@ import type { Version } from '@/components/versions/types'
 import type { Tag } from '@/models/cohort.types'
 import { getUserString, isDateInRange, type DateRange } from '@/utils/list-filters'
 import { conceptToConceptSetItem, conceptSetItemToExpressionItem } from '@/utils/api-mappers'
-import { diffConceptLists } from '@/utils/concept-compare'
+import { diffConceptLists, sourceCodeKey } from '@/utils/concept-compare'
 import {
   getVersion as getVersionAPI,
   type ConceptSetVersionedAsset,
@@ -107,6 +107,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
   // Cleared when the other set changes or a fresh compare is requested.
   let comparisonCache: Partial<Record<ComparisonMode, ComparisonResultItem[]>> = {}
   let comparisonCacheOtherId: number | string | null = null
+  let comparisonRequestId = 0
   function clearComparisonCache(): void {
     comparisonCache = {}
     comparisonCacheOtherId = null
@@ -845,6 +846,8 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     mode: ComparisonMode
   ): Promise<void> {
     comparisonMode.value = mode
+    const requestId = ++comparisonRequestId
+    loadingComparison.value = false
 
     if (!currentSet.value || (currentSet.value.items?.length ?? 0) === 0) {
       comparison.value = []
@@ -869,6 +872,9 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       return
     }
 
+    // Rows of the previous mode would otherwise sit under this mode's headers
+    // until the (possibly slow) new projection arrives.
+    comparison.value = []
     loadingComparison.value = true
     comparisonError.value = null
     try {
@@ -901,13 +907,15 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
 
       comparisonCache[mode] = rows
       comparisonCacheOtherId = otherSetId
+      if (requestId !== comparisonRequestId) return
       comparison.value = rows
     } catch (err) {
       logger.error('ConceptSetsStore', 'Failed to load concept set comparison', err)
-      comparisonError.value = String(err)
+      if (requestId !== comparisonRequestId) return
+      comparisonError.value = err instanceof Error ? err.message : String(err)
       comparison.value = []
     } finally {
-      loadingComparison.value = false
+      if (requestId === comparisonRequestId) loadingComparison.value = false
     }
   }
 
@@ -935,16 +943,10 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       resolveConceptSetExpression(sourceKey, expr2),
     ])
     const [src1, src2] = await Promise.all([
-      getMappedSourceCodes(
-        sourceKey,
-        inc1.map(c => c.conceptId)
-      ),
-      getMappedSourceCodes(
-        sourceKey,
-        inc2.map(c => c.conceptId)
-      ),
+      getMappedSourceCodes(sourceKey, inc1.map(c => c.conceptId)),
+      getMappedSourceCodes(sourceKey, inc2.map(c => c.conceptId)),
     ])
-    return diffConceptLists(src1, src2)
+    return diffConceptLists(src1, src2, sourceCodeKey)
   }
 
   // ============================================================================
