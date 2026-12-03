@@ -294,7 +294,7 @@ export function getJobEntityRoute(job: Job): string | null {
     case 'cohortAnalysisJob':
       return `/cohorts/${job.entityId}?tab=reports`
     case 'irAnalysis':
-      return `/ir/${job.entityId}`
+      return `/incidence-rates/${job.entityId}`
     case 'generateCohortCharacterization':
       return `/characterizations/${job.entityId}`
     case 'generatePathwayAnalysis':
