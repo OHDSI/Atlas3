@@ -583,6 +583,19 @@ describe('pathway store — canSave / canGenerate', () => {
     expect(s.canSave).toBe(true)
   })
 
+  it('canSave recovers once a design refused on save is edited', async () => {
+    const s = usePathwayStore()
+    s.createNewPathway()
+    s.updateMeta({ name: 'X' })
+    await s.validatePathway()
+    expect(s.hasErrors).toBe(true)
+    expect(s.canSave).toBe(false)
+
+    s.addTargetCohort({ id: 1, name: 'T' })
+    s.addEventCohort({ id: 2, name: 'E' })
+    expect(s.canSave).toBe(true)
+  })
+
   it('canGenerate is false in preview mode', async () => {
     const versions = await import('@/services/pathway-versions.service')
     vi.mocked(versions.getPathwayVersion).mockResolvedValueOnce({
