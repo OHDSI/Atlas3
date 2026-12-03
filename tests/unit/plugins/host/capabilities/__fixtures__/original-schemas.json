@@ -54,6 +54,67 @@
         "type": "number",
         "description": "Upper bound for between operator"
       },
+      "concepts": {
+        "type": "array",
+        "description": "Several concepts for this one criterion, kept as one concept set: every ingredient of a drug class, or a general diagnosis plus the site-specific codes its descendants miss. Use instead of conceptId/conceptName. Mark a concept isExcluded to cut it (and, with includeDescendants, its descendants) out of the set.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "conceptId": {
+              "type": "number",
+              "description": "OMOP concept ID"
+            },
+            "conceptName": {
+              "type": "string",
+              "description": "Human-readable concept name"
+            },
+            "includeDescendants": {
+              "type": "boolean",
+              "description": "Default true."
+            },
+            "isExcluded": {
+              "type": "boolean",
+              "description": "Remove this concept from the set. Default false."
+            }
+          },
+          "required": [
+            "conceptId",
+            "conceptName"
+          ]
+        }
+      },
+      "conceptSetName": {
+        "type": "string",
+        "description": "Name for the concept set built from `concepts`, e.g. \"Opioid analgesics\"."
+      },
+      "minAge": {
+        "type": "number",
+        "description": "Lowest age in years at THIS event, inclusive. Only this event is restricted; other entry events keep their own ages."
+      },
+      "maxAge": {
+        "type": "number",
+        "description": "Highest age in years at this event, inclusive."
+      },
+      "sex": {
+        "type": "string",
+        "enum": [
+          "male",
+          "female"
+        ],
+        "description": "Only events of persons of this sex."
+      },
+      "firstOccurrence": {
+        "type": "boolean",
+        "description": "Only the first time this event appears in the person's history."
+      },
+      "startDateAfter": {
+        "type": "string",
+        "description": "Only events starting on or after this date, YYYY-MM-DD."
+      },
+      "startDateBefore": {
+        "type": "string",
+        "description": "Only events starting on or before this date, YYYY-MM-DD."
+      },
       "relatedEvents": {
         "type": "array",
         "description": "Events evaluated relative to THIS event rather than to the cohort entry (the editor's nested criteria), e.g. an inpatient visit WITH a sepsis diagnosis during it, or a drug exposure WITHOUT a prior diagnosis. Use occurrence exactly 0 for 'without'.",
@@ -144,11 +205,8 @@
       }
     },
     "required": [
-      "conceptId",
-      "conceptName",
       "domain",
-      "group",
-      "includeDescendants"
+      "group"
     ]
   },
   "add_criteria": {
@@ -228,6 +286,67 @@
             "value2": {
               "type": "number",
               "description": "Upper bound for between operator"
+            },
+            "concepts": {
+              "type": "array",
+              "description": "Several concepts for this one criterion, kept as one concept set: every ingredient of a drug class, or a general diagnosis plus the site-specific codes its descendants miss. Use instead of conceptId/conceptName. Mark a concept isExcluded to cut it (and, with includeDescendants, its descendants) out of the set.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "conceptId": {
+                    "type": "number",
+                    "description": "OMOP concept ID"
+                  },
+                  "conceptName": {
+                    "type": "string",
+                    "description": "Human-readable concept name"
+                  },
+                  "includeDescendants": {
+                    "type": "boolean",
+                    "description": "Default true."
+                  },
+                  "isExcluded": {
+                    "type": "boolean",
+                    "description": "Remove this concept from the set. Default false."
+                  }
+                },
+                "required": [
+                  "conceptId",
+                  "conceptName"
+                ]
+              }
+            },
+            "conceptSetName": {
+              "type": "string",
+              "description": "Name for the concept set built from `concepts`, e.g. \"Opioid analgesics\"."
+            },
+            "minAge": {
+              "type": "number",
+              "description": "Lowest age in years at THIS event, inclusive. Only this event is restricted; other entry events keep their own ages."
+            },
+            "maxAge": {
+              "type": "number",
+              "description": "Highest age in years at this event, inclusive."
+            },
+            "sex": {
+              "type": "string",
+              "enum": [
+                "male",
+                "female"
+              ],
+              "description": "Only events of persons of this sex."
+            },
+            "firstOccurrence": {
+              "type": "boolean",
+              "description": "Only the first time this event appears in the person's history."
+            },
+            "startDateAfter": {
+              "type": "string",
+              "description": "Only events starting on or after this date, YYYY-MM-DD."
+            },
+            "startDateBefore": {
+              "type": "string",
+              "description": "Only events starting on or before this date, YYYY-MM-DD."
             },
             "relatedEvents": {
               "type": "array",
@@ -319,11 +438,8 @@
             }
           },
           "required": [
-            "conceptId",
-            "conceptName",
             "domain",
-            "group",
-            "includeDescendants"
+            "group"
           ]
         }
       }
@@ -337,6 +453,9 @@
   },
   "set_entry_event": {
     "type": "object",
+    "required": [
+      "domain"
+    ],
     "properties": {
       "conceptId": {
         "type": "number"
@@ -364,9 +483,74 @@
         "type": "boolean",
         "description": "Optional exclusion flag for concept-set items"
       },
+      "concepts": {
+        "type": "array",
+        "description": "Several concepts for this one criterion, kept as one concept set: every ingredient of a drug class, or a general diagnosis plus the site-specific codes its descendants miss. Use instead of conceptId/conceptName. Mark a concept isExcluded to cut it (and, with includeDescendants, its descendants) out of the set.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "conceptId": {
+              "type": "number",
+              "description": "OMOP concept ID"
+            },
+            "conceptName": {
+              "type": "string",
+              "description": "Human-readable concept name"
+            },
+            "includeDescendants": {
+              "type": "boolean",
+              "description": "Default true."
+            },
+            "isExcluded": {
+              "type": "boolean",
+              "description": "Remove this concept from the set. Default false."
+            }
+          },
+          "required": [
+            "conceptId",
+            "conceptName"
+          ]
+        }
+      },
+      "conceptSetName": {
+        "type": "string",
+        "description": "Name for the concept set built from `concepts`, e.g. \"Opioid analgesics\"."
+      },
+      "minAge": {
+        "type": "number",
+        "description": "Lowest age in years at THIS event, inclusive. Only this event is restricted; other entry events keep their own ages."
+      },
+      "maxAge": {
+        "type": "number",
+        "description": "Highest age in years at this event, inclusive."
+      },
+      "sex": {
+        "type": "string",
+        "enum": [
+          "male",
+          "female"
+        ],
+        "description": "Only events of persons of this sex."
+      },
       "firstOccurrence": {
         "type": "boolean",
         "description": "Only the first time this event appears in the person's whole history (the editor's 'for the first time in the person's history'). Set it for new-user and first-diagnosis designs: without it, a person who started the drug years ago can enter at a later exposure once they have enough prior observation."
+      },
+      "startDateAfter": {
+        "type": "string",
+        "description": "Only events starting on or after this date, YYYY-MM-DD."
+      },
+      "startDateBefore": {
+        "type": "string",
+        "description": "Only events starting on or before this date, YYYY-MM-DD."
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "replace",
+          "add"
+        ],
+        "description": "'replace' (default) makes this the only entry event; 'add' keeps the existing ones, so a person enters on any of them."
       },
       "relatedEvents": {
         "type": "array",
@@ -456,12 +640,7 @@
         ],
         "description": "Whether all related events must hold (default) or any one of them."
       }
-    },
-    "required": [
-      "conceptId",
-      "conceptName",
-      "domain"
-    ]
+    }
   },
   "set_observation_window": {
     "type": "object",
@@ -545,6 +724,43 @@
           "domain"
         ],
         "description": "Drug concept whose exposure eras define the exit (for continuous_drug)"
+      },
+      "concepts": {
+        "type": "array",
+        "description": "For continuous_drug: several drugs whose combined exposure defines the exit, e.g. every ingredient the cohort entered on. Use instead of concept.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "conceptId": {
+              "type": "number",
+              "description": "OMOP concept ID"
+            },
+            "conceptName": {
+              "type": "string",
+              "description": "Human-readable concept name"
+            },
+            "includeDescendants": {
+              "type": "boolean",
+              "description": "Default true."
+            },
+            "isExcluded": {
+              "type": "boolean",
+              "description": "Remove this concept from the set. Default false."
+            }
+          },
+          "required": [
+            "conceptId",
+            "conceptName"
+          ]
+        }
+      },
+      "conceptSetName": {
+        "type": "string",
+        "description": "Name for the concept set built from `concepts`, e.g. \"Opioid analgesics\"."
+      },
+      "daysSupplyOverride": {
+        "type": "number",
+        "description": "For continuous_drug: treat every exposure as lasting this many days, for data without reliable days supply."
       }
     },
     "required": [
@@ -579,11 +795,70 @@
       "isExcluded": {
         "type": "boolean",
         "description": "Optional exclusion flag for concept-set items"
+      },
+      "concepts": {
+        "type": "array",
+        "description": "Several concepts for this one criterion, kept as one concept set: every ingredient of a drug class, or a general diagnosis plus the site-specific codes its descendants miss. Use instead of conceptId/conceptName. Mark a concept isExcluded to cut it (and, with includeDescendants, its descendants) out of the set.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "conceptId": {
+              "type": "number",
+              "description": "OMOP concept ID"
+            },
+            "conceptName": {
+              "type": "string",
+              "description": "Human-readable concept name"
+            },
+            "includeDescendants": {
+              "type": "boolean",
+              "description": "Default true."
+            },
+            "isExcluded": {
+              "type": "boolean",
+              "description": "Remove this concept from the set. Default false."
+            }
+          },
+          "required": [
+            "conceptId",
+            "conceptName"
+          ]
+        }
+      },
+      "conceptSetName": {
+        "type": "string",
+        "description": "Name for the concept set built from `concepts`, e.g. \"Opioid analgesics\"."
+      },
+      "minAge": {
+        "type": "number",
+        "description": "Lowest age in years at THIS event, inclusive. Only this event is restricted; other entry events keep their own ages."
+      },
+      "maxAge": {
+        "type": "number",
+        "description": "Highest age in years at this event, inclusive."
+      },
+      "sex": {
+        "type": "string",
+        "enum": [
+          "male",
+          "female"
+        ],
+        "description": "Only events of persons of this sex."
+      },
+      "firstOccurrence": {
+        "type": "boolean",
+        "description": "Only the first time this event appears in the person's history."
+      },
+      "startDateAfter": {
+        "type": "string",
+        "description": "Only events starting on or after this date, YYYY-MM-DD."
+      },
+      "startDateBefore": {
+        "type": "string",
+        "description": "Only events starting on or before this date, YYYY-MM-DD."
       }
     },
     "required": [
-      "conceptId",
-      "conceptName",
       "domain"
     ]
   },
@@ -682,7 +957,7 @@
           "datasources",
           "docs"
         ],
-        "description": "Route name from the Atlas3 route manifest (resources/routes.manifest.json — generated by Atlas3/scripts/emit-route-manifest.mjs). Edit the manifest to add a new view."
+        "description": "Route name from the Atlas3 route manifest (resources/routes.manifest.json \u2014 generated by Atlas3/scripts/emit-route-manifest.mjs). Edit the manifest to add a new view."
       },
       "id": {
         "type": "number"
@@ -804,6 +1079,67 @@
               "type": "number",
               "description": "Upper bound for between operator"
             },
+            "concepts": {
+              "type": "array",
+              "description": "Several concepts for this one criterion, kept as one concept set: every ingredient of a drug class, or a general diagnosis plus the site-specific codes its descendants miss. Use instead of conceptId/conceptName. Mark a concept isExcluded to cut it (and, with includeDescendants, its descendants) out of the set.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "conceptId": {
+                    "type": "number",
+                    "description": "OMOP concept ID"
+                  },
+                  "conceptName": {
+                    "type": "string",
+                    "description": "Human-readable concept name"
+                  },
+                  "includeDescendants": {
+                    "type": "boolean",
+                    "description": "Default true."
+                  },
+                  "isExcluded": {
+                    "type": "boolean",
+                    "description": "Remove this concept from the set. Default false."
+                  }
+                },
+                "required": [
+                  "conceptId",
+                  "conceptName"
+                ]
+              }
+            },
+            "conceptSetName": {
+              "type": "string",
+              "description": "Name for the concept set built from `concepts`, e.g. \"Opioid analgesics\"."
+            },
+            "minAge": {
+              "type": "number",
+              "description": "Lowest age in years at THIS event, inclusive. Only this event is restricted; other entry events keep their own ages."
+            },
+            "maxAge": {
+              "type": "number",
+              "description": "Highest age in years at this event, inclusive."
+            },
+            "sex": {
+              "type": "string",
+              "enum": [
+                "male",
+                "female"
+              ],
+              "description": "Only events of persons of this sex."
+            },
+            "firstOccurrence": {
+              "type": "boolean",
+              "description": "Only the first time this event appears in the person's history."
+            },
+            "startDateAfter": {
+              "type": "string",
+              "description": "Only events starting on or after this date, YYYY-MM-DD."
+            },
+            "startDateBefore": {
+              "type": "string",
+              "description": "Only events starting on or before this date, YYYY-MM-DD."
+            },
             "relatedEvents": {
               "type": "array",
               "description": "Events evaluated relative to THIS event rather than to the cohort entry (the editor's nested criteria), e.g. an inpatient visit WITH a sepsis diagnosis during it, or a drug exposure WITHOUT a prior diagnosis. Use occurrence exactly 0 for 'without'.",
@@ -894,11 +1230,8 @@
             }
           },
           "required": [
-            "conceptId",
-            "conceptName",
             "domain",
-            "group",
-            "includeDescendants"
+            "group"
           ]
         }
       }
@@ -1119,7 +1452,7 @@
             "domain"
           ]
         },
-        "description": "Full replace — overwrites the existing items array."
+        "description": "Full replace \u2014 overwrites the existing items array."
       },
       "itemsToAdd": {
         "type": "array",
@@ -1159,7 +1492,7 @@
             "domain"
           ]
         },
-        "description": "Append-only — skips items whose conceptId already exists."
+        "description": "Append-only \u2014 skips items whose conceptId already exists."
       }
     },
     "required": [
