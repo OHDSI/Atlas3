@@ -1,4 +1,4 @@
-import { ref, computed, watch, unref, type Ref, type ComputedRef, type MaybeRef, onUnmounted } from 'vue'
+import { ref, computed, watch, unref, toValue, type Ref, type ComputedRef, type MaybeRef, type MaybeRefOrGetter, onUnmounted } from 'vue'
 import type { ConceptSetReference } from '@/models/cohort.types'
 import type { ValidationWarning, ValidationSeverity } from '@/models/cohort-validation.types'
 import { validateCohortDefinition } from '@/services/cohort-definition.service'
@@ -17,6 +17,8 @@ export interface CohortValidationOptions {
   cohortId: ComputedRef<number | null>
   /** Bumped only when concept-set membership or concept-set metadata changes. */
   usedConceptSetsRevision?: Ref<number>
+  /** Tags assigned to the cohort, checked against the mandatory tag groups. */
+  tags?: MaybeRefOrGetter<readonly { id?: number }[]>
   debounceDelay?: number
 }
 
@@ -122,7 +124,11 @@ export function useCohortValidation(options: CohortValidationOptions): CohortVal
       // them. Concatenating would report one defect twice and double the
       // CRITICAL count the generate gate reads.
       validationWarnings.value = validateExitCriteria(unref(options.expression))
-      const result = await validateCohortDefinition(nameForValidation, unref(options.expression))
+      const result = await validateCohortDefinition(
+        nameForValidation,
+        unref(options.expression),
+        toValue(options.tags) ?? []
+      )
       if (runId !== _currentRunId) return
       if (result.success) validationWarnings.value = result.data.warnings ?? []
     } catch (error) {
@@ -175,9 +181,19 @@ export function useCohortValidation(options: CohortValidationOptions): CohortVal
       )
     : () => {}
 
+  const stopTagsWatch = options.tags !== undefined
+    ? watch(
+        () => (toValue(options.tags) ?? []).map(tag => tag.id).join(','),
+        () => {
+          triggerValidation()
+        }
+      )
+    : () => {}
+
   onUnmounted(() => {
     cancelValidation()
     stopWatch()
+    stopTagsWatch()
   })
 
   return {

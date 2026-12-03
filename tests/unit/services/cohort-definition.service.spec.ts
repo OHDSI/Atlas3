@@ -556,6 +556,31 @@ describe('services/cohort-definition.service', () => {
       }
     })
 
+    it('posts the tag ids so WebAPI checks the mandatory tag groups', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ warnings: [] }),
+      })
+
+      const tags = [{ id: 7, name: 'Phase 1' }, { name: 'Unsaved' }]
+      await validateCohortDefinition('Test', {}, tags)
+
+      const body = JSON.parse(mockFetch.mock.calls[0]![1].body)
+      expect(body.tags).toEqual([{ id: 7 }])
+    })
+
+    it('posts an empty tag list for a cohort without tags', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ warnings: [] }),
+      })
+
+      await validateCohortDefinition('Test', {})
+
+      const body = JSON.parse(mockFetch.mock.calls[0]![1].body)
+      expect(body.tags).toEqual([])
+    })
+
     it('reports a network failure as ApiResult instead of masking it as a synthetic warning', async () => {
       mockFetch.mockRejectedValueOnce(new Error('Network error'))
 

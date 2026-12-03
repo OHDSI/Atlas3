@@ -326,6 +326,7 @@ function toggleTag(tag: ConfigTag) {
   if (index >= 0) {
     localSelectedTags.value.splice(index, 1)
   } else {
+    dropSingleSelectionSiblings(tag.groups)
     localSelectedTags.value.push({
       id: tag.id,
       name: tag.name,
@@ -337,6 +338,24 @@ function toggleTag(tag: ConfigTag) {
       })),
     })
   }
+}
+
+function isSingleSelectionGroup(groupRef: { id?: number; multiSelection?: boolean }): boolean {
+  const group = tagGroups.value.find(candidate => candidate.id === groupRef.id) ?? groupRef
+  return !group.multiSelection
+}
+
+/** A group without Multiple holds one tag, so choosing another replaces it. */
+function dropSingleSelectionSiblings(groups: readonly { id?: number; multiSelection?: boolean }[] | undefined) {
+  const singleGroupIds = (groups ?? [])
+    .filter(isSingleSelectionGroup)
+    .map(group => group.id)
+    .filter((id): id is number => id !== undefined)
+  if (singleGroupIds.length === 0) return
+
+  localSelectedTags.value = localSelectedTags.value.filter(
+    selected => !selected.groups?.some(group => group.id !== undefined && singleGroupIds.includes(group.id))
+  )
 }
 
 function deselectTag(tag: Tag) {
@@ -354,6 +373,7 @@ function clearAll() {
 }
 
 function handleTagCreated(tag: Tag) {
+  dropSingleSelectionSiblings(tag.groups)
   localSelectedTags.value.push(tag)
   showCreateForm.value = undefined
   expandPanelsWithSelections()

@@ -270,6 +270,33 @@ describe('CohortBuilder', () => {
     }
   })
 
+  it('validates with the tags assigned to the cohort, not the group roots WebAPI adds', async () => {
+    const { validateCohortDefinition } = await import('@/services/cohort-definition.service')
+    const store = useCohortStore()
+    store.createNewCohort()
+
+    vi.useFakeTimers()
+    try {
+      const wrapper = createWrapper()
+      await wrapper.vm.$nextTick()
+      await vi.advanceTimersByTimeAsync(3000)
+      vi.mocked(validateCohortDefinition).mockClear()
+
+      store.currentCohort!.tags = [
+        { id: 100, name: 'Study phase', groups: [] },
+        { id: 5, name: 'Phase 1', groups: [{ id: 100, name: 'Study phase' }] },
+      ]
+      await wrapper.vm.$nextTick()
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(validateCohortDefinition).toHaveBeenCalled()
+      const postedTags = vi.mocked(validateCohortDefinition).mock.calls.at(-1)![2]
+      expect(postedTags?.map(tag => tag.id)).toEqual([5])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('loadCohort populates internal state when id prop is provided', async () => {
     const wrapper = createWrapper({ id: '42' })
     // Wait for onMounted's loadCohort() to resolve.

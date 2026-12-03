@@ -28,8 +28,14 @@ vi.mock('@/stores/config', () => ({
       // Tags belonging to the group.
       { id: 1, name: 'Active', color: '#FF0000', groups: [{ id: 100 }] },
       { id: 2, name: 'Inactive', color: '#00FF00', groups: [{ id: 100 }] },
+      { id: 200, name: 'Topics', color: '#1976D2', multiSelection: true, groups: [] },
+      { id: 3, name: 'Cardiology', color: '#0000FF', groups: [{ id: 200 }] },
+      { id: 4, name: 'Oncology', color: '#00FFFF', groups: [{ id: 200 }] },
     ],
-    tagGroups: [{ id: 100, name: 'Status' }],
+    tagGroups: [
+      { id: 100, name: 'Status' },
+      { id: 200, name: 'Topics', multiSelection: true },
+    ],
     fetchTagGroups: fetchTagGroupsMock,
   }),
 }))
@@ -135,6 +141,51 @@ describe('TagSelectionDialog interactions', () => {
     await chips[0]!.trigger('click')
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).not.toContain('Selected Tags (1)')
+  })
+
+  function chipNamed(wrapper: ReturnType<typeof mountIt>, name: string) {
+    const chip = wrapper.findAll('.tag-chips-grid .stub-chip').find(c => c.text().includes(name))
+    expect(chip).toBeTruthy()
+    return chip!
+  }
+
+  function selectedNames(wrapper: ReturnType<typeof mountIt>): string[] {
+    return wrapper.findAll('.selected-tags-chips .stub-chip').map(c => c.text())
+  }
+
+  it('replaces the selected tag of a group that does not allow multiple tags', async () => {
+    const wrapper = mountIt({
+      selectedTags: [{ id: 1, name: 'Active', color: '#FF0000', groups: [{ id: 100, name: 'Status' }] }] as Tag[],
+    })
+    await flushAsync()
+
+    await chipNamed(wrapper, 'Inactive').trigger('click')
+
+    expect(selectedNames(wrapper)).toEqual(['Inactive'])
+  })
+
+  it('keeps every selected tag of a group that allows multiple tags', async () => {
+    const wrapper = mountIt()
+    await flushAsync()
+
+    await chipNamed(wrapper, 'Cardiology').trigger('click')
+    await chipNamed(wrapper, 'Oncology').trigger('click')
+    await chipNamed(wrapper, 'Active').trigger('click')
+
+    expect(selectedNames(wrapper)).toEqual(['Cardiology', 'Oncology', 'Active'])
+  })
+
+  it('replaces the selected tag of a single-tag group with a tag created in that group', async () => {
+    const wrapper = mountIt({
+      selectedTags: [{ id: 1, name: 'Active', color: '#FF0000', groups: [{ id: 100, name: 'Status' }] }] as Tag[],
+    })
+    await flushAsync()
+    const form = wrapper.findComponent({ name: 'CreateTagForm' })
+
+    form.vm.$emit('created', { id: 5, name: 'Archived', groups: [{ id: 100, name: 'Status' }] })
+    await wrapper.vm.$nextTick()
+
+    expect(selectedNames(wrapper)).toEqual(['Archived'])
   })
 
   it('clears all selections via Clear All', async () => {
