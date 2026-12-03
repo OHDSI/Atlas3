@@ -155,10 +155,10 @@ export async function importIncidenceRate(design: unknown): Promise<IncidenceRat
   return decodeIRExpression(data)
 }
 
-/** POST /ir/{id}/tag/{tagId}. */
+/** POST /ir/{id}/tag?tagId={tagId}; unlike the other tag endpoints, WebAPI reads it as a request param, not the body. */
 export async function assignIncidenceRateTag(id: number, tagId: number): Promise<ApiResult<void>> {
   return unwrap(async () => {
-    await httpPost(`/ir/${id}/tag/${tagId}`, undefined)
+    await httpPost(`/ir/${id}/tag?tagId=${tagId}`, undefined)
   }, CONTEXT)
 }
 
