@@ -771,6 +771,8 @@
       "noResultsSources": "No data sources with a Results schema are available.",
       "showFewerSources": "Show fewer sources",
       "showAllSources": "Show all {count} sources",
+      "countSourcesLabel": "Data sources to show",
+      "loadAllSources": "Show all data sources",
       "conceptDetailsTitle": "Concept Details",
       "conceptId": "Concept ID",
       "conceptClass": "Concept Class",

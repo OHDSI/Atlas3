@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { AtlasAlert, AtlasButton, AtlasCard, AtlasProgressLinear } from '@/components/ui'
+import { AtlasAlert, AtlasButton, AtlasCard, AtlasProgressLinear, AtlasSelect } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import { useDataSourcesStore } from '@/stores/datasources'
 import { useConceptDetailStore } from '@/stores/concept-detail'
+import { useWebAPIStore } from '@/stores/webapi'
+import {
+  mergeSelectionOrder,
+  readSavedCountSourceKeys,
+  resolveChosenSourceKeys,
+  saveCountSourceKeys,
+} from '@/utils/concept-count-sources'
 import type { ConceptRecordCount } from '@/models/concept-detail.types'
 
-const { t } = useI18n()
+const { t, tv } = useI18n()
 
 const props = defineProps<{
   conceptId: number
@@ -16,14 +23,35 @@ const props = defineProps<{
 
 const dataSources = useDataSourcesStore()
 const conceptDetail = useConceptDetailStore()
+const webapiStore = useWebAPIStore()
 const isExpanded = ref(false)
-const isLoadingCounts = ref(false)
+const pendingCountLoads = ref(0)
+const isLoadingCounts = computed(() => pendingCountLoads.value > 0)
+const showAllSources = ref(false)
+const savedKeys = ref<string[] | null>(readSavedCountSourceKeys())
 const initialVisibleCount = 6
 
 const eligibleSources = computed(() => dataSources.resultsSources)
 
-const rankedSources = computed(() =>
-  [...eligibleSources.value].sort((left, right) => {
+const chosenKeys = computed(() =>
+  resolveChosenSourceKeys(
+    savedKeys.value,
+    eligibleSources.value.map((s) => s.sourceKey),
+    [webapiStore.getValidResultsSource(), props.primarySourceKey]
+  )
+)
+
+const chosenSources = computed(() =>
+  chosenKeys.value.flatMap((key) => eligibleSources.value.filter((s) => s.sourceKey === key))
+)
+
+const remainingSources = computed(() => {
+  const chosen = new Set(chosenKeys.value)
+  return eligibleSources.value.filter((s) => !chosen.has(s.sourceKey))
+})
+
+const rankedRemainingSources = computed(() =>
+  [...remainingSources.value].sort((left, right) => {
     const leftCount = props.countsBySource.get(left.sourceKey)?.recordCount
     const rightCount = props.countsBySource.get(right.sourceKey)?.recordCount
 
@@ -37,11 +65,21 @@ const rankedSources = computed(() =>
   })
 )
 
-const visibleSources = computed(() =>
-  isExpanded.value ? rankedSources.value : rankedSources.value.slice(0, initialVisibleCount)
+const displayedSources = computed(() =>
+  showAllSources.value ? [...chosenSources.value, ...rankedRemainingSources.value] : chosenSources.value
 )
 
-const hasMoreSources = computed(() => rankedSources.value.length > initialVisibleCount)
+const visibleSources = computed(() =>
+  isExpanded.value ? displayedSources.value : displayedSources.value.slice(0, initialVisibleCount)
+)
+
+const hasMoreSources = computed(() => displayedSources.value.length > initialVisibleCount)
+
+const canShowAllSources = computed(() => !showAllSources.value && remainingSources.value.length > 0)
+
+const sourceItems = computed(() =>
+  eligibleSources.value.map((s) => ({ title: s.sourceName, value: s.sourceKey }))
+)
 
 function formatCount(n: number | undefined): string {
   if (n == null) return '—'
@@ -55,25 +93,40 @@ function formatPercent(persons: number | undefined): string {
   return persons.toLocaleString('en-US')
 }
 
-async function ensureCounts() {
-  const others = eligibleSources.value
-    .map((s) => s.sourceKey)
-    .filter((k) => k !== props.primarySourceKey)
-  if (others.length > 0) {
-    await conceptDetail.loadRecordCountsForSources(others, props.conceptId)
+async function loadCounts(sourceKeys: string[]) {
+  const keys = sourceKeys.filter((k) => k !== props.primarySourceKey)
+  if (keys.length === 0) return
+  pendingCountLoads.value++
+  try {
+    await conceptDetail.loadRecordCountsForSources(keys, props.conceptId)
+  } finally {
+    pendingCountLoads.value--
   }
+}
+
+function keysToLoad(): string[] {
+  const keys = [...chosenKeys.value]
+  if (showAllSources.value) keys.push(...remainingSources.value.map((s) => s.sourceKey))
+  return keys
 }
 
 async function loadSourcesAndCounts() {
   await dataSources.ensureDataSources()
   if (dataSources.error.sources) return
+  await loadCounts(keysToLoad())
+}
 
-  isLoadingCounts.value = true
-  try {
-    await ensureCounts()
-  } finally {
-    isLoadingCounts.value = false
-  }
+function onSelectionChange(value: unknown) {
+  const next = Array.isArray(value) ? value.filter((k): k is string => typeof k === 'string') : []
+  const merged = mergeSelectionOrder(chosenKeys.value, next)
+  savedKeys.value = merged
+  saveCountSourceKeys(merged)
+  void loadCounts(merged)
+}
+
+function onShowAllSources() {
+  showAllSources.value = true
+  void loadCounts(remainingSources.value.map((s) => s.sourceKey))
 }
 
 onMounted(loadSourcesAndCounts)
@@ -81,6 +134,7 @@ watch(
   () => [props.conceptId, props.primarySourceKey],
   () => {
     isExpanded.value = false
+    showAllSources.value = false
     void loadSourcesAndCounts()
   }
 )
@@ -99,7 +153,7 @@ watch(
     />
 
     <AtlasAlert
-      v-else-if="dataSources.error.sources"
+      v-if="dataSources.error.sources"
       data-testid="concept-stat-cards-source-error"
       severity="warning"
     >
@@ -122,6 +176,31 @@ watch(
     </AtlasAlert>
 
     <template v-else-if="dataSources.sourcesLoaded">
+      <div class="stat-controls">
+        <AtlasSelect
+          :model-value="chosenKeys"
+          :items="sourceItems"
+          :label="tv('components.conceptDetail.countSourcesLabel')"
+          variant="outlined"
+          multiple
+          chips
+          closable-chips
+          hide-details
+          class="stat-source-select"
+          data-testid="concept-stat-cards-source-select"
+          @update:model-value="onSelectionChange"
+        />
+        <AtlasButton
+          v-if="canShowAllSources"
+          variant="secondary"
+          size="sm"
+          data-testid="concept-stat-cards-show-all"
+          @click="onShowAllSources"
+        >
+          {{ t('components.conceptDetail.loadAllSources').value }}
+        </AtlasButton>
+      </div>
+
       <div class="stat-grid">
         <AtlasCard
           v-for="source in visibleSources"
@@ -157,7 +236,7 @@ watch(
       >
         {{ isExpanded
           ? t('components.conceptDetail.showFewerSources').value
-          : t('components.conceptDetail.showAllSources', { count: rankedSources.length }).value }}
+          : t('components.conceptDetail.showAllSources', { count: displayedSources.length }).value }}
       </AtlasButton>
     </template>
   </section>
@@ -168,6 +247,16 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+.stat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.stat-source-select {
+  flex: 1 1 320px;
+  max-width: 640px;
 }
 .stat-grid {
   display: grid;
