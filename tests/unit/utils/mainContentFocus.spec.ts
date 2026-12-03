@@ -50,6 +50,10 @@ describe('mainContentFocus', () => {
       expect(shouldFocusMainOnNavigation(route('/cohorts'), route('/', {}, 0))).toBe(false)
     })
 
+    it('is false for a replace, such as a bare path opening its first tab', () => {
+      expect(shouldFocusMainOnNavigation(route('/analysis/characterizations'), route('/analysis'), true)).toBe(false)
+    })
+
     it('is false when only the query or hash changes', () => {
       expect(shouldFocusMainOnNavigation(route('/cohorts'), route('/cohorts'))).toBe(false)
     })

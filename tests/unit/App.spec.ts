@@ -81,6 +81,12 @@ describe('App.vue', () => {
   })
 
   describe('Skip link', () => {
+    const initialHash = window.location.hash
+
+    afterEach(() => {
+      window.location.hash = initialHash
+    })
+
     it('focuses the main region without changing the route hash', async () => {
       window.location.hash = '#/cohorts'
       wrapper = mount(App, {
