@@ -387,6 +387,7 @@ export const useCohortStore = defineStore('cohort', () => {
                 DrugCodesetId: drugCodesetId,
                 GapDays: ec.persistenceWindow ?? 0,
                 Offset: ec.surveillanceWindow ?? ec.offset ?? 0,
+                ...(typeof ec.daysSupplyOverride === 'number' ? { DaysSupplyOverride: ec.daysSupplyOverride } : {}),
               },
             }
             break
@@ -541,6 +542,19 @@ export const useCohortStore = defineStore('cohort', () => {
           return { applied: false, reason: 'no-match' }
         }
         expression.InclusionRules = kept
+        break
+      }
+      case 'setCohortExpression': {
+        const incoming = proposal.expression
+        if (!incoming?.PrimaryCriteria?.CriteriaList?.length) {
+          return { applied: false, reason: 'untranslatable-criteria' }
+        }
+        // Replace the contents, not the object: the mounted editor holds this
+        // instance, which is how every other proposal reaches the screen.
+        const copy = JSON.parse(JSON.stringify(incoming)) as Record<string, unknown>
+        const target = expression as unknown as Record<string, unknown>
+        for (const key of Object.keys(target)) delete target[key]
+        Object.assign(target, copy)
         break
       }
       case 'removeEntryEvent': {

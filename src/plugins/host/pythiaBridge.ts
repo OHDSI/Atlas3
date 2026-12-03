@@ -16,6 +16,7 @@ import type {
   FeatureAnalysisCreatePayload,
   IncidenceRateCreatePayload,
   NavigateRoute,
+  PatchOperation,
   PathwayCreatePayload,
   StandaloneConceptSetPayload,
   UpdateCharacterizationPayload,
@@ -27,9 +28,10 @@ import type {
 import router from '@/router'
 import { createConceptSet, getConceptSetById } from '@/services/concept-set.service'
 import { createFeatureAnalysis } from '@/services/feature-analysis.service'
-import { createCharacterization } from '@/services/characterization.service'
+import { createCharacterization, generateCharacterization } from '@/services/characterization.service'
 import { createPathway, generatePathway } from '@/services/pathway.service'
-import { createIncidenceRate } from '@/services/incidence-rate.service'
+import { createIncidenceRate, generateIncidenceRate } from '@/services/incidence-rate.service'
+import { useIncidenceRateGeneration } from '@/composables/useIncidenceRateGeneration'
 import type { ConceptSetItem } from '@/models/concept-set.types'
 import type { CohortEvent, ConceptSetReference, CriteriaGroup } from '@/models/cohort.types'
 import { ensureUniqueConceptSetId } from '@/utils/concept-set-id'
@@ -40,6 +42,7 @@ import type { IncidenceRate } from '@/models/incidence-rate.types'
 import { logger } from '@/utils/logger'
 import { applyCapability, type ApplyResult } from './capabilities/apply'
 import { domainToCriteriaType } from './capabilities/translate'
+import { applyJsonPatch, checkCohortExpression } from './capabilities/cohort-expression'
 
 const PLUGIN_ID = 'pythia-plugin'
 
@@ -169,6 +172,8 @@ async function applyProposalInner(
       return await handleUpdatePathway(proposal.payload)
     case 'updateIncidenceRate':
       return await handleUpdateIncidenceRate(proposal.payload)
+    case 'patchCohortExpression':
+      return await handlePatchCohortExpression(proposal.operations)
     default: {
       const cohortStore = useCohortStore()
       const currentRoute = router.currentRoute.value
@@ -186,7 +191,7 @@ async function applyProposalInner(
       // event, and each inclusion rule cleared the rule before it. The agent
       // could not add anything to a cohort it had just saved, and the saved
       // definition kept only whatever the final proposal put there.
-      const startsNewDefinition = proposal.kind === 'addEntryEvent'
+      const startsNewDefinition = proposal.kind === 'addEntryEvent' || proposal.kind === 'setCohortExpression'
       // requestNewCohort (not createNewCohort) so the MOUNTED editor re-syncs:
       // the plain reset clears the store but leaves the editor's local refs
       // holding the previous cohort's criteria.
@@ -212,6 +217,32 @@ async function applyProposalInner(
       return { applied: true }
     }
   }
+}
+
+// edit_cohort_expression: patch the definition open in the editor. Never
+// starts a new cohort; there must be one to edit. The patched definition goes
+// through the same check as set_cohort_expression and replaces the editor's
+// contents in one step, so a patch that would break the definition leaves it
+// as it was and the agent hears why.
+async function handlePatchCohortExpression(operations: PatchOperation[]): Promise<ProposalOutcome> {
+  const cohortStore = useCohortStore()
+  if (!cohortStore.currentCohort?.expression) {
+    return { applied: false, error: 'no cohort is open to edit; use set_cohort_expression to start one' }
+  }
+  await ensureOnCohortRoute()
+  await waitForCohortDocument()
+  const patched = applyJsonPatch(cohortStore.currentCohort.expression, operations)
+  if ('problem' in patched) return { applied: false, error: patched.problem }
+  const checked = checkCohortExpression(patched.doc)
+  if ('problem' in checked) return { applied: false, error: `the edited definition is invalid: ${checked.problem}` }
+  const proposal = { kind: 'setCohortExpression', expression: checked.expression } as unknown as AgentProposal
+  adoptProposalConceptSets(proposal)
+  const result = cohortStore.applyProposal(proposal)
+  if (!result.applied) {
+    showSnackbar(REFUSAL_MESSAGES[result.reason ?? 'unsupported-kind'], 'error')
+    return { applied: false }
+  }
+  return { applied: true }
 }
 
 // The editor attaches its document while mounting, which the router only
@@ -717,20 +748,55 @@ async function handleGenerateAnalysis(payload: {
     }
     return
   }
-  if (payload.analysisType !== 'pathway') {
-    showSnackbar(`Generating a ${payload.analysisType} is not supported yet`, 'warning')
-    return
-  }
   try {
-    const result = await generatePathway(payload.analysisId, sourceKey)
-    if (!result.success) {
-      showSnackbar(`Failed to start generation: ${result.error.message}`, 'error')
-      return { applied: false, error: result.error.message }
+    if (payload.analysisType === 'pathway') {
+      const result = await generatePathway(payload.analysisId, sourceKey)
+      if (!result.success) {
+        showSnackbar(`Failed to start generation: ${result.error.message}`, 'error')
+        return { applied: false, error: result.error.message }
+      }
+      showSnackbar(`Generating pathway analysis against ${sourceKey}`, 'success')
+      // The workbench only polls runs it started itself, so tell it to watch this
+      // one — otherwise the page sits on "No runs yet" until a manual reload.
+      usePathwayStore().notifyAgentGeneration()
+      return
     }
-    showSnackbar(`Generating pathway analysis against ${sourceKey}`, 'success')
-    // The workbench only polls runs it started itself, so tell it to watch this
-    // one — otherwise the page sits on "No runs yet" until a manual reload.
-    usePathwayStore().notifyAgentGeneration()
+    if (payload.analysisType === 'characterization') {
+      const result = await generateCharacterization(payload.analysisId, sourceKey)
+      if (!result.success) {
+        showSnackbar(`Failed to start generation: ${result.error.message}`, 'error')
+        return { applied: false, error: result.error.message }
+      }
+      showSnackbar(`Generating characterization against ${sourceKey}`, 'success')
+      // Register the run with the store the workbench reads, so an open
+      // characterization page shows it and its progress without a reload.
+      const store = useCharacterizationStore()
+      const characterizationId = payload.analysisId
+      await store.loadExecutions(characterizationId)
+      if (result.data?.id != null) {
+        store.pollExecution(result.data.id, () => {
+          void store.loadExecutions(characterizationId)
+        })
+      }
+      return
+    }
+    if (payload.analysisType === 'incidenceRate') {
+      const result = await generateIncidenceRate(payload.analysisId, sourceKey)
+      if (!result.success) {
+        showSnackbar(`Failed to start generation: ${result.error.message}`, 'error')
+        return { applied: false, error: result.error.message }
+      }
+      showSnackbar(`Generating incidence rate analysis against ${sourceKey}`, 'success')
+      // Same poller the workbench's own Generate button uses (tracked per id).
+      const generation = useIncidenceRateGeneration(payload.analysisId)
+      await generation.pollOnce()
+      generation.startPolling()
+      return
+    }
+    // Anything else must be reported as not applied: returning nothing reads
+    // as success, and the assistant then told the user a run had started.
+    showSnackbar(`Generating a ${payload.analysisType} is not supported`, 'warning')
+    return { applied: false, error: `Generating a ${payload.analysisType} is not supported` }
   } catch (err) {
     logger.error('pythiaBridge', 'generateAnalysis failed', err)
     showSnackbar(`Failed to start generation: ${(err as Error).message}`, 'error')
@@ -1143,7 +1209,10 @@ function handleGetContext(callbackId?: string) {
 
   bus.handleResponse(callbackId, {
     route: { name: routeName, params: routeParams },
-    sourceKey: sources.selectedSource?.sourceKey ?? null,
+    // The Data Sources page's selection stays empty until that page has loaded;
+    // fall back to the source ATLAS itself works against, so the assistant does
+    // not run without one.
+    sourceKey: sources.selectedSource?.sourceKey ?? useWebAPIStore().selectedSource ?? null,
     routeContext: {
       routeName,
       routeParams,

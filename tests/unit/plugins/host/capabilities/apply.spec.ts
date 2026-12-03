@@ -25,4 +25,9 @@ describe('applyCapability', () => {
       applyCapability('set_observation_window', { priorDays: 365, postDays: 0 })
     ).resolves.toMatchObject({ applied: false })
   })
+
+  it('passes the reason back when set_cohort_expression is not a valid definition', async () => {
+    const r = await applyCapability('set_cohort_expression', { expression: { ConceptSets: [], PrimaryCriteria: { CriteriaList: [] } } })
+    expect(r).toEqual({ applied: false, error: 'PrimaryCriteria.CriteriaList has no entry event' })
+  })
 })
