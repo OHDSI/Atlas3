@@ -33,7 +33,7 @@ services:
       retries: 10
 
   atlas3-webapi:
-    image: ohdsi/webapi:3.0.0
+    image: ohdsi/webapi:3.0.1
     container_name: atlas3-webapi
     platform: linux/amd64
     restart: unless-stopped

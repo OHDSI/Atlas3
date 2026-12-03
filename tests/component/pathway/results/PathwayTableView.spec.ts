@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
@@ -6,6 +6,12 @@ import * as directives from 'vuetify/directives'
 import { createPinia, setActivePinia } from 'pinia'
 import PathwayTableView from '@/components/pathway/results/PathwayTableView.vue'
 import { tr } from '../../../helpers/i18n-mock'
+
+const { downloadCsv } = vi.hoisted(() => ({ downloadCsv: vi.fn() }))
+vi.mock('@/utils/pathway-csv', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/pathway-csv')>()),
+  downloadCsv,
+}))
 
 const vuetify = createVuetify({ components, directives })
 
@@ -145,5 +151,23 @@ describe('PathwayTableView', () => {
         tr('pathway.results.noMatchingRows')
       )
     })
+  })
+
+  it('downloads the shown rows of a table from its Export CSV button', async () => {
+    downloadCsv.mockClear()
+    const w = mount(PathwayTableView, {
+      props: { design, results },
+      global: { plugins: [vuetify] },
+    })
+    const buttons = w.findAll('button').filter(b => b.text() === tr('common.exportCsv'))
+    expect(buttons).toHaveLength(4)
+
+    await w.find('[data-test="pathway-table-export-all"]').trigger('click')
+
+    expect(downloadCsv).toHaveBeenCalledTimes(1)
+    const [filename, csv] = downloadCsv.mock.calls[0] as [string, string]
+    expect(filename).toBe('pathways-1-all.csv')
+    expect(csv).toContain('Step 1')
+    expect(csv).toContain('20')
   })
 })

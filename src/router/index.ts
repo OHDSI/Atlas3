@@ -11,6 +11,8 @@ import { getAuthConfig } from '@/config/auth.config'
 import { pluginConfigService } from '@/services/PluginConfigService'
 import { logger } from '@/utils/logger'
 import { isChunkLoadError, reloadForStaleChunk } from '@/utils/stale-chunk-reload'
+import { nextTick } from 'vue'
+import { moveFocusAfterNavigation, shouldFocusMainOnNavigation } from '@/utils/mainContentFocus'
 import { foldSearchIntoHash } from './legacy-url'
 import { routes } from './routes'
 
@@ -278,6 +280,18 @@ router.onError((error, to) => {
   if (!reloadForStaleChunk(target)) {
     logger.error('Router', 'Could not load the page code, even after reloading', error)
   }
+})
+
+// Announce page changes to keyboard and screen reader users by moving focus to
+// the main region once the new view has rendered.
+router.afterEach((to: RouteLocationNormalized, from: RouteLocationNormalized, failure) => {
+  // vue-router has already written the new history entry, and marks it
+  // `replaced` when the navigation was a replace.
+  const replaced = Boolean((window.history.state as { replaced?: boolean } | null)?.replaced)
+  if (failure || !shouldFocusMainOnNavigation(to, from, replaced)) return
+  void nextTick(() => {
+    moveFocusAfterNavigation()
+  })
 })
 
 // This module is evaluated before Pinia is installed (main.ts imports the router
