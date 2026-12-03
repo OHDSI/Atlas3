@@ -1313,7 +1313,10 @@ async function handleSave(): Promise<{ id?: number; name?: string; error?: strin
     const savedCohortResult = await saveCohortDefinition(atlasDefinition)
 
     if (!savedCohortResult.success) {
-      errorMessage.value = tv('components.cohortBuilder.saveToServerError')
+      errorMessage.value =
+        savedCohortResult.error.status === 409
+          ? tv('cohortDefinitions.nameExists')
+          : tv('components.cohortBuilder.saveToServerError')
       showError.value = true
       return { error: errorMessage.value }
     }

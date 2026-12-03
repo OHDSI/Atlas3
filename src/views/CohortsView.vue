@@ -579,6 +579,10 @@ async function confirmImport() {
       expression: validation.expression,
     })
 
+    if (!result.success && result.error.status === 409) {
+      importError.value = t('cohortDefinitions.nameExists').value
+      return
+    }
     if (!result.success || !result.data.id) {
       importError.value = t('cohortDefinitions.importFailed').value
       return

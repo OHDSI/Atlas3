@@ -46,6 +46,7 @@ import { toggleTagFilter } from '@/utils/asset-tags'
 import { debounce } from '@/utils/debounce'
 import { getSourceKey } from '@/config/webapi'
 import { useI18n } from '@/composables/useI18n'
+import { ApiError } from '@/services/api-error'
 
 export interface ConceptSetFilterState {
   searchQuery: string
@@ -66,6 +67,14 @@ function expressionSignature(items: ConceptSetItem[]): string {
 
 export const useConceptSetsStore = defineStore('concept-sets', () => {
   const { tv } = useI18n()
+
+  // WebAPI maps database constraint violations to 409, and the only one a
+  // concept set save can hit is the unique name.
+  function saveErrorMessage(err: unknown, fallback: string): string {
+    if (err instanceof ApiError && err.status === 409) return tv('conceptSets.nameExists')
+    return err instanceof Error ? err.message : fallback
+  }
+
   // ============================================================================
   // State
   // ============================================================================
@@ -307,10 +316,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       currentSet.value = created
       return created
     } catch (err) {
-      error.value =
-        err instanceof Error
-          ? err.message
-          : tv('conceptSets.createFailed')
+      error.value = saveErrorMessage(err, tv('conceptSets.createFailed'))
       logger.error('ConceptSetsStore', 'Create concept set error', err)
       return null
     } finally {
@@ -332,10 +338,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       currentSet.value = updated
       return updated
     } catch (err) {
-      error.value =
-        err instanceof Error
-          ? err.message
-          : tv('conceptSets.updateFailed')
+      error.value = saveErrorMessage(err, tv('conceptSets.updateFailed'))
       logger.error('ConceptSetsStore', 'Update concept set error', err)
       return null
     } finally {
@@ -374,10 +377,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       currentSet.value = created
       return created
     } catch (err) {
-      error.value =
-        err instanceof Error
-          ? err.message
-          : tv('conceptSets.copyFailed')
+      error.value = saveErrorMessage(err, tv('conceptSets.copyFailed'))
       logger.error('ConceptSetsStore', 'Copy concept set error', err)
       return null
     } finally {

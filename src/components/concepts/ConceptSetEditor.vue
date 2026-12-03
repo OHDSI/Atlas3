@@ -1397,7 +1397,8 @@ async function onSave() {
     const tagsBeforeSave = [...loadedTags.value]
     const tagsToPersist = [...selectedTags.value]
 
-    if (isEditMode.value && props.conceptSet?.id) {
+    const updating = isEditMode.value && !!props.conceptSet?.id
+    if (updating) {
       result = await store.update({
         ...props.conceptSet,
         name: form.value.name,
@@ -1426,6 +1427,11 @@ async function onSave() {
       if (!isPagePresentation.value) {
         emit('update:modelValue', false)
       }
+    } else {
+      notify.danger(
+        tv(updating ? 'conceptSets.updateFailed' : 'conceptSets.createFailed'),
+        { message: store.error ?? undefined }
+      )
     }
   } finally {
     loading.value = false

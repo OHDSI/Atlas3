@@ -7,6 +7,7 @@ import type {
   ConceptSetItem,
   ConceptSetListItem,
 } from '@/models/concept-set.types'
+import { ApiError } from '@/services/api-error'
 
 vi.mock('@/services/concept-set.service', () => ({
   getAllConceptSets: vi.fn(),
@@ -296,6 +297,38 @@ describe('concept-sets store behaviors', () => {
 
       await expect(store.copy(1)).resolves.toBeNull()
       expect(store.error).toBe('quota')
+    })
+
+    it('create reports a duplicate name instead of the raw 409 server text', async () => {
+      const store = useConceptSetsStore()
+      vi.mocked(createConceptSet).mockRejectedValueOnce(
+        new ApiError('HTTP 409: Key (concept_set_name)=(Taken) already exists.', 409, null)
+      )
+
+      await expect(store.create({ name: 'Taken', items: [] })).resolves.toBeNull()
+      expect(store.error).toBe(
+        'A concept set with this name already exists. Choose a different name.'
+      )
+    })
+
+    it('update reports a duplicate name instead of the raw 409 server text', async () => {
+      const store = useConceptSetsStore()
+      vi.mocked(updateConceptSet).mockRejectedValueOnce(
+        new ApiError('HTTP 409: Key (concept_set_name)=(Taken) already exists.', 409, null)
+      )
+
+      await expect(store.update(set(1))).resolves.toBeNull()
+      expect(store.error).toBe(
+        'A concept set with this name already exists. Choose a different name.'
+      )
+    })
+
+    it('create keeps the server message for errors other than a name conflict', async () => {
+      const store = useConceptSetsStore()
+      vi.mocked(createConceptSet).mockRejectedValueOnce(new ApiError('HTTP 500: boom', 500, null))
+
+      await expect(store.create({ name: 'New', items: [] })).resolves.toBeNull()
+      expect(store.error).toBe('HTTP 500: boom')
     })
 
     it('remove drops only the deleted set and keeps an unrelated open set', async () => {

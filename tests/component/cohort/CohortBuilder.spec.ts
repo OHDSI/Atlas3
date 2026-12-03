@@ -2116,6 +2116,28 @@ describe('CohortBuilder', () => {
     expect(setup.showError).toBe(true)
   })
 
+  it('handleSave says the name is taken when the server rejects it as a duplicate', async () => {
+    const wrapper = createWrapper()
+    await wrapper.vm.$nextTick()
+    const setup = getSetup(wrapper)
+    setup.cohortName = 'Taken'
+    Object.assign(setup.expression, { PrimaryCriteria: { CriteriaList: [{ ConditionOccurrence: {} }] } })
+
+    const webapi = await import('@/services/cohort-definition.service')
+    vi.mocked(webapi.saveCohortDefinition).mockResolvedValueOnce({
+      success: false,
+      error: new ApiError('HTTP 409: Key (name)=(Taken) already exists.', 409, null),
+    })
+
+    const result = await setup.handleSave()
+
+    expect(result).toEqual({ error: setup.errorMessage })
+    expect(setup.errorMessage).toBe(
+      'A cohort definition with this name already exists. Choose a different name.'
+    )
+    expect(setup.showError).toBe(true)
+  })
+
   it('handleSave surfaces the thrown Error message when saving rejects', async () => {
     const wrapper = createWrapper()
     await wrapper.vm.$nextTick()

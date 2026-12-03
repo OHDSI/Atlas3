@@ -593,6 +593,40 @@ describe('ConceptSetEditor behaviors', () => {
       await expectCloseAsksToConfirm(w)
     })
 
+    it('reports a failed create with the store error', async () => {
+      const w = await mountReady({ conceptSet: { name: 'New', items: [] } })
+      const store = useConceptSetsStore()
+      vi.spyOn(store, 'create').mockImplementation(async () => {
+        store.error = 'A concept set with this name already exists. Choose a different name.'
+        return null
+      })
+      const danger = vi.spyOn(useNotifications(), 'danger')
+      await primary(w).trigger('click')
+      await flushPromises()
+
+      expect(danger).toHaveBeenCalledWith('Failed to create concept set', {
+        message: 'A concept set with this name already exists. Choose a different name.',
+      })
+      expect(w.emitted('update:modelValue')).toBeUndefined()
+    })
+
+    it('reports a failed update with the store error', async () => {
+      const w = await mountReady()
+      const store = useConceptSetsStore()
+      vi.spyOn(store, 'update').mockImplementation(async () => {
+        store.error = 'A concept set with this name already exists. Choose a different name.'
+        return null
+      })
+      const danger = vi.spyOn(useNotifications(), 'danger')
+      await typeTitle(w, 'Taken')
+      await primary(w).trigger('click')
+      await flushPromises()
+
+      expect(danger).toHaveBeenCalledWith('Failed to update concept set', {
+        message: 'A concept set with this name already exists. Choose a different name.',
+      })
+    })
+
     it('skips tag sync when the saved set comes back without an id', async () => {
       const w = await mountReady({ conceptSet: { name: 'New', items: [] } })
       const store = useConceptSetsStore()
