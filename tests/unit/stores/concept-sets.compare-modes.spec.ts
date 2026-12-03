@@ -201,4 +201,33 @@ describe('concept-sets store — comparison modes', () => {
     expect(store.comparison).toBe(expressionRows)
     expect(store.loadingComparison).toBe(false)
   })
+
+  it('drops the other set and its cached results when another concept set is opened', async () => {
+    const store = useConceptSetsStore()
+    store.currentSet = { ...cs1 }
+    await store.loadComparisonForMode('SRC', 2, 'expression')
+    expect(store.comparisonOtherSet?.id).toBe(2)
+
+    ;(getConceptSetById as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 3, name: 'CS3', items: [item(3)] })
+    await store.openEditEditor(3)
+
+    expect(store.comparisonOtherSet).toBeNull()
+    expect(store.comparison).toEqual([])
+
+    await store.loadComparisonForMode('SRC', 2, 'expression')
+    const by = Object.fromEntries(store.comparison.map(r => [r.conceptId, r]))
+    expect(by[3].conceptIn1And2).toBe(1)
+    expect(by[1]).toBeUndefined()
+  })
+
+  it('drops the other set when the editor is closed', async () => {
+    const store = useConceptSetsStore()
+    store.currentSet = { ...cs1 }
+    await store.loadComparisonForMode('SRC', 2, 'expression')
+
+    store.closeEditor()
+
+    expect(store.comparisonOtherSet).toBeNull()
+    expect(store.comparison).toEqual([])
+  })
 })

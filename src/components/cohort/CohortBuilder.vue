@@ -142,11 +142,21 @@
     <AtlasAlert
       v-if="loadError"
       class="cohort-builder__load-error"
-      severity="danger"
+      :severity="loadNotFound ? 'warning' : 'danger'"
       :title="loadError"
     >
       <template #actions>
         <AtlasButton
+          v-if="loadNotFound"
+          size="sm"
+          variant="ghost"
+          icon="mdi-arrow-left"
+          @click="router.push('/cohorts')"
+        >
+          {{ t('components.cohortBuilder.backToCohorts') }}
+        </AtlasButton>
+        <AtlasButton
+          v-else
           size="sm"
           variant="ghost"
           @click="retryLoad"
@@ -518,6 +528,7 @@ const isLoadingCohort = ref(!!props.id)
 // Set when a fetch for props.id fails; the definition surface is replaced by
 // the failure rather than by the last cohort that loaded successfully.
 const loadError = ref<string | null>(null)
+const loadNotFound = ref(false)
 // Set to the id we just saved, so the props.id watcher can tell our own route
 // adoption apart from a real navigation to another cohort.
 const adoptedSavedId = ref<string | null>(null)
@@ -1000,6 +1011,7 @@ async function loadCohort(id: string) {
   const loadToken = ++latestLoadToken
   isLoadingCohort.value = true
   loadError.value = null
+  loadNotFound.value = false
   try {
     const numericId = parseInt(id, 10)
     const atlasCohortResult = await getCohortDefinition(numericId)
@@ -1007,10 +1019,14 @@ async function loadCohort(id: string) {
 
     if (!atlasCohortResult.success) {
       logger.error('CohortBuilder', `Failed to load cohort ${id}`, atlasCohortResult.error)
+      const status = atlasCohortResult.error.status
+      loadNotFound.value = status === 404
       failLoad(
-        atlasCohortResult.error.status === 422
-          ? tv('components.cohortBuilder.parseError')
-          : tv('components.cohortBuilder.loadError')
+        status === 404
+          ? tv('components.cohortBuilder.notFound', { id })
+          : status === 422
+            ? tv('components.cohortBuilder.parseError')
+            : tv('components.cohortBuilder.loadError')
       )
       return
     }

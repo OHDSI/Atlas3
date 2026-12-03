@@ -733,6 +733,8 @@
       "saveSuccess": "Cohort saved successfully",
       "saveError": "Failed to save cohort",
       "loadError": "Failed to load cohort",
+      "notFound": "There is no cohort definition with ID {id}.",
+      "backToCohorts": "Back to cohort definitions",
       "parseError": "Failed to parse cohort definition",
       "exportDownloaded": "Cohort JSON downloaded",
       "copiedToClipboard": "Cohort JSON copied to clipboard",

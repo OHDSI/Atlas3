@@ -341,6 +341,25 @@ describe('ConceptSearchEmbed selection mode', () => {
     expect(wrapper.emitted('add-concepts')).toBeUndefined()
   })
 
+  it('starts empty when the picker is opened again after an earlier search', async () => {
+    await wrapper.find('input').setValue('diabetes')
+    await wrapper.find('input').trigger('keyup.enter')
+    await flushPromises()
+    expect(store.allConcepts).toHaveLength(2)
+    wrapper.unmount()
+
+    wrapper = mount(ConceptSearchEmbed, {
+      props: { selectionMode: true },
+      global: { plugins: [vuetify] },
+    })
+    await flushPromises()
+
+    expect((wrapper.find('input').element as HTMLInputElement).value).toBe('')
+    expect(store.searchTerm).toBe('')
+    expect(store.allConcepts).toEqual([])
+    expect(wrapper.findComponent({ name: 'ConceptTable' }).props('concepts')).toEqual([])
+  })
+
   it('emits cancellation without returning concepts', async () => {
     await wrapper.get('[data-testid="concept-selection-cancel"]').trigger('click')
 
