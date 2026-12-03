@@ -404,7 +404,7 @@ describe('CohortBuilder', () => {
 
     const loadError = wrapper.find('.cohort-builder__load-error')
     expect(loadError.exists()).toBe(true)
-    expect(loadError.text()).toContain('Failed to load cohort')
+    expect(loadError.text()).toContain('There is no cohort definition with ID 7')
     // Cohort 42's criteria must not stay on screen under cohort 7's header.
     expect(wrapper.findComponent({ name: 'CohortExpressionEditor' }).exists()).toBe(false)
 
