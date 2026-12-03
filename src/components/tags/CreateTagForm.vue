@@ -274,6 +274,7 @@ async function handleSubmit() {
       id: createdTag.id,
       name: createdTag.name,
       color: createdTag.color,
+      groups: createdTag.groups?.map(({ id, name, color }) => ({ id, name, color })),
     }
 
     successMessage.value = tv('components.tags.tagCreatedSuccess', { name: createdTag.name })

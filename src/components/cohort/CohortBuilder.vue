@@ -602,6 +602,7 @@ const {
   cohortDescription,
   cohortId,
   usedConceptSetsRevision,
+  tags: () => assignedTags(cohortStore.currentCohort?.tags),
 })
 
 const criticalValidationCount = computed(() => groupedWarningsBySeverity.value.CRITICAL.length)
