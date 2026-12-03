@@ -323,6 +323,17 @@ describe('services/incidence-rate.service', () => {
       expect(assignInit.method).toBe('POST')
       expect(unassignInit.method).toBe('DELETE')
     })
+
+    it('assigns with the tag id as the tagId query parameter WebAPI binds', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: true, text: async () => '' })
+      mockFetch.mockResolvedValueOnce({ ok: true, text: async () => '' })
+
+      await assignIncidenceRateTag(1, 2)
+      await unassignIncidenceRateTag(1, 2)
+
+      expect(mockFetch.mock.calls[0][0]).toMatch(/\/ir\/1\/tag\?tagId=2$/)
+      expect(mockFetch.mock.calls[1][0]).toMatch(/\/ir\/1\/tag\/2$/)
+    })
   })
 
   describe('listIncidenceRateInfo', () => {
