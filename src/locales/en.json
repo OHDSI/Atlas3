@@ -2253,7 +2253,9 @@
         "inclusionTitle": "Inclusion rule report",
         "samplesTitle": "Cohort samples"
       },
-      "failed": "Generation failed"
+      "failed": "Generation failed",
+      "completedNotification": "Cohort \"{name}\" generated on {source}",
+      "failedNotification": "Cohort \"{name}\" failed to generate on {source}"
     },
     "cohortreports": {
       "tabs": {

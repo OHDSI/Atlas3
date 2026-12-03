@@ -4,6 +4,8 @@ import type { CDMSource, CohortGenerationInfo, GenerationJob } from '@/models/we
 import { success, failure } from '@/types/api'
 import { ApiError } from '@/services/api-error'
 import { useWebAPIStore } from '@/stores/webapi'
+import { useNotifications } from '@/stores/notifications'
+import { useCohortStore } from '@/stores/cohort'
 import * as cohortDefService from '@/services/cohort-definition.service'
 import * as sourceService from '@/services/source.service'
 import { logger } from '@/utils/logger'
@@ -293,6 +295,64 @@ describe('WebAPI store generation and source-list failure paths', () => {
 
       expect(logger.warn).toHaveBeenCalledWith('WebAPIStore', expect.stringContaining('timeout'))
       expect(store.getJobById(5)?.status).toBe('RUNNING')
+    })
+  })
+
+  describe('generation notifications', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      useWebAPIStore().setSources([{ ...SOURCE, sourceName: 'Synpuf' }])
+      useCohortStore().currentCohort = { id: 123, name: 'Diabetics' } as never
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    async function pollWith(info: CohortGenerationInfo[], initial: GenerationJob['status'] = 'RUNNING') {
+      const store = useWebAPIStore()
+      store.addGenerationJob(job({ status: initial }))
+      vi.mocked(cohortDefService.getCohortGenerationInfo).mockResolvedValue(success(info))
+      const polling = store.pollGenerationStatus(123)
+      await vi.runOnlyPendingTimersAsync()
+      await polling
+      return useNotifications().items
+    }
+
+    it('notifies when a running generation completes', async () => {
+      const items = await pollWith([{ id: { cohortDefinitionId: 123, sourceId: 5 }, status: 'COMPLETE' }])
+
+      expect(items).toHaveLength(1)
+      expect(items[0]).toMatchObject({ severity: 'success', read: false })
+      expect(items[0]?.title).toContain('Diabetics')
+      expect(items[0]?.title).toContain('Synpuf')
+    })
+
+    it('notifies with the failure message when a running generation fails', async () => {
+      const items = await pollWith([
+        { id: { cohortDefinitionId: 123, sourceId: 5 }, status: 'FAILED', failMessage: 'bad sql' },
+      ])
+
+      expect(items).toHaveLength(1)
+      expect(items[0]).toMatchObject({ severity: 'danger', message: 'bad sql' })
+      expect(items[0]?.title).toContain('Diabetics')
+    })
+
+    it('does not notify for a canceled generation', async () => {
+      const items = await pollWith([
+        { id: { cohortDefinitionId: 123, sourceId: 5 }, status: 'COMPLETE', isCanceled: true },
+      ])
+
+      expect(items).toHaveLength(0)
+    })
+
+    it('does not notify again for a job that had already finished', async () => {
+      const items = await pollWith(
+        [{ id: { cohortDefinitionId: 123, sourceId: 5 }, status: 'COMPLETE' }],
+        'COMPLETE'
+      )
+
+      expect(items).toHaveLength(0)
     })
   })
 
