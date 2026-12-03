@@ -2714,7 +2714,8 @@
     "dataSources": {
       "reportNotImplemented": "Report type \"{type}\" is not yet implemented.",
       "noSources": "No data sources available.",
-      "selectSourceHint": "Select a data source to view its reports."
+      "selectSourceHint": "Select a data source to view its reports.",
+      "sourceNotFound": "Data source \"{sourceKey}\" was not found."
     },
     "profile": {
       "eyebrow": "PROFILE"

@@ -76,6 +76,20 @@
           class="datasources-view__skeleton"
         />
 
+        <div
+          v-else-if="sourceNotFound"
+          class="datasources-view__empty"
+        >
+          <AtlasIcon
+            icon="mdi-database-alert-outline"
+            size="36"
+            class="datasources-view__empty-icon"
+          />
+          <p class="datasources-view__empty-text">
+            {{ t('views.dataSources.sourceNotFound', { sourceKey: props.sourceKey ?? '' }).value }}
+          </p>
+        </div>
+
         <!-- Report Content -->
         <AtlasCard
           v-else-if="store.selectedSource && store.selectedReportType && !store.error.report"
@@ -209,6 +223,13 @@ interface Props {
 const props = defineProps<Props>()
 
 const selectedSource = computed(() => store.selectedSource)
+
+const sourceNotFound = computed(
+  () =>
+    !!props.sourceKey &&
+    store.resultsSources.length > 0 &&
+    !store.resultsSources.some(s => s.sourceKey === props.sourceKey)
+)
 
 const reportTypeLabel = computed(() => {
   if (!store.selectedReportType) return ''
@@ -356,7 +377,9 @@ async function initializeFromRoute() {
       return
     }
     const source = store.resultsSources.find(s => s.sourceKey === props.sourceKey)
-    if (source && source.sourceId !== store.selectedSourceId) {
+    if (!source) {
+      store.selectedSourceId = null
+    } else if (source.sourceId !== store.selectedSourceId) {
       await store.selectDataSource(source.sourceId)
     }
   }
