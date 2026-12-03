@@ -79,7 +79,7 @@ export function getWindowPresetOptions(): WindowPresetOption[] {
     buildPreset(t('components.temporalWindowEditor.allTimeAfterIndex').value,
       createWindow(0, 'after', null, 'after')
     ),
-    buildPreset(t('components.temporalWindowEditor.eventOverlapsCohortEra').value,
+    buildPreset(t('components.temporalWindowEditor.eventOverlapsIndexPeriod').value,
       createWindow(0, 'after', null, 'after', false, true),
       createWindow(null, 'before', 0, 'after', true, false)
     ),

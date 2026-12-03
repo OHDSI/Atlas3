@@ -413,7 +413,7 @@ describe('CorelatedCriteria window menu', () => {
     }
     const wrapper = mountCriteria(criteria)
 
-    wrapper.findAllComponents({ name: 'AtlasSelect' })[0]!.vm.$emit('update:modelValue', findPreset(tr('components.temporalWindowEditor.eventOverlapsCohortEra')).value)
+    wrapper.findAllComponents({ name: 'AtlasSelect' })[0]!.vm.$emit('update:modelValue', findPreset(tr('components.temporalWindowEditor.eventOverlapsIndexPeriod')).value)
     await wrapper.vm.$nextTick()
 
     expect(criteria.EndWindow).toEqual({
