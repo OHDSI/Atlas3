@@ -348,6 +348,16 @@ describe('Characterization Store', () => {
       expect(store.currentCharacterization).toBeNull()
     })
 
+    it('clearCurrent drops the previous characterization executions', () => {
+      const store = useCharacterizationStore()
+      store.currentCharacterization = { ...mockCC }
+      store.executions = [{ id: 1, status: 'COMPLETED', sourceKey: 'CDM_V5', startTime: 1000 }]
+      store.executionsError = 'Boom'
+      store.clearCurrent()
+      expect(store.executions).toEqual([])
+      expect(store.executionsError).toBeNull()
+    })
+
     it('markDirty / markClean toggle isDirty', () => {
       const store = useCharacterizationStore()
       expect(store.isDirty).toBe(false)
