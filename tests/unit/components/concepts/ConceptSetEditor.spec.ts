@@ -1253,5 +1253,26 @@ describe('ConceptSetEditor', () => {
       const wrapper = mountComponent({ conceptSet: mockConceptSet })
       expect(currentRow(wrapper).createdBy).toEqual({ id: 0, name: 'testuser' })
     })
+
+    it('describes the latest saved set, not the previewed version, while previewing', () => {
+      const store = useConceptSetsStore()
+      const latest = {
+        ...mockConceptSet,
+        modifiedBy: 'latest-author',
+        modifiedDate: '2024-06-01T00:00:00Z',
+      }
+      const historic = {
+        ...mockConceptSet,
+        modifiedBy: { id: 9, login: 'old', name: 'Old Author' },
+        modifiedDate: '2024-01-20T00:00:00Z',
+      } as unknown as ConceptSet
+      store.latestSavedSet = latest
+      store.previewVersion = { version: 2, assetId: 123, createdDate: '2024-01-20T00:00:00Z', archived: false }
+      const wrapper = mountComponent({ conceptSet: historic })
+
+      const row = currentRow(wrapper) as unknown as { createdBy: { name: string }; createdDate: string }
+      expect(row.createdBy.name).toBe('latest-author')
+      expect(row.createdDate).toBe('2024-06-01T00:00:00Z')
+    })
   })
 })

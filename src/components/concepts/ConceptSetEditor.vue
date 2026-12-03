@@ -1257,7 +1257,8 @@ const versionsConfig = computed<VersionsConfig>(() => {
 
 // Get current version row for versions table
 function getCurrentVersionRow(): VersionsTableItem {
-  const conceptSet = props.conceptSet
+  const conceptSet =
+    store.previewVersion && store.latestSavedSet ? store.latestSavedSet : props.conceptSet
   if (!conceptSet) {
     return {
       version: 0,

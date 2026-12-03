@@ -552,7 +552,8 @@
       "createACopy": "Create a copy",
       "current": "Current",
       "commentMaxLength": "Comment must be less than 500 characters",
-      "saveCommentError": "Failed to save comment"
+      "saveCommentError": "Failed to save comment",
+      "previewing": "Previewing"
     },
     "auth": {
       "sessionEyebrow": "SESSION",

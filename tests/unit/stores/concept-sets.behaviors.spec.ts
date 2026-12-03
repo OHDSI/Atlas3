@@ -556,6 +556,47 @@ describe('concept-sets store behaviors', () => {
       await expect(store.savePreviewAsCurrent()).resolves.toBe(true)
       expect(store.isDirty).toBe(false)
       expect(store.previewVersion).toBeNull()
+      expect(store.latestSavedSet).toBeNull()
+    })
+
+    it('keeps the latest saved set aside while a version is previewed', async () => {
+      const store = useConceptSetsStore()
+      const latest = set(1, [item(1)], 'Latest')
+      store.currentSet = latest
+      vi.mocked(getVersion).mockResolvedValue(versioned)
+
+      await store.loadVersionPreview(3)
+      expect(store.currentSet?.name).toBe('Historic')
+      expect(store.latestSavedSet).toEqual(latest)
+
+      vi.mocked(getVersion).mockResolvedValueOnce({ ...versioned, versionDTO: { version: 2 } as never })
+      await store.loadVersionPreview(2)
+      expect(store.latestSavedSet).toEqual(latest)
+    })
+
+    it('takes the freshly loaded set as the latest when previewing another set', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1, [item(1)], 'First')
+      vi.mocked(getVersion).mockResolvedValue(versioned)
+      await store.loadVersionPreview(3)
+
+      vi.mocked(getConceptSetById).mockResolvedValueOnce(set(2, [item(2)], 'Second'))
+      vi.mocked(getVersion).mockResolvedValueOnce({ ...versioned, entityDTO: { id: 2, name: 'Old second' } })
+      await store.loadVersionPreview(3, 2)
+
+      expect(store.latestSavedSet?.name).toBe('Second')
+    })
+
+    it('forgets the latest saved set when the preview is cleared', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1)
+      vi.mocked(getVersion).mockResolvedValueOnce(versioned)
+      await store.loadVersionPreview(3)
+      vi.mocked(getConceptSetById).mockResolvedValueOnce(set(1))
+
+      await store.clearPreviewVersion()
+
+      expect(store.latestSavedSet).toBeNull()
     })
   })
 

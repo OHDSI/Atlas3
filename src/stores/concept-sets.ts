@@ -91,6 +91,9 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
 
   // Version preview state (T017)
   const previewVersion = ref<Version | null>(null)
+  // During a preview currentSet holds the historical version, so the latest
+  // saved set is kept aside for anything that must still describe "Current".
+  const latestSavedSet = ref<ConceptSet | null>(null)
   const isDirty = ref<boolean>(false)
 
   const recommendedConcepts = ref<Concept[]>([])
@@ -698,6 +701,10 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
         versionNumber
       )
 
+      if (!previewVersion.value || latestSavedSet.value?.id !== conceptSetId) {
+        latestSavedSet.value = currentSet.value
+      }
+
       // Set preview version metadata
       previewVersion.value = versionedAsset.versionDTO
 
@@ -730,6 +737,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
 
     // Clear preview state
     previewVersion.value = null
+    latestSavedSet.value = null
 
     // Reload current version if we were previewing
     if (wasPreviewingId) {
@@ -761,6 +769,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       if (result) {
         // Clear preview state after successful save
         previewVersion.value = null
+        latestSavedSet.value = null
         isDirty.value = false
         logger.debug('ConceptSetsStore', 'Preview saved as current version')
         return true
@@ -1162,6 +1171,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     activeFilterCount,
     editorOpen,
     previewVersion,
+    latestSavedSet,
     isDirty,
     recommendedConcepts,
     loadingRecommended,
