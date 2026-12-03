@@ -13,6 +13,7 @@ import { logger } from '@/utils/logger'
 import { nextTick } from 'vue'
 import { moveFocusAfterNavigation, shouldFocusMainOnNavigation } from '@/utils/mainContentFocus'
 import { foldSearchIntoHash } from './legacy-url'
+import { ignoreOwnPopstate } from './ignore-own-popstate'
 import { routes } from './routes'
 
 // Fold any real (pre-hash) query string into the hash before the hash history
@@ -22,7 +23,7 @@ if (typeof window !== 'undefined') {
 }
 
 const router = createRouter({
-  history: createWebHashHistory(import.meta.env.BASE_URL),
+  history: ignoreOwnPopstate(createWebHashHistory(import.meta.env.BASE_URL)),
   routes,
 })
 
