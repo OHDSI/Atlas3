@@ -914,7 +914,6 @@
         "placeholder": "層から導出されたコンセプトセットは、条件ビルダーが導入されるとここに表示されます。"
       },
       "saveSuccess": "特性化を保存しました",
-      "versionsTodo": "バージョン統合 TODO — 後続のリリースで characterization-versions.service に接続されます。",
       "executions": {
         "runDisabledNoId": "実行する前に特性化を保存してください。"
       },

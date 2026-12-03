@@ -56,17 +56,18 @@ import { AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/componen
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { logger } from '@/utils/logger'
-import type { Version, CommentUpdatePayload } from './types'
+import type { Version, CommentUpdatePayload, VersionsConfig } from './types'
 import { updateVersion as updateCohortVersion } from '@/services/cohort-definition-versions.service'
 import { updateVersion as updateConceptSetVersion } from '@/services/concept-set-versions.service'
 import { updatePathwayVersion } from '@/services/pathway-versions.service'
 import { updateIncidenceRateVersion } from '@/services/incidence-rate-versions.service'
+import { updateVersion as updateCharacterizationVersion } from '@/services/characterization-versions.service'
 
 // Props
 const props = defineProps<{
   modelValue: boolean
   version: Version | null
-  assetType: 'cohortdefinition' | 'conceptset' | 'pathway-analysis' | 'ir'
+  assetType: VersionsConfig['assetType']
   assetId: number
 }>()
 
@@ -133,7 +134,9 @@ const updateVersionAPI =
               comment: payload.comment,
               archived: payload.archived,
             })
-        : updateConceptSetVersion
+        : props.assetType === 'characterization'
+          ? updateCharacterizationVersion
+          : updateConceptSetVersion
 
 /**
  * Handle save button click

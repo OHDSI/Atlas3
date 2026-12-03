@@ -1372,7 +1372,6 @@
         "placeholder": "Stratum-derived concept sets will appear here once the criteria builder lands."
       },
       "saveSuccess": "Characterization saved",
-      "versionsTodo": "Versions integration TODO — wires into characterization-versions.service in a follow-up.",
       "executions": {
         "runDisabledNoId": "Save the characterization before running."
       },

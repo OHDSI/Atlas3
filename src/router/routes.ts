@@ -259,8 +259,6 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, agentVisible: true, agentLabel: 'Characterization results' },
   },
   {
-    // NOTE: beforeEnter version-preview hook is intentionally deferred to
-    // Phase 3B when the store gains loadVersionPreview / clearPreviewVersion.
     path: '/characterization/:id/version/:version',
     name: 'characterization-version-preview',
     component: () => import('@/views/CharacterizationBuilderView.vue'),
