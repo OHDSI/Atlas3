@@ -2311,6 +2311,7 @@
     "importInvalidShape": "Expression must be a JSON object.",
     "importInvalidExpression": "Expression JSON is not a valid cohort expression: {errors}",
     "importFailed": "Import failed. Check the JSON and try again.",
+    "nameExists": "A cohort definition with this name already exists. Choose a different name.",
     "copyLoadError": "Failed to load the cohort to copy.",
     "copyLoadForbidden": "You do not have permission to read this cohort.",
     "copyError": "Failed to copy the cohort.",
