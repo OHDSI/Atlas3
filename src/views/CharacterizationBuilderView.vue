@@ -222,6 +222,7 @@
       @edit-feature-analysis="onEditFeatureAnalysis"
       @explore="onExplore"
       @snackbar="(msg, sev) => showSnackbar(msg, sev)"
+      @show-validation="showValidationDialog = true"
     />
 
     <ExplorePrevalenceDialog

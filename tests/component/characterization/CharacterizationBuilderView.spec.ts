@@ -290,6 +290,15 @@ describe('CharacterizationBuilderView', () => {
     expect(mounted.wrapper.findComponent({ name: 'CharacterizationMessagesTab' }).exists()).toBe(true)
   })
 
+  it('opens the validation dialog from the warning beside the design toggle', async () => {
+    mounted = await mountBuilder('/characterizations/new')
+
+    mounted.wrapper.findComponent({ name: 'CharacterizationWorkbench' }).vm.$emit('show-validation')
+    await flushPromises()
+
+    expect(mounted.wrapper.findComponent({ name: 'CharacterizationMessagesTab' }).exists()).toBe(true)
+  })
+
   it('opens the versions dialog from the action bar icon', async () => {
     vi.mocked(getCharacterization).mockResolvedValue(success(sampleCharacterization))
 
