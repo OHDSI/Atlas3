@@ -19,6 +19,7 @@ vi.mock('@/services/concept-search.service', () => ({
     invalidReason: null,
   }),
   getConceptRecordCounts: vi.fn().mockResolvedValue(new Map()),
+  fetchConceptRecordCounts: vi.fn().mockResolvedValue(new Map()),
 }))
 
 vi.mock('@/services/concept-detail.service', () => ({

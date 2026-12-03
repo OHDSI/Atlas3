@@ -10,11 +10,11 @@ import ConceptRelatedTable from '@/components/concepts/detail/ConceptRelatedTabl
 import ConceptFacetFilters from '@/components/concepts/ConceptFacetFilters.vue'
 import { useWebAPIStore } from '@/stores/webapi'
 import { useConceptTablePreferencesStore } from '@/stores/concept-table-preferences'
-import { getConceptRecordCounts } from '@/services/concept-search.service'
+import { fetchConceptRecordCounts } from '@/services/concept-search.service'
 import type { RelatedConcept } from '@/models/concept-detail.types'
 
 vi.mock('@/services/concept-search.service', () => ({
-  getConceptRecordCounts: vi.fn(),
+  fetchConceptRecordCounts: vi.fn(),
 }))
 
 const related: RelatedConcept[] = [
@@ -46,7 +46,7 @@ describe('ConceptRelatedTable', () => {
   beforeEach(() => {
     // Pinia is required by useI18n() inside the component tree.
     setActivePinia(createPinia())
-    vi.mocked(getConceptRecordCounts).mockReset().mockResolvedValue(new Map())
+    vi.mocked(fetchConceptRecordCounts).mockReset().mockResolvedValue(new Map())
   })
 
   it('renders one row per related concept with relationship name and vocabulary', () => {
@@ -151,7 +151,7 @@ describe('ConceptRelatedTable', () => {
     useWebAPIStore().sources = [
       { sourceKey: 'RES', sourceName: 'Results', daimons: [{ daimonType: 'Results' }] },
     ] as never
-    vi.mocked(getConceptRecordCounts).mockResolvedValue(
+    vi.mocked(fetchConceptRecordCounts).mockResolvedValue(
       new Map([
         [73211009, { recordCount: 1111, descendantRecordCount: 2222, personCount: 0, descendantPersonCount: 0 }],
         [1234, { recordCount: 3333, descendantRecordCount: 4444, personCount: 0, descendantPersonCount: 0 }],
@@ -169,7 +169,7 @@ describe('ConceptRelatedTable', () => {
       .vm.$emit('update:modelValue', 'RES')
     await flushPromises()
 
-    expect(getConceptRecordCounts).toHaveBeenLastCalledWith('RES', [73211009, 1234])
+    expect(fetchConceptRecordCounts).toHaveBeenLastCalledWith('RES', [73211009, 1234])
     for (const count of ['1111', '2222', '3333', '4444']) {
       expect(wrapper.text().replace(/[\s,]/g, '')).toContain(count)
     }
@@ -217,7 +217,7 @@ describe('ConceptRelatedTable', () => {
     ] as never
     useWebAPIStore().setResultsSource('RES')
     let resolveCounts!: (m: Map<number, unknown>) => void
-    vi.mocked(getConceptRecordCounts).mockReturnValue(new Promise(r => (resolveCounts = r)) as never)
+    vi.mocked(fetchConceptRecordCounts).mockReturnValue(new Promise(r => (resolveCounts = r)) as never)
     const prefs = useConceptTablePreferencesStore()
     prefs.setColumnVisibility('invalidReason', true)
     prefs.setColumnVisibility('personCount', true)

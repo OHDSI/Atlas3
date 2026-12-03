@@ -239,48 +239,53 @@ export async function getStandardConceptMappings(
   }))
 }
 
-export async function getConceptRecordCounts(
+export interface ConceptRecordCounts {
+  recordCount: number
+  descendantRecordCount: number
+  personCount: number
+  descendantPersonCount: number
+}
+
+export async function fetchConceptRecordCounts(
   sourceKey: string,
   conceptIds: number[]
-): Promise<
-  Map<
-    number,
-    {
-      recordCount: number
-      descendantRecordCount: number
-      personCount: number
-      descendantPersonCount: number
-    }
-  >
-> {
-  const recordCountMap = new Map()
+): Promise<Map<number, ConceptRecordCounts>> {
+  const recordCountMap = new Map<number, ConceptRecordCounts>()
 
   if (conceptIds.length === 0) {
     return recordCountMap
   }
 
-  try {
-    const endpoint = `/cdmresults/${sourceKey}/conceptRecordCount`
-    const data = await httpPostRead<ConceptRecordCountResponse>(endpoint, conceptIds)
+  const endpoint = `/cdmresults/${sourceKey}/conceptRecordCount`
+  const data = await httpPostRead<ConceptRecordCountResponse>(endpoint, conceptIds)
 
-    for (const entry of data) {
-      for (const [conceptIdStr, counts] of Object.entries(entry)) {
-        const conceptId = parseInt(conceptIdStr, 10)
-        if (Array.isArray(counts) && counts.length === 4) {
-          recordCountMap.set(conceptId, {
-            recordCount: counts[0] || 0,
-            descendantRecordCount: counts[1] || 0,
-            personCount: counts[2] || 0,
-            descendantPersonCount: counts[3] || 0,
-          })
-        }
+  for (const entry of data) {
+    for (const [conceptIdStr, counts] of Object.entries(entry)) {
+      const conceptId = parseInt(conceptIdStr, 10)
+      if (Array.isArray(counts) && counts.length === 4) {
+        recordCountMap.set(conceptId, {
+          recordCount: counts[0] || 0,
+          descendantRecordCount: counts[1] || 0,
+          personCount: counts[2] || 0,
+          descendantPersonCount: counts[3] || 0,
+        })
       }
     }
-  } catch (error) {
-    logger.error('ConceptSearch', 'Failed to fetch concept record counts', error)
   }
 
   return recordCountMap
+}
+
+export async function getConceptRecordCounts(
+  sourceKey: string,
+  conceptIds: number[]
+): Promise<Map<number, ConceptRecordCounts>> {
+  try {
+    return await fetchConceptRecordCounts(sourceKey, conceptIds)
+  } catch (error) {
+    logger.error('ConceptSearch', 'Failed to fetch concept record counts', error)
+    return new Map()
+  }
 }
 
 export async function getRecommendedConcepts(

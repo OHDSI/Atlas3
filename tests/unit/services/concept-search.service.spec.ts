@@ -58,6 +58,7 @@ import {
   getStandardConceptMappings,
   getConceptsBySourceCodes,
   getConceptRecordCounts,
+  fetchConceptRecordCounts,
   getRecommendedConcepts,
   findSeedConceptForSearchTerms,
   NoMatchingConceptError,
@@ -725,6 +726,44 @@ describe('ConceptSearchService', () => {
     })
   })
 
+
+  describe('fetchConceptRecordCounts', () => {
+    it('returns the parsed counts on success', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify([{ '123': [1, 2, 3, 4] }])),
+      })
+
+      const result = await fetchConceptRecordCounts('TEST', [123])
+
+      expect(result.get(123)).toEqual({
+        recordCount: 1,
+        descendantRecordCount: 2,
+        personCount: 3,
+        descendantPersonCount: 4,
+      })
+    })
+
+    it('skips the request for an empty id list', async () => {
+      const result = await fetchConceptRecordCounts('TEST', [])
+
+      expect(result.size).toBe(0)
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('rejects when the request fails so callers can tell failure from no counts', async () => {
+      mockFetch.mockRejectedValueOnce(new Error('Network error'))
+
+      await expect(fetchConceptRecordCounts('TEST', [123])).rejects.toThrow()
+    })
+
+    it('rejects on an HTTP error status', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Server Error' })
+
+      await expect(fetchConceptRecordCounts('TEST', [123])).rejects.toThrow()
+    })
+  })
   describe('findSeedConceptForSearchTerms', () => {
     const row = (id: number, name: string) => ({
       CONCEPT_ID: id,
