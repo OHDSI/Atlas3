@@ -33,6 +33,7 @@ vi.mock('@/components/incidence-rate/IncidenceRateBuilder.vue', () => ({
 
 const store = {
   currentIR: null as { id: number } | null,
+  isDirty: false,
   isPreviewMode: false,
   previewVersion: null as { version: number } | null,
   loadIR: vi.fn(),
@@ -58,10 +59,12 @@ describe('IncidenceRateManagerView.vue', () => {
     vi.clearAllMocks()
     mockRoute.params = {}
     store.currentIR = null
+    store.isDirty = false
     store.isPreviewMode = false
     store.previewVersion = null
     store.loadIR.mockResolvedValue(true)
     store.loadVersionPreview.mockResolvedValue(true)
+    store.restoreFromDraft.mockReturnValue(false)
   })
 
   async function flushMounted() {
@@ -164,12 +167,39 @@ describe('IncidenceRateManagerView.vue', () => {
   it('reuses an unsaved draft already in the store when navigating to "new"', async () => {
     mockRoute.params = { id: 'new' }
     store.currentIR = { id: undefined as unknown as number }
+    store.isDirty = true
 
     wrapper = mount(IncidenceRateManagerView, { props: { id: 'new' } })
     await flushMounted()
 
     expect(store.restoreFromDraft).not.toHaveBeenCalled()
     expect(store.createNewIR).not.toHaveBeenCalled()
+  })
+
+  it('restores the stored draft over the blank design the list\'s "New" button starts', async () => {
+    mockRoute.params = { id: 'new' }
+    store.currentIR = { id: undefined as unknown as number }
+    store.restoreFromDraft.mockReturnValue(true)
+
+    wrapper = mount(IncidenceRateManagerView, { props: { id: 'new' } })
+    await flushMounted()
+
+    expect(store.restoreFromDraft).toHaveBeenCalled()
+    expect(store.createNewIR).not.toHaveBeenCalled()
+  })
+
+  it('does not open the stored draft of a saved design as a new incidence rate', async () => {
+    mockRoute.params = { id: 'new' }
+    store.currentIR = { id: undefined as unknown as number }
+    store.restoreFromDraft.mockImplementation(() => {
+      store.currentIR = { id: 7 }
+      return true
+    })
+
+    wrapper = mount(IncidenceRateManagerView, { props: { id: 'new' } })
+    await flushMounted()
+
+    expect(store.createNewIR).toHaveBeenCalled()
   })
 
   it('starts a fresh draft when navigating to "new" from a previously loaded saved design (#293)', async () => {
