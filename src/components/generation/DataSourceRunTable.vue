@@ -1,17 +1,49 @@
 <template>
   <div class="dsrt">
-    <AtlasTextField
-      :model-value="sourceFilter"
-      class="dsrt-filter"
-      :placeholder="t('datatable.language.searchPlaceholder').value"
-      prepend-icon="mdi-magnify"
-      clearable
-      variant="outlined"
-      hide-details
-      :aria-label="t('datatable.language.search').value"
-      data-testid="ds-run-table-filter"
-      @update:model-value="onSourceFilterInput"
-    />
+    <div class="dsrt-toolbar">
+      <AtlasTextField
+        :model-value="sourceFilter"
+        class="dsrt-filter"
+        :placeholder="t('datatable.language.searchPlaceholder').value"
+        prepend-icon="mdi-magnify"
+        clearable
+        variant="outlined"
+        hide-details
+        :aria-label="t('datatable.language.search').value"
+        data-testid="ds-run-table-filter"
+        @update:model-value="onSourceFilterInput"
+      />
+      <AtlasTooltip
+        location="top"
+        :disabled="!bulkDisabledReason"
+      >
+        <template #activator="{ props: tipProps }">
+          <span
+            v-bind="tipProps"
+            class="dsrt-bulk"
+          >
+            <AtlasButton
+              size="sm"
+              :disabled="selectedRunnableKeys.length === 0"
+              data-testid="ds-run-table-run-selected"
+              @click="onRunSelected"
+            >
+              {{ t('components.analysisExecution.buttons.generateSelected', { count: selectedRunnableKeys.length }).value }}
+            </AtlasButton>
+            <AtlasButton
+              size="sm"
+              variant="secondary"
+              :disabled="rerunnableKeys.length === 0"
+              data-testid="ds-run-table-rerun-all"
+              @click="onRerunAll"
+            >
+              {{ t('components.analysisExecution.buttons.rerunAll', { count: rerunnableKeys.length }).value }}
+            </AtlasButton>
+          </span>
+        </template>
+        <span>{{ bulkDisabledReason }}</span>
+      </AtlasTooltip>
+    </div>
     <AtlasDataTable
       :headers="headers"
       :items="filteredRows"
@@ -21,6 +53,29 @@
       :no-data-text="noSourcesText ?? defaultNoSourcesText"
       data-testid="ds-run-table"
     >
+      <template #[`header.select`]>
+        <AtlasCheckbox
+          :model-value="allFilteredSelected"
+          :indeterminate="someFilteredSelected && !allFilteredSelected"
+          :disabled="selectableFilteredKeys.length === 0"
+          :aria-label="t('components.analysisExecution.selectAllSources').value"
+          hide-details
+          data-testid="ds-run-table-select-all"
+          @update:model-value="onToggleSelectAll"
+        />
+      </template>
+
+      <template #[`item.select`]="{ item }">
+        <AtlasCheckbox
+          :model-value="selectedKeys.has((item as Row).sourceKey)"
+          :disabled="!isRunnable(item as Row)"
+          :aria-label="t('components.analysisExecution.selectSource', { name: (item as Row).sourceName }).value"
+          hide-details
+          :data-testid="`ds-run-table-select-${(item as Row).sourceKey}`"
+          @update:model-value="(value: boolean) => onToggleRow((item as Row).sourceKey, value)"
+        />
+      </template>
+
       <template #[`item.source`]="{ item }">
         <div class="dsrt-source">
           <div class="dsrt-source__name">
@@ -120,10 +175,19 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { AtlasButton, AtlasDataTable, AtlasChip, AtlasProgressCircular, AtlasTextField } from '@/components/ui'
+import { computed, ref, watch } from 'vue'
+import {
+  AtlasButton,
+  AtlasCheckbox,
+  AtlasDataTable,
+  AtlasChip,
+  AtlasProgressCircular,
+  AtlasTextField,
+  AtlasTooltip,
+} from '@/components/ui'
 import type { AtlasChipTone } from '@/components/ui'
 import DataSourceRunRow from './DataSourceRunRow.vue'
+import { useSourceAccessFor } from '@/composables/useEntityAccess'
 import { useI18n } from '@/composables/useI18n'
 import type { GenerationStatus } from '@/models/characterization.types'
 
@@ -165,6 +229,10 @@ interface Props {
   hideHistoryButton?: boolean
   hideLatestResultButton?: boolean
   selectedExecutionId?: number | string | null
+  // Declared as a prop so the table can tell whether the parent listens: with a
+  // `@run-many` listener a bulk action is handed over as one list, without one
+  // it falls back to one `run` per source.
+  onRunMany?: (sourceKeys: string[]) => void
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -179,6 +247,7 @@ const props = withDefaults(defineProps<Props>(), {
   hideHistoryButton: false,
   hideLatestResultButton: false,
   selectedExecutionId: null,
+  onRunMany: undefined,
 })
 
 const emit = defineEmits<{
@@ -212,6 +281,7 @@ interface TableHeader {
 
 const headers = computed<TableHeader[]>(() => {
   const h: TableHeader[] = [
+    { key: 'select', title: '', sortable: false, width: 48 },
     { key: 'source', title: t('columns.sourceName').value, sortable: false },
     { key: 'status', title: t('columns.status').value, sortable: false },
   ]
@@ -373,12 +443,95 @@ const filteredRows = computed(() => {
     || row.sourceKey.toLocaleLowerCase().includes(filter)
   )
 })
+
+const { canWrite } = useSourceAccessFor()
+
+function isRunnable(row: Row): boolean {
+  if (props.runDisabled) return false
+  if (row.statusKind === 'running' || row.latestStatus === 'STOPPING') return false
+  return canWrite(row.sourceId)
+}
+
+const selectedKeys = ref<Set<string>>(new Set())
+
+const runnableKeys = computed(() => rows.value.filter(isRunnable).map(row => row.sourceKey))
+const selectedRunnableKeys = computed(() =>
+  runnableKeys.value.filter(key => selectedKeys.value.has(key))
+)
+const rerunnableKeys = computed(() =>
+  rows.value.filter(row => row.count > 0 && isRunnable(row)).map(row => row.sourceKey)
+)
+const selectableFilteredKeys = computed(() =>
+  filteredRows.value.filter(isRunnable).map(row => row.sourceKey)
+)
+const someFilteredSelected = computed(() =>
+  selectableFilteredKeys.value.some(key => selectedKeys.value.has(key))
+)
+const allFilteredSelected = computed(() =>
+  selectableFilteredKeys.value.length > 0
+  && selectableFilteredKeys.value.every(key => selectedKeys.value.has(key))
+)
+const bulkDisabledReason = computed(() => (props.runDisabled ? props.runDisabledReason : ''))
+
+watch(runnableKeys, keys => {
+  const runnable = new Set(keys)
+  const kept = [...selectedKeys.value].filter(key => runnable.has(key))
+  if (kept.length !== selectedKeys.value.size) selectedKeys.value = new Set(kept)
+})
+
+function onToggleRow(sourceKey: string, value: boolean) {
+  const next = new Set(selectedKeys.value)
+  if (value) next.add(sourceKey)
+  else next.delete(sourceKey)
+  selectedKeys.value = next
+}
+
+function onToggleSelectAll() {
+  const next = new Set(selectedKeys.value)
+  const select = !allFilteredSelected.value
+  for (const key of selectableFilteredKeys.value) {
+    if (select) next.add(key)
+    else next.delete(key)
+  }
+  selectedKeys.value = next
+}
+
+function startRuns(sourceKeys: string[]) {
+  if (sourceKeys.length === 0) return
+  const started = new Set(sourceKeys)
+  selectedKeys.value = new Set([...selectedKeys.value].filter(key => !started.has(key)))
+  if (props.onRunMany) {
+    props.onRunMany(sourceKeys)
+    return
+  }
+  for (const key of sourceKeys) emit('run', key)
+}
+
+function onRunSelected() {
+  startRuns(selectedRunnableKeys.value)
+}
+
+function onRerunAll() {
+  startRuns(rerunnableKeys.value)
+}
 </script>
 
 <style scoped>
-.dsrt-filter {
-  max-width: 360px;
+.dsrt-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 12px;
+}
+.dsrt-filter {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+.dsrt-bulk {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .dsrt-source__name {

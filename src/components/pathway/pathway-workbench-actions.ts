@@ -42,6 +42,26 @@ export async function runPathwayGeneration(input: {
   await input.refreshExecutions()
 }
 
+export async function runPathwayGenerations(input: {
+  pathwayId: number | null | undefined
+  sourceKeys: string[]
+  start: (pathwayId: number, sourceKey: string) => Promise<{ success: boolean; error?: unknown }>
+  refreshExecutions: () => Promise<void>
+  logError: (message: string, error?: unknown) => void
+}): Promise<void> {
+  const pathwayId = input.pathwayId
+  if (!pathwayId) return
+  await Promise.all(input.sourceKeys.map(async sourceKey => {
+    try {
+      const result = await input.start(pathwayId, sourceKey)
+      if (!result.success) input.logError('PathwayWorkbench start failed for ' + sourceKey, result.error)
+    } catch (error) {
+      input.logError('PathwayWorkbench start failed for ' + sourceKey, error)
+    }
+  }))
+  await input.refreshExecutions()
+}
+
 export async function cancelPathwayGeneration(input: {
   generation: { cancel: (sourceKey: string) => Promise<boolean>; error: { value: string | null } } | null
   sourceKey: string

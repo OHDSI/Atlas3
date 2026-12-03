@@ -340,8 +340,12 @@
         "generate": "Generate",
         "stopping": "Stopping…",
         "cancel": "Cancel",
-        "rerun": "Rerun"
+        "rerun": "Rerun",
+        "generateSelected": "Generate selected ({count})",
+        "rerunAll": "Rerun all ({count})"
       },
+      "selectAllSources": "Select all data sources",
+      "selectSource": "Select data source {name}",
       "noWritePermission": "You do not have permission to run jobs against this source",
       "previousRuns": "Previous runs",
       "notRun": "Not run",
