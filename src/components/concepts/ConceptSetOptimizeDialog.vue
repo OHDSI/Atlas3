@@ -41,6 +41,19 @@
     </p>
 
     <template v-else-if="state === 'result'">
+      <AtlasAlert
+        v-if="outcome === 'notSmaller'"
+        severity="warning"
+        class="cs-optimize__warning"
+        data-testid="cs-optimize-not-smaller"
+      >
+        {{
+          t('cs.manager.optimizeNotSmallerMessage', {
+            optimized: optimizedItems.length,
+            current: items.length,
+          }).value
+        }}
+      </AtlasAlert>
       <p class="cs-optimize__intro">
         {{
           t('cs.manager.pleaseReviewMessage').value
@@ -134,18 +147,23 @@
 
     <template #actions>
       <AtlasButton
-        variant="ghost"
+        :variant="recommendKeep ? 'primary' : 'ghost'"
         :disabled="busy"
+        data-testid="cs-optimize-cancel"
         @click="naming ? (naming = false) : close()"
       >
-        {{ t('common.cancel').value }}
+        {{
+          recommendKeep
+            ? t('cs.manager.optimizeKeepCurrent').value
+            : t('common.cancel').value
+        }}
       </AtlasButton>
       <template v-if="state === 'error'">
         <AtlasButton @click="run">
           {{ t('common.retry').value }}
         </AtlasButton>
       </template>
-      <template v-else-if="state === 'result'">
+      <template v-else-if="state === 'result' || state === 'optimal'">
         <template v-if="naming">
           <AtlasButton
             :disabled="!newName.trim()"
@@ -159,13 +177,16 @@
         <template v-else>
           <AtlasButton
             v-if="canCreateNew"
-            variant="secondary"
+            :variant="recommendKeep ? 'ghost' : 'secondary'"
+            :disabled="state === 'optimal'"
             data-testid="cs-optimize-create"
             @click="startNaming"
           >
             {{ t('cs.manager.createOption').value }}
           </AtlasButton>
           <AtlasButton
+            :variant="recommendKeep ? 'secondary' : 'primary'"
+            :disabled="state === 'optimal'"
             data-testid="cs-optimize-overwrite"
             @click="emit('overwrite', optimizedItems)"
           >
@@ -181,6 +202,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { optimizeConceptSet } from '@/services/concept-set.service'
+import { compareOptimizedExpression, type OptimizeOutcome } from '@/utils/concept-set-optimize'
 import type { ConceptSetItem } from '@/models/concept-set.types'
 import { logger } from '@/utils/logger'
 import {
@@ -218,9 +240,12 @@ const state = ref<'loading' | 'error' | 'optimal' | 'result'>('loading')
 const errorMessage = ref('')
 const optimizedItems = ref<ConceptSetItem[]>([])
 const removedItems = ref<ConceptSetItem[]>([])
+const outcome = ref<OptimizeOutcome>('smaller')
 const naming = ref(false)
 const newName = ref('')
 let runId = 0
+
+const recommendKeep = computed(() => state.value === 'result' && outcome.value === 'notSmaller')
 
 const headers = computed(() => [
   { title: t('columns.conceptId').value, key: 'conceptId', width: '100px' },
@@ -245,8 +270,14 @@ async function run() {
     if (id !== runId) return
     optimizedItems.value = result.optimizedItems
     removedItems.value = result.removedItems
-    // Every original item survives unchanged only when nothing was removed.
-    state.value = result.removedItems.length === 0 ? 'optimal' : 'result'
+    outcome.value = compareOptimizedExpression(props.items, result.optimizedItems)
+    if (outcome.value === 'notSmaller') {
+      logger.warn('ConceptSetOptimizeDialog', 'Optimized expression is not smaller', {
+        current: props.items.length,
+        optimized: result.optimizedItems.length,
+      })
+    }
+    state.value = outcome.value === 'unchanged' ? 'optimal' : 'result'
   } catch (err) {
     if (id !== runId) return
     logger.error('ConceptSetOptimizeDialog', 'Optimization failed', err)
@@ -275,6 +306,9 @@ watch(
 </script>
 
 <style scoped>
+.cs-optimize__warning {
+  margin-bottom: 12px;
+}
 .cs-optimize__intro {
   margin: 0 0 12px;
 }
