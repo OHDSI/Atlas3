@@ -20,7 +20,33 @@
 
 	handle_path /atlas/* {
 		root * {$ATLAS_DIST:/srv/atlas}
-		try_files {path} /index.html
-		file_server
+
+		# Hashed build output never changes under the same name.
+		@asset {
+			path /assets/*
+			file
+		}
+		handle @asset {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+
+		# A missing script or stylesheet is a 404, not index.html: a page from an
+		# earlier deploy asking for a chunk that is gone would otherwise get HTML
+		# where it expects JavaScript.
+		@code path /assets/* *.js *.mjs *.css
+		handle @code {
+			header Cache-Control "no-cache"
+			file_server
+		}
+
+		# index.html and the other unhashed files are revalidated on every
+		# load, so a deploy is picked up instead of a cached index.html
+		# pointing at chunks that no longer exist.
+		handle {
+			header Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }
