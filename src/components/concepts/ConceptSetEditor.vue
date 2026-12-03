@@ -100,7 +100,7 @@
 
             <AtlasTooltip
               v-if="!embedded && isEditMode && props.conceptSet?.id"
-              :text="t('cohortDefinitions.cohortDefinitionManager.tabs.versions').value"
+              :text="versionHistoryLabel"
               location="bottom"
             >
               <template #activator="{ props: tooltipProps }">
@@ -114,9 +114,10 @@
                 >
                   <AtlasIconButton
                     icon="mdi-history"
-                    v-bind="{ ariaLabel: 'Version history' }"
+                    v-bind="{ ariaLabel: versionHistoryLabel }"
                     variant="text"
                     size="sm"
+                    data-testid="cs-editor-versions-btn"
                     @click="showVersionsDialog = true"
                   />
                 </AtlasBadge>
@@ -289,9 +290,11 @@
                 />
                 {{ t('cs.manager.tabs.sourceCodes') }}
                 <AtlasChip
+                  v-if="store.sourceCodeLoading || store.sourceCodesResolved"
                   size="sm"
                   tone="primary"
                   class="cs-editor__tab-count"
+                  data-testid="cs-editor-source-codes-count"
                 >
                   {{ store.sourceCodeLoading ? '…' : store.sourceCodeItems.length }}
                 </AtlasChip>
@@ -887,6 +890,7 @@ import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { isConceptMissing, type ConceptSet, type ConceptSetListItem, type Concept, type ConceptSetItem, type ConceptAddFlags } from '@/models/concept-set.types'
 import type { VersionsConfig, VersionsTableItem, User } from '@/components/versions/types'
+import { entityAuthor } from '@/utils/user-display'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
 import type { Tag } from '@/models/cohort.types'
 import ConceptSearchEmbed from './ConceptSearchEmbed.vue'
@@ -1034,6 +1038,11 @@ const form = ref<FormData>({
 // Version management state
 const showVersionsDialog = ref(false)
 const versionCount = ref(0)
+const versionHistoryLabel = computed(() => {
+  if (versionCount.value === 0) return t('cs.manager.versionHistoryNone').value
+  if (versionCount.value === 1) return t('cs.manager.versionHistoryOne').value
+  return t('cs.manager.versionHistoryMany', { count: versionCount.value }).value
+})
 
 // Confirmation dialog state — replaces native window.confirm calls
 // so close + delete confirmations match the rest of the app.
@@ -1256,7 +1265,8 @@ const versionsConfig = computed<VersionsConfig>(() => {
 
 // Get current version row for versions table
 function getCurrentVersionRow(): VersionsTableItem {
-  const conceptSet = props.conceptSet
+  const conceptSet =
+    store.previewVersion && store.latestSavedSet ? store.latestSavedSet : props.conceptSet
   if (!conceptSet) {
     return {
       version: 0,
@@ -1272,9 +1282,7 @@ function getCurrentVersionRow(): VersionsTableItem {
     }
   }
 
-  // ConceptSet has createdBy/modifiedBy as strings (username), not User objects
-  const username = conceptSet.modifiedBy || conceptSet.createdBy || 'Unknown'
-  const createdBy: User = { id: 0, name: username }
+  const createdBy: User = entityAuthor(conceptSet)
 
   // Handle createdDate/modifiedDate which can be string or number
   const dateValue = conceptSet.modifiedDate || conceptSet.createdDate

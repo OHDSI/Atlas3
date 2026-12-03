@@ -159,7 +159,13 @@ export function useVersions(config: VersionsConfig) {
       })
     }
 
-    return result
+    // The list is loaded once, but the previewed version changes while it is
+    // on screen, so the flag is derived here rather than frozen at load time.
+    const previewing = config.previewVersion?.value?.version
+    return result.map(v => {
+      const isPreviewing = !v.isCurrent && previewing !== undefined && v.version === previewing
+      return v.isPreviewing === isPreviewing ? v : { ...v, isPreviewing }
+    })
   })
 
   /**

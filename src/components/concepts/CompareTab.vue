@@ -100,6 +100,15 @@
       }}
     </AtlasAlert>
 
+    <AtlasAlert
+      v-if="showNoRows"
+      severity="info"
+      class="mb-4"
+      data-testid="compare-no-rows"
+    >
+      {{ isSourceMode ? t('cs.browser.compare.noSourceCodes') : t('cs.browser.compare.noRows') }}
+    </AtlasAlert>
+
     <div
       v-if="store.loadingComparison && store.comparison.length === 0"
       class="d-flex align-center justify-center py-12"
@@ -152,7 +161,26 @@
           :active-filter-count="activeFilterCount"
           @update:facet="({ key, values }) => setFacet(key, values)"
           @clear="clearFilters()"
-        />
+        >
+          <template
+            v-if="recordCountSources.length > 0"
+            #append
+          >
+            <AtlasSelect
+              :model-value="effectiveRecordCountSource"
+              :items="recordCountSources"
+              item-title="sourceName"
+              item-value="sourceKey"
+              :label="t('search.viewCountMessage').value"
+              density="compact"
+              variant="outlined"
+              hide-details
+              :loading="loadingRecordCounts"
+              data-testid="compare-record-count-source"
+              @update:model-value="(v: unknown) => setRecordCountSource(String(v))"
+            />
+          </template>
+        </ConceptFacetFilters>
       </div>
 
       <AtlasDataTable
@@ -170,6 +198,26 @@
             {{ item.match }}
           </AtlasChip>
         </template>
+
+        <template
+          v-for="key in COUNT_KEYS"
+          :key="key"
+          #[`item.${key}`]="{ item }"
+        >
+          <div
+            class="d-flex align-center justify-end"
+            :data-testid="`compare-${key}-${item.conceptId}`"
+          >
+            <AtlasProgressCircular
+              v-if="loadingRecordCounts && item[key] === undefined"
+              indeterminate
+              size="16"
+              width="2"
+              color="primary"
+            />
+            <span v-else>{{ formatCount(item[key]) }}</span>
+          </div>
+        </template>
       </AtlasDataTable>
     </template>
 
@@ -182,7 +230,15 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasChip, AtlasDataTable, AtlasProgressCircular, AtlasTextField } from '@/components/ui'
+import {
+  AtlasAlert,
+  AtlasButton,
+  AtlasChip,
+  AtlasDataTable,
+  AtlasProgressCircular,
+  AtlasSelect,
+  AtlasTextField,
+} from '@/components/ui'
 import { ref, computed, inject, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import {
@@ -199,6 +255,7 @@ import ComparisonVennDiagram from './ComparisonVennDiagram.vue'
 import ConceptSetChooserDialog from './ConceptSetChooserDialog.vue'
 import type { ComparisonResultItem } from '@/models/concept-set.types'
 import { matchesTerms } from '@/utils/list-filters'
+import { useConceptRecordCounts } from '@/composables/useConceptRecordCounts'
 
 const props = defineProps<{ active: boolean }>()
 
@@ -244,6 +301,8 @@ const bothCount = computed(() => store.comparison.filter(r => r.conceptIn1And2 =
 
 interface Row extends ComparisonResultItem {
   match: string
+  recordCount?: number
+  descendantRecordCount?: number
 }
 
 const rows = computed<Row[]>(() =>
@@ -257,6 +316,20 @@ const rows = computed<Row[]>(() =>
           : rightLabel.value,
   }))
 )
+
+const {
+  conceptsWithCounts: rowsWithCounts,
+  loading: loadingRecordCounts,
+  sources: recordCountSources,
+  effectiveSourceKey: effectiveRecordCountSource,
+  setSource: setRecordCountSource,
+} = useConceptRecordCounts<Row>(rows)
+
+const COUNT_KEYS = ['recordCount', 'descendantRecordCount'] as const
+
+function formatCount(count: number | undefined): string {
+  return count === undefined ? '-' : count.toLocaleString()
+}
 
 const searchText = ref('')
 
@@ -272,8 +345,8 @@ const SEARCHABLE_FIELDS = [
 
 const searchedRows = computed<Row[]>(() => {
   const term = searchText.value?.trim().toLowerCase()
-  if (!term) return rows.value
-  return rows.value.filter(r =>
+  if (!term) return rowsWithCounts.value
+  return rowsWithCounts.value.filter(r =>
     matchesTerms(SEARCHABLE_FIELDS.map(f => String(r[f] ?? '')), term)
   )
 })
@@ -336,6 +409,20 @@ const headers = computed(() => [
     sortable: true,
     width: '140px',
   },
+  {
+    title: t('columns.rcTooltip').value,
+    key: 'recordCount',
+    sortable: true,
+    width: '100px',
+    align: 'end' as const,
+  },
+  {
+    title: t('columns.drcTooltip').value,
+    key: 'descendantRecordCount',
+    sortable: true,
+    width: '100px',
+    align: 'end' as const,
+  },
 ])
 
 function matchTone(label: string): 'neutral' | 'primary' | 'info' | 'success' | 'warning' | 'danger' {
@@ -347,6 +434,7 @@ function matchTone(label: string): 'neutral' | 'primary' | 'info' | 'success' | 
 function onOtherSelected(id: number) {
   store.comparison = []
   store.comparisonError = null
+  completedMode.value = null
   void preloadOther(id)
 }
 
@@ -368,24 +456,35 @@ async function preloadOther(id: number) {
   }
 }
 
-// Source comparison is implemented in the store but hidden for now; flip to true
-// to re-expose the Source toggle.
-const SOURCE_MODE_ENABLED = false
+const modes = computed(() => [
+  { value: 'expression', label: t('cs.browser.compare.modeExpression').value },
+  { value: 'included', label: t('cs.browser.compare.modeIncluded').value },
+  { value: 'source', label: t('cs.browser.compare.modeSource').value },
+] as const)
 
-const modes = computed(() => {
-  const all = [
-    { value: 'expression', label: t('cs.browser.compare.modeExpression').value },
-    { value: 'included', label: t('cs.browser.compare.modeIncluded').value },
-    { value: 'source', label: t('cs.browser.compare.modeSource').value },
-  ] as const
-  return SOURCE_MODE_ENABLED ? all : all.filter(m => m.value !== 'source')
-})
+const completedMode = ref<ComparisonMode | null>(null)
+
+const showNoRows = computed(
+  () =>
+    completedMode.value === store.comparisonMode &&
+    !store.loadingComparison &&
+    !store.comparisonError &&
+    store.comparison.length === 0
+)
+
+async function runComparison(otherSetId: number | string, mode: ComparisonMode) {
+  completedMode.value = null
+  await store.loadComparisonForMode(sourceKey.value, otherSetId, mode)
+  if (store.comparisonMode === mode && !store.loadingComparison && !store.comparisonError) {
+    completedMode.value = mode
+  }
+}
 
 function onModeChange(mode: ComparisonMode) {
   store.comparisonMode = mode
   // Lazy: compute (or serve from cache) only when a comparison can run.
   if (canCompare.value && store.comparisonOtherSet?.id != null) {
-    void store.loadComparisonForMode(sourceKey.value, store.comparisonOtherSet.id, mode)
+    void runComparison(store.comparisonOtherSet.id, mode)
   }
 }
 
@@ -393,13 +492,14 @@ function onCompare() {
   if (!canCompare.value || store.comparisonOtherSet?.id == null) return
   // A fresh Compare recomputes from scratch, dropping any cached modes.
   store.clearComparisonCache()
-  void store.loadComparisonForMode(sourceKey.value, store.comparisonOtherSet.id, store.comparisonMode)
+  void runComparison(store.comparisonOtherSet.id, store.comparisonMode)
 }
 
 function onClearOther() {
   store.comparisonOtherSet = null
   store.comparison = []
   store.comparisonError = null
+  completedMode.value = null
 }
 
 function onExport() {
@@ -407,13 +507,15 @@ function onExport() {
   const csv = arrayToCsv(visibleRows.value, [
     { key: 'match', label: 'Match' },
     { key: 'conceptId', label: 'Concept Id' },
-    { key: 'conceptCode', label: 'Concept Code' },
+    { key: 'conceptCode', label: isSourceMode.value ? 'Source Code' : 'Concept Code' },
     { key: 'conceptName', label: 'Concept Name' },
     { key: 'domainId', label: 'Domain' },
-    { key: 'vocabularyId', label: 'Vocabulary' },
+    { key: 'vocabularyId', label: isSourceMode.value ? 'Source Vocabulary' : 'Vocabulary' },
     { key: 'conceptClassId', label: 'Class' },
     { key: 'standardConcept', label: 'Standard' },
     { key: 'invalidReason', label: 'Invalid Reason' },
+    { key: 'recordCount', label: 'RC' },
+    { key: 'descendantRecordCount', label: 'DRC' },
   ])
   const left = (store.currentSet?.name ?? 'cs1').replace(/\s+/g, '_')
   const right = (store.comparisonOtherSet?.name ?? 'cs2').replace(/\s+/g, '_')

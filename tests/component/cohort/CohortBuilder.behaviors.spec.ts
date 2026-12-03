@@ -830,7 +830,7 @@ describe('CohortBuilder behaviors', () => {
         version: -1,
         displayVersion: 'Current',
         assetId: 42,
-        createdBy: { id: 7, name: 'Ada', login: 'ada' },
+        createdBy: { id: 7, name: 'Ada' },
         createdDate: '2024-03-04T05:06:07Z',
         comment: null,
         archived: false,
@@ -840,7 +840,7 @@ describe('CohortBuilder behaviors', () => {
       })
     })
 
-    it('falls back to the created date and an unknown author', async () => {
+    it('falls back to the created date and the creator login', async () => {
       const wrapper = await mountLoaded({
         createdDate: '2024-01-02T03:04:05Z',
         modifiedDate: undefined,
@@ -848,9 +848,18 @@ describe('CohortBuilder behaviors', () => {
       })
 
       expect(vmOf(wrapper).versionsConfig.currentVersion()).toMatchObject({
-        createdBy: { id: 0, name: 'Unknown' },
+        createdBy: { id: 0, name: 'ada' },
         createdDate: '2024-01-02T03:04:05Z',
       })
+    })
+
+    it('names an author whose user object has no display name by login', async () => {
+      const wrapper = await mountLoaded({
+        modifiedDate: '2024-03-04T05:06:07Z',
+        modifiedBy: { id: 7, name: null, login: 'ada' },
+      })
+
+      expect(vmOf(wrapper).versionsConfig.currentVersion().createdBy).toEqual({ id: 7, name: 'ada' })
     })
 
     it('uses the current time and no formatted date when the cohort has no dates', async () => {

@@ -12,7 +12,9 @@ import { logger } from '@/utils/logger'
 
 type Counts = Awaited<ReturnType<typeof getConceptRecordCounts>>
 
-export function useConceptRecordCounts(concepts: Ref<Concept[]>) {
+export function useConceptRecordCounts<T extends Pick<Concept, 'conceptId'> = Concept>(
+  concepts: Ref<T[]>
+) {
   const webapiStore = useWebAPIStore()
 
   const counts = ref<Counts>(new Map())
@@ -52,7 +54,7 @@ export function useConceptRecordCounts(concepts: Ref<Concept[]>) {
     { immediate: true }
   )
 
-  const conceptsWithCounts = computed<Concept[]>(() => {
+  const conceptsWithCounts = computed<T[]>(() => {
     if (counts.value.size === 0) return concepts.value
     return concepts.value.map(c => ({ ...c, ...counts.value.get(c.conceptId) }))
   })

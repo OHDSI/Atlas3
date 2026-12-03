@@ -20,6 +20,12 @@ export interface FacetDefinition<T = Concept> {
   label: string
   /** Map an item to its display value for this facet. */
   display: (item: T) => string
+  /**
+   * For a facet an item can hold several values of (e.g. the relationships a
+   * recommendation came from): the item matches when any of them is chosen and
+   * is counted under each.
+   */
+  values?: (item: T) => string[]
 }
 
 export interface FacetOption {
@@ -79,6 +85,10 @@ export function useConceptFacets<T = Concept>(
   const facets = computed(() => toValue(definitions))
   const normalizedText = computed(() => textFilter.value.trim().toLowerCase())
 
+  function facetValues(facet: FacetDefinition<T>, item: T): string[] {
+    return facet.values ? facet.values(item) : [facet.display(item)]
+  }
+
   function selectionFor(key: FacetKey): string[] {
     return selected.value[key] ?? []
   }
@@ -100,7 +110,7 @@ export function useConceptFacets<T = Concept>(
       if (facet.key === exceptKey) continue
       const chosen = selectionFor(facet.key)
       if (chosen.length === 0) continue
-      if (!chosen.includes(facet.display(item))) return false
+      if (!facetValues(facet, item).some(v => chosen.includes(v))) return false
     }
     return true
   }
@@ -115,8 +125,9 @@ export function useConceptFacets<T = Concept>(
       const counts = new Map<string, number>()
       for (const c of concepts.value) {
         if (!matchesText(c) || !matchesExcept(c, facet.key)) continue
-        const value = facet.display(c)
-        counts.set(value, (counts.get(value) ?? 0) + 1)
+        for (const value of new Set(facetValues(facet, c))) {
+          counts.set(value, (counts.get(value) ?? 0) + 1)
+        }
       }
       result[facet.key] = Array.from(counts.entries())
         .sort((a, b) => a[0].localeCompare(b[0]))

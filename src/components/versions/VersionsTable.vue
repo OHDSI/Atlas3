@@ -70,9 +70,18 @@
         </AtlasChip>
         <span
           v-else
-          class="font-weight-medium"
+          class="d-inline-flex align-center ga-2"
         >
-          {{ item.version }}
+          <span class="font-weight-medium">{{ item.version }}</span>
+          <AtlasChip
+            v-if="item.isPreviewing"
+            tone="info"
+            size="sm"
+            variant="tonal"
+            :data-testid="`version-previewing-${item.version}`"
+          >
+            {{ t('components.versions.previewing') }}
+          </AtlasChip>
         </span>
       </template>
 

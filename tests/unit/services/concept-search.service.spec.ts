@@ -858,7 +858,7 @@ describe('ConceptSearchService', () => {
       expect(mapConceptFromAPI).toHaveBeenCalledWith(mockResponse[0], 0, mockResponse)
     })
 
-    it('should map results without RELATIONSHIPS when not provided', async () => {
+    it('should map results without RELATIONSHIPS to an empty derivation list', async () => {
       const mockResponse = [
         {
             CONCEPT_ID: 1000,
@@ -886,7 +886,7 @@ describe('ConceptSearchService', () => {
 
       expect(result.available).toBe(true)
       expect(result.concepts).toHaveLength(1)
-      expect(result.concepts[0].relationships).toBeUndefined()
+      expect(result.concepts[0].relationships).toEqual([])
     })
 
     it('should accept the WebAPI RecommendedConcept shape, which omits validity dates and null fields', async () => {

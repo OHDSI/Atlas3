@@ -71,6 +71,25 @@
         </AtlasChip>
       </template>
 
+      <template
+        v-if="showRelationships"
+        #item.relationships="{ item }"
+      >
+        <div
+          class="concept-table__relationships"
+          :data-testid="`concept-relationships-${item.conceptId}`"
+        >
+          <AtlasChip
+            v-for="rel in uniqueRelationships(item)"
+            :key="rel"
+            size="sm"
+            variant="tonal"
+          >
+            {{ rel }}
+          </AtlasChip>
+        </div>
+      </template>
+
       <!-- Concept Name Link (opens the side-panel detail drawer) -->
       <template #item.conceptName="{ item }">
         <span class="concept-name">
@@ -282,6 +301,7 @@ interface Props {
   linkable?: boolean
   sourceKey?: string
   visibleColumnKeys?: string[]
+  showRelationships?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -296,6 +316,7 @@ const props = withDefaults(defineProps<Props>(), {
   linkable: true,
   sourceKey: undefined,
   visibleColumnKeys: undefined,
+  showRelationships: false,
 })
 
 // Resolve a usable source key for detail-view links: explicit prop wins,
@@ -424,7 +445,17 @@ const headers = computed(() => {
     },
   ]
 
-  const requiredColumnKeys = new Set(['conceptId', 'conceptName'])
+  if (props.showRelationships) {
+    const nameIndex = baseHeaders.findIndex(h => h.key === 'conceptName')
+    baseHeaders.splice(nameIndex + 1, 0, {
+      title: t('cs.conceptSet.recommend.relationship').value,
+      key: 'relationships',
+      sortable: false,
+      width: '200px',
+    })
+  }
+
+  const requiredColumnKeys = new Set(['conceptId', 'conceptName', 'relationships'])
   let result = props.visibleColumnKeys === undefined
     ? baseHeaders
     : baseHeaders.filter(header =>
@@ -441,6 +472,10 @@ const headers = computed(() => {
 
   return result
 })
+
+function uniqueRelationships(concept: Concept): string[] {
+  return [...new Set(concept.relationships ?? [])].sort()
+}
 
 // ============================================================================
 // Computed
@@ -593,6 +628,13 @@ function formatCount(count: number | undefined): string {
 
 .concept-table__table :deep(tbody > tr.concept-table__row--selected > td) {
   background-color: rgba(var(--v-theme-primary), 0.1);
+}
+
+.concept-table__relationships {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
 }
 
 .concept-name {

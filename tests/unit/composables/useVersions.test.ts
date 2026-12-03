@@ -182,6 +182,24 @@ describe('useVersions', () => {
       clearFilters()
       expect(filteredVersions.value).toHaveLength(3) // All versions shown
     })
+
+    it('marks the previewed version, following the preview as it changes', async () => {
+      const previewVersion = ref<Version | null>(null)
+      const { loadVersions, filteredVersions } = useVersions({ ...mockConfig, previewVersion })
+      await loadVersions()
+
+      const previewing = () =>
+        filteredVersions.value.filter(v => v.isPreviewing).map(v => v.displayVersion)
+      expect(previewing()).toEqual([])
+
+      previewVersion.value = mockVersions[1]
+      expect(previewing()).toEqual([1])
+
+      previewVersion.value = mockVersions[0]
+      expect(previewing()).toEqual([2])
+      expect(filteredVersions.value[0].isCurrent).toBe(true)
+      expect(filteredVersions.value[0].isPreviewing).toBe(false)
+    })
   })
 
   describe('availableAuthors', () => {

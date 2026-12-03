@@ -357,6 +357,7 @@ import { convertAtlasItemToCirce } from '@/components/cohort-editor/atlas-concep
 import CohortGenerationSection from './CohortGenerationSection.vue'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import type { VersionsConfig, User } from '@/components/versions/types'
+import { entityAuthor } from '@/utils/user-display'
 import { format, parseISO } from 'date-fns'
 import * as cohortDefinitionVersionsService from '@/services/cohort-definition-versions.service'
 import CohortBreadcrumb from './CohortBreadcrumb.vue'
@@ -708,12 +709,7 @@ const versionsConfig = computed<VersionsConfig>(() => {
       }
 
       const dateStr = cohort.modifiedDate || cohort.createdDate
-      // Handle createdBy/modifiedBy which may be null or have different structure
-      const userInfo = cohort.modifiedBy || cohort.createdBy
-      const createdBy: User =
-        userInfo && typeof userInfo === 'object' && 'name' in userInfo
-          ? (userInfo as User)
-          : { id: 0, name: 'Unknown' }
+      const createdBy: User = entityAuthor(cohort)
 
       return {
         version: -1,

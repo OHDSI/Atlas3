@@ -28,6 +28,8 @@ vi.mock('@/services/concept-set.service', () => ({
 vi.mock('@/stores/webapi', () => ({
   useWebAPIStore: vi.fn(() => ({
     getValidVocabularySource: () => 'SRC',
+    getValidResultsSource: () => '',
+    resultsSources: [] as unknown[],
     sources: [] as unknown[],
     isLoadingSources: false,
     fetchSources: vi.fn(),
