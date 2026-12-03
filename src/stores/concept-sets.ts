@@ -111,6 +111,12 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     comparisonCache = {}
     comparisonCacheOtherId = null
   }
+  function resetComparison(): void {
+    comparison.value = []
+    comparisonOtherSet.value = null
+    comparisonError.value = null
+    clearComparisonCache()
+  }
 
   const includedItems = ref<Concept[]>([])
   const includedLoading = ref<boolean>(false)
@@ -232,6 +238,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
    */
   async function fetchOne(id: number | string) {
     const requestId = ++fetchOneRequestId
+    if (String(currentSet.value?.id) !== String(id)) resetComparison()
 
     loading.value = true
     error.value = null
@@ -450,6 +457,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
    * Open editor for creating new concept set
    */
   function openCreateEditor(id?: number, name = '') {
+    resetComparison()
     currentSet.value = {
       id,
       name,
@@ -475,6 +483,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     name: string
     items?: ConceptSetItem[]
   }) {
+    resetComparison()
     currentSet.value = JSON.parse(
       JSON.stringify({ id: set.id, name: set.name, items: set.items ?? [] })
     ) as ConceptSet
@@ -488,6 +497,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     editorOpen.value = false
     currentSet.value = null
     error.value = null
+    resetComparison()
   }
 
   /**
