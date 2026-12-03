@@ -256,6 +256,31 @@
       />
     </AtlasDialog>
 
+    <AtlasDialog
+      v-model="showUnsavedDialog"
+      :eyebrow="t('navigation.incidenceRates').value"
+      :title="t('common.unsavedChanges').value"
+      max-width="440"
+      @close="cancelLeaveUnsaved"
+    >
+      {{ t('common.unsavedWarning').value }}
+      <template #actions>
+        <AtlasButton
+          variant="ghost"
+          @click="cancelLeaveUnsaved"
+        >
+          {{ t('common.cancel').value }}
+        </AtlasButton>
+        <AtlasButton
+          variant="danger"
+          data-testid="ir-builder-discard-changes"
+          @click="confirmLeaveUnsaved"
+        >
+          {{ t('common.discard').value }}
+        </AtlasButton>
+      </template>
+    </AtlasDialog>
+
     <TagSelectionDialog
       v-if="store.currentIR?.id"
       v-model="showTagsDialog"
@@ -300,7 +325,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useI18n } from '@/composables/useI18n'
 import { useIncidenceRateStore } from '@/stores/incidence-rate'
 import { useConceptSetsStore } from '@/stores/concept-sets'
@@ -341,6 +366,7 @@ const showConceptSetsDialog = ref(false)
 const showVersionsDialog = ref(false)
 const showTagsDialog = ref(false)
 const showAccessDialog = ref(false)
+const showUnsavedDialog = ref(false)
 const importing = ref(false)
 const exporting = ref(false)
 const importFileInput = ref<HTMLInputElement | null>(null)
@@ -605,6 +631,47 @@ const subtitle = computed(() => {
 
 function handleBack() {
   router.push('/analysis/incidence-rates')
+}
+
+// next(false) aborts the original navigation for good, so the confirmed
+// target is re-pushed instead (same pattern as CohortBuilder.vue).
+let navigationConfirmed = false
+let pendingNavigation: (() => void) | null = null
+const isConfirmingNavigation = ref(false)
+
+onBeforeRouteLeave((to, _from, next) => {
+  if (!store.isDirty || navigationConfirmed) {
+    navigationConfirmed = false
+    next()
+    return
+  }
+
+  if (isConfirmingNavigation.value) {
+    next(false)
+    return
+  }
+
+  isConfirmingNavigation.value = true
+  pendingNavigation = () => {
+    navigationConfirmed = true
+    isConfirmingNavigation.value = false
+    router.push(to.fullPath)
+  }
+  showUnsavedDialog.value = true
+  next(false)
+})
+
+function confirmLeaveUnsaved() {
+  showUnsavedDialog.value = false
+  const resume = pendingNavigation
+  pendingNavigation = null
+  if (resume) resume()
+}
+
+function cancelLeaveUnsaved() {
+  showUnsavedDialog.value = false
+  pendingNavigation = null
+  isConfirmingNavigation.value = false
 }
 
 async function onSave() {
