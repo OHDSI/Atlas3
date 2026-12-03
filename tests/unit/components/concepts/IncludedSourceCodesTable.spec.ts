@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import IncludedSourceCodesTable from '@/components/concepts/IncludedSourceCodesTable.vue'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getConceptRecordCounts } from '@/services/concept-search.service'
+import { fetchConceptRecordCounts } from '@/services/concept-search.service'
 import { tr } from '../../../helpers/i18n-mock'
 
 vi.mock('@/composables/useI18n', async () => {
@@ -13,7 +13,7 @@ vi.mock('@/composables/useI18n', async () => {
 })
 
 vi.mock('@/services/concept-search.service', () => ({
-  getConceptRecordCounts: vi.fn().mockResolvedValue(new Map()),
+  fetchConceptRecordCounts: vi.fn().mockResolvedValue(new Map()),
 }))
 
 const stubs = {
@@ -356,7 +356,7 @@ describe('IncludedSourceCodesTable record counts', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.spyOn(useConceptSetsStore(), 'resolveSourceCodes').mockResolvedValue()
-    vi.mocked(getConceptRecordCounts).mockReset().mockResolvedValue(new Map())
+    vi.mocked(fetchConceptRecordCounts).mockReset().mockResolvedValue(new Map())
   })
 
   const row = {
@@ -428,7 +428,7 @@ describe('IncludedSourceCodesTable record counts', () => {
     useWebAPIStore().sources = [
       { sourceKey: 'RES', sourceName: 'Results', daimons: [{ daimonType: 'Results' }] },
     ] as never
-    vi.mocked(getConceptRecordCounts).mockResolvedValue(
+    vi.mocked(fetchConceptRecordCounts).mockResolvedValue(
       new Map([[1, { recordCount: 1234, descendantRecordCount: 5678, personCount: 1, descendantPersonCount: 2 }]])
     )
     const wrapper = mountRich()
@@ -436,17 +436,52 @@ describe('IncludedSourceCodesTable record counts', () => {
 
     wrapper.findComponent({ name: 'AtlasSelect' }).vm.$emit('update:modelValue', 'RES')
     await flushPromises()
-    expect(getConceptRecordCounts).toHaveBeenLastCalledWith('RES', [1])
+    expect(fetchConceptRecordCounts).toHaveBeenLastCalledWith('RES', [1])
     expect(wrapper.find('.rc').text()).toMatch(/^1.?234$/)
     expect(wrapper.find('.drc').text()).toMatch(/^5.?678$/)
   })
 
   it('shows a spinner in the count cells while the counts load', async () => {
     vi.spyOn(useWebAPIStore(), 'getValidResultsSource').mockReturnValue('RES')
-    vi.mocked(getConceptRecordCounts).mockReturnValue(new Promise(() => {}))
+    vi.mocked(fetchConceptRecordCounts).mockReturnValue(new Promise(() => {}))
     const wrapper = mountRich()
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.rc .stub-progress').exists()).toBe(true)
+  })
+  it('explains that counts cannot be shown when there is no results source', async () => {
+    vi.spyOn(useWebAPIStore(), 'getValidResultsSource').mockReturnValue(null)
+    const wrapper = mountRich()
+    await flushPromises()
+
+    const alert = wrapper.find('[data-testid="source-codes-record-counts-no-source"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain(tr('search.recordCountsNoSource'))
+    expect(fetchConceptRecordCounts).not.toHaveBeenCalled()
+  })
+
+  it('warns when the counts fail to load and retries on request', async () => {
+    useWebAPIStore().sources = [
+      { sourceKey: 'RES', sourceName: 'Results DB', daimons: [{ daimonType: 'Results' }] },
+    ] as never
+    vi.mocked(fetchConceptRecordCounts)
+      .mockRejectedValueOnce(new Error('Gateway Timeout'))
+      .mockResolvedValueOnce(
+        new Map([[1, { recordCount: 7, descendantRecordCount: 8, personCount: 1, descendantPersonCount: 2 }]])
+      )
+    const wrapper = mountRich()
+    await flushPromises()
+
+    const alert = wrapper.find('[data-testid="source-codes-record-counts-error"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain('Results DB')
+    expect(wrapper.find('.rc').text()).toBe('-')
+
+    await wrapper.get('[data-testid="source-codes-record-counts-retry-btn"]').trigger('click')
+    await flushPromises()
+
+    expect(fetchConceptRecordCounts).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="source-codes-record-counts-error"]').exists()).toBe(false)
+    expect(wrapper.find('.rc').text()).toBe('7')
   })
 })

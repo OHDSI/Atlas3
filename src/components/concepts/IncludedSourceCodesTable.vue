@@ -19,6 +19,37 @@
       </div>
     </AtlasAlert>
 
+    <AtlasAlert
+      v-if="recordCountStatus === 'noSource'"
+      severity="info"
+      variant="tonal"
+      class="included-source-codes-table__counts-alert"
+      data-testid="source-codes-record-counts-no-source"
+    >
+      {{ t('search.recordCountsNoSource').value }}
+    </AtlasAlert>
+    <AtlasAlert
+      v-else-if="recordCountStatus === 'error'"
+      severity="warning"
+      variant="tonal"
+      class="included-source-codes-table__counts-alert"
+      data-testid="source-codes-record-counts-error"
+    >
+      <div class="d-flex align-center">
+        <span class="flex-grow-1">
+          {{ t('search.errors.recordCountsFailedFor', { source: effectiveRecordCountSourceName }).value }}
+        </span>
+        <AtlasButton
+          size="sm"
+          variant="ghost"
+          data-testid="source-codes-record-counts-retry-btn"
+          @click="retryRecordCounts()"
+        >
+          {{ t('common.retry').value }}
+        </AtlasButton>
+      </div>
+    </AtlasAlert>
+
     <ConceptFacetFilters
       v-if="store.sourceCodeItems.length > 0"
       :facets="facets"
@@ -321,6 +352,9 @@ const sourceCodeItems = computed(() => store.sourceCodeItems)
 const {
   conceptsWithCounts: sourceCodesWithCounts,
   loading: loadingRecordCounts,
+  status: recordCountStatus,
+  retry: retryRecordCounts,
+  effectiveSourceName: effectiveRecordCountSourceName,
   sources: recordCountSources,
   effectiveSourceKey: effectiveRecordCountSource,
   setSource: setRecordCountSource,
@@ -414,7 +448,8 @@ function onView(c: Concept) {
   color: rgb(var(--v-theme-on-surface-variant));
 }
 
-.included-source-codes-table__error {
+.included-source-codes-table__error,
+.included-source-codes-table__counts-alert {
   margin-bottom: 12px;
 }
 

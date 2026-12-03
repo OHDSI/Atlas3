@@ -19,6 +19,37 @@
       </div>
     </AtlasAlert>
 
+    <AtlasAlert
+      v-if="recordCountStatus === 'noSource'"
+      severity="info"
+      variant="tonal"
+      class="included-concepts-table__counts-alert"
+      data-testid="included-record-counts-no-source"
+    >
+      {{ t('search.recordCountsNoSource').value }}
+    </AtlasAlert>
+    <AtlasAlert
+      v-else-if="recordCountStatus === 'error'"
+      severity="warning"
+      variant="tonal"
+      class="included-concepts-table__counts-alert"
+      data-testid="included-record-counts-error"
+    >
+      <div class="d-flex align-center">
+        <span class="flex-grow-1">
+          {{ t('search.errors.recordCountsFailedFor', { source: effectiveRecordCountSourceName }).value }}
+        </span>
+        <AtlasButton
+          size="sm"
+          variant="ghost"
+          data-testid="included-record-counts-retry-btn"
+          @click="retryRecordCounts()"
+        >
+          {{ t('common.retry').value }}
+        </AtlasButton>
+      </div>
+    </AtlasAlert>
+
     <ConceptFacetFilters
       v-if="items.length > 0"
       :facets="facets"
@@ -323,6 +354,9 @@ function formatCount(count: number | undefined): string {
 const {
   conceptsWithCounts,
   loading: loadingRecordCounts,
+  status: recordCountStatus,
+  retry: retryRecordCounts,
+  effectiveSourceName: effectiveRecordCountSourceName,
   sources: recordCountSources,
   effectiveSourceKey: effectiveRecordCountSource,
   setSource: setRecordCountSource,
@@ -424,7 +458,8 @@ function onView(c: Concept) {
   color: rgb(var(--v-theme-on-surface-variant));
 }
 
-.included-concepts-table__error {
+.included-concepts-table__error,
+.included-concepts-table__counts-alert {
   margin-bottom: 12px;
 }
 

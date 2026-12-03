@@ -1670,10 +1670,12 @@
       "search": "Search"
     },
     "viewCountMessage": "View record count for:",
+    "recordCountsNoSource": "No results data source is available, so record counts cannot be shown.",
     "vocabulariesInfo": "Type at least 3 characters; press Enter to search across SNOMED, ICD, RxNorm, LOINC, and other vocabularies.",
     "minLengthHint": "Please enter at least {min} characters",
     "errors": {
-      "recordCountsFailed": "Failed to load record counts for the selected source."
+      "recordCountsFailed": "Failed to load record counts for the selected source.",
+      "recordCountsFailedFor": "Record counts could not be loaded from {source}."
     }
   },
   "cs": {

@@ -24,10 +24,10 @@ vi.mock('@/services/concept-set.service', () => ({
   getConceptSetById: (id: number | string) => getConceptSetByIdMock(id),
 }))
 
-const getConceptRecordCountsMock = vi.fn()
+const fetchConceptRecordCountsMock = vi.fn()
 vi.mock('@/services/concept-search.service', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/concept-search.service')>()),
-  getConceptRecordCounts: (key: string, ids: number[]) => getConceptRecordCountsMock(key, ids),
+  fetchConceptRecordCounts: (key: string, ids: number[]) => fetchConceptRecordCountsMock(key, ids),
 }))
 
 const fetchSourcesMock = vi.fn()
@@ -272,7 +272,7 @@ describe('CompareTab — mode toggle (#102)', () => {
 describe('CompareTab — record counts', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    getConceptRecordCountsMock.mockReset()
+    fetchConceptRecordCountsMock.mockReset()
     webapiStub.resultsSource = 'RES'
     webapiStub.resultsSources = [{ sourceKey: 'RES', sourceName: 'Results DB' }]
   })
@@ -282,7 +282,7 @@ describe('CompareTab — record counts', () => {
   })
 
   async function mountWithCounts() {
-    getConceptRecordCountsMock.mockResolvedValue(
+    fetchConceptRecordCountsMock.mockResolvedValue(
       new Map([[1, { recordCount: 1234, descendantRecordCount: 5678, personCount: 1, descendantPersonCount: 2 }]])
     )
     const wrapper = mountComponent()
@@ -294,7 +294,7 @@ describe('CompareTab — record counts', () => {
   it('shows RC and DRC columns loaded from the selected results source', async () => {
     const wrapper = await mountWithCounts()
 
-    expect(getConceptRecordCountsMock).toHaveBeenCalledWith('RES', [1])
+    expect(fetchConceptRecordCountsMock).toHaveBeenCalledWith('RES', [1])
     expect(wrapper.text()).toContain('Record Count')
     expect(wrapper.text()).toContain('Descendant Record Count')
     expect(wrapper.find('[data-testid="compare-recordCount-1"]').text()).toBe((1234).toLocaleString())
@@ -329,7 +329,7 @@ describe('CompareTab — record counts', () => {
     primeComparable()
     await flushPromises()
 
-    expect(getConceptRecordCountsMock).not.toHaveBeenCalled()
+    expect(fetchConceptRecordCountsMock).not.toHaveBeenCalled()
     expect(wrapper.find('[data-testid="compare-recordCount-1"]').text()).toBe('-')
   })
 })

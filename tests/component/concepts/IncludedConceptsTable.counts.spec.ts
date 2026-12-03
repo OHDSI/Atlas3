@@ -6,7 +6,7 @@ import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import IncludedConceptsTable from '@/components/concepts/IncludedConceptsTable.vue'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getConceptRecordCounts } from '@/services/concept-search.service'
+import { fetchConceptRecordCounts } from '@/services/concept-search.service'
 import type { Concept } from '@/models/concept-set.types'
 import { tr } from '../../helpers/i18n-mock'
 
@@ -16,7 +16,7 @@ vi.mock('@/composables/useI18n', async () => {
 })
 
 vi.mock('@/services/concept-search.service', () => ({
-  getConceptRecordCounts: vi.fn(),
+  fetchConceptRecordCounts: vi.fn(),
 }))
 
 const vuetify = createVuetify({ components, directives })
@@ -43,7 +43,7 @@ function mountTable(items: Concept[]) {
 describe('IncludedConceptsTable record counts', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    vi.mocked(getConceptRecordCounts).mockReset().mockResolvedValue(new Map())
+    vi.mocked(fetchConceptRecordCounts).mockReset().mockResolvedValue(new Map())
   })
 
   it('sorts by descendant record count and requires a direction', () => {
@@ -73,7 +73,7 @@ describe('IncludedConceptsTable record counts', () => {
     useWebAPIStore().sources = [
       { sourceKey: 'RES', sourceName: 'Results', daimons: [{ daimonType: 'Results' }] },
     ] as never
-    vi.mocked(getConceptRecordCounts).mockResolvedValue(
+    vi.mocked(fetchConceptRecordCounts).mockResolvedValue(
       new Map([
         [1, { recordCount: 1111, descendantRecordCount: 2222, personCount: 3333, descendantPersonCount: 4444 }],
       ])
@@ -85,7 +85,7 @@ describe('IncludedConceptsTable record counts', () => {
       .vm.$emit('update:modelValue', 'RES')
     await flushPromises()
 
-    expect(getConceptRecordCounts).toHaveBeenLastCalledWith('RES', [1])
+    expect(fetchConceptRecordCounts).toHaveBeenLastCalledWith('RES', [1])
     for (const n of ['1111', '2222', '3333', '4444']) {
       expect(wrapper.text().replace(/[,\s]/g, '')).toContain(n)
     }
@@ -97,12 +97,47 @@ describe('IncludedConceptsTable record counts', () => {
 
     expect(wrapper.find('tbody').text()).toContain('-')
   })
+
+  it('explains that counts cannot be shown when there is no results source', async () => {
+    const wrapper = mountTable([concept(1)])
+    await flushPromises()
+
+    const alert = wrapper.find('[data-testid="included-record-counts-no-source"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain(tr('search.recordCountsNoSource'))
+    expect(fetchConceptRecordCounts).not.toHaveBeenCalled()
+  })
+
+  it('warns when the counts fail to load and retries on request', async () => {
+    useWebAPIStore().sources = [
+      { sourceKey: 'RES', sourceName: 'Results DB', daimons: [{ daimonType: 'Results' }] },
+    ] as never
+    vi.mocked(fetchConceptRecordCounts)
+      .mockRejectedValueOnce(new Error('Gateway Timeout'))
+      .mockResolvedValueOnce(
+        new Map([[1, { recordCount: 1111, descendantRecordCount: 2222, personCount: 3, descendantPersonCount: 4 }]])
+      )
+    const wrapper = mountTable([concept(1)])
+    await flushPromises()
+
+    const alert = wrapper.find('[data-testid="included-record-counts-error"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain('Results DB')
+    expect(wrapper.find('[data-testid="included-record-counts-no-source"]').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="included-record-counts-retry-btn"]').trigger('click')
+    await flushPromises()
+
+    expect(fetchConceptRecordCounts).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="included-record-counts-error"]').exists()).toBe(false)
+    expect(wrapper.text().replace(/[,\s]/g, '')).toContain('2222')
+  })
 })
 
 describe('IncludedConceptsTable type chips and selection', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
-    vi.mocked(getConceptRecordCounts).mockReset().mockResolvedValue(new Map())
+    vi.mocked(fetchConceptRecordCounts).mockReset().mockResolvedValue(new Map())
   })
 
   it('labels standard, classification and non-standard concepts', () => {
