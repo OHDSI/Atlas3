@@ -10,6 +10,7 @@ import { useI18n } from '@/composables/useI18n'
 import { getAuthConfig } from '@/config/auth.config'
 import { pluginConfigService } from '@/services/PluginConfigService'
 import { logger } from '@/utils/logger'
+import { isChunkLoadError, reloadForStaleChunk } from '@/utils/stale-chunk-reload'
 import { nextTick } from 'vue'
 import { moveFocusAfterNavigation, shouldFocusMainOnNavigation } from '@/utils/mainContentFocus'
 import { foldSearchIntoHash } from './legacy-url'
@@ -270,6 +271,16 @@ function applyDocumentTitle(route: RouteLocationNormalized): void {
 
 router.afterEach((to: RouteLocationNormalized) => {
   applyDocumentTitle(to)
+})
+
+// A lazy route whose chunk is gone (old tab or cached page after a deploy)
+// rejects the navigation; reload at the requested route to get the new build.
+router.onError((error, to) => {
+  if (!isChunkLoadError(error)) return
+  const target = new URL(router.resolve(to).href, window.location.href).href
+  if (!reloadForStaleChunk(target)) {
+    logger.error('Router', 'Could not load the page code, even after reloading', error)
+  }
 })
 
 // Announce page changes to keyboard and screen reader users by moving focus to

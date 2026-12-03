@@ -54,6 +54,11 @@ vi.mock('@/utils/logger', () => ({
   },
 }))
 
+vi.mock('@/utils/stale-chunk-reload', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/stale-chunk-reload')>()),
+  reloadForStaleChunk: vi.fn(() => true),
+}))
+
 vi.mock('@/services/auth/authService', () => ({
   authService: {
     fetchUserInfo: vi.fn(),
@@ -67,6 +72,7 @@ import { useUIStore } from '@/stores/ui'
 import { generatePluginRoutes } from '@/plugins/navigation/PluginRoutes.ts'
 import { logger } from '@/utils/logger'
 import { authService } from '@/services/auth/authService'
+import { reloadForStaleChunk } from '@/utils/stale-chunk-reload'
 
 vi.mock('@/composables/useI18n', async () => (await import('../../helpers/i18n-mock')).mockUseI18n)
 
@@ -670,6 +676,51 @@ describe('Vue Router', () => {
 
       expect(mockAuthStore.setToken).not.toHaveBeenCalled()
       expect(mockAuthStore.setError).toHaveBeenCalled()
+    })
+  })
+
+  describe('Stale chunk recovery', () => {
+    function addRouteFailingWith(path: string, error: Error) {
+      router.addRoute({ path, component: () => Promise.reject(error) })
+    }
+
+    it('reloads at the requested route when its chunk is gone', async () => {
+      mockAuthConfig.userAuthenticationEnabled = false
+      addRouteFailingWith(
+        '/stale-chunk-a',
+        new TypeError('Failed to fetch dynamically imported module: https://host/assets/X-abc.js')
+      )
+
+      await router.push('/stale-chunk-a').catch(() => undefined)
+
+      expect(reloadForStaleChunk).toHaveBeenCalledWith(expect.stringContaining('#/stale-chunk-a'))
+      expect(logger.error).not.toHaveBeenCalledWith('Router', expect.any(String), expect.anything())
+      mockAuthConfig.userAuthenticationEnabled = true
+    })
+
+    it('logs instead of reloading again when a reload just happened', async () => {
+      mockAuthConfig.userAuthenticationEnabled = false
+      vi.mocked(reloadForStaleChunk).mockReturnValueOnce(false)
+      addRouteFailingWith('/stale-chunk-b', new TypeError('Importing a module script failed.'))
+
+      await router.push('/stale-chunk-b').catch(() => undefined)
+
+      expect(logger.error).toHaveBeenCalledWith(
+        'Router',
+        'Could not load the page code, even after reloading',
+        expect.any(TypeError)
+      )
+      mockAuthConfig.userAuthenticationEnabled = true
+    })
+
+    it('leaves other navigation errors alone', async () => {
+      mockAuthConfig.userAuthenticationEnabled = false
+      addRouteFailingWith('/stale-chunk-c', new Error('boom'))
+
+      await router.push('/stale-chunk-c').catch(() => undefined)
+
+      expect(reloadForStaleChunk).not.toHaveBeenCalled()
+      mockAuthConfig.userAuthenticationEnabled = true
     })
   })
 
