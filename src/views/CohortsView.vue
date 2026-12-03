@@ -162,48 +162,132 @@
         max-width="640"
         @close="closeImportDialog"
       >
-        <p class="cohorts-view__import-hint">
-          {{
-            t('cohortDefinitions.importHint').value
-          }}
-        </p>
+        <template v-if="strategusResults">
+          <p class="cohorts-view__import-hint">
+            {{ strategusSummary }}
+          </p>
+          <ul
+            class="cohorts-view__strategus-list"
+            data-testid="strategus-results"
+          >
+            <li
+              v-for="(result, index) in strategusResults"
+              :key="index"
+              class="cohorts-view__strategus-item cohorts-view__strategus-item--result"
+              :class="{ 'cohorts-view__strategus-item--failed': result.error !== null }"
+            >
+              <AtlasIcon>{{ result.error === null ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' }}</AtlasIcon>
+              <div>
+                <div>{{ result.name }}</div>
+                <div class="cohorts-view__strategus-detail">
+                  {{ result.error ?? t('cohortDefinitions.strategus.imported').value }}
+                </div>
+              </div>
+            </li>
+          </ul>
+        </template>
 
-        <AtlasTextField
-          v-model="importName"
-          :label="t('cohortDefinitions.cohortName').value"
-          variant="outlined"
-          :disabled="importing"
-          class="mb-3"
-          data-testid="import-name-field"
-        />
+        <template v-else-if="strategus && strategus.cohorts.length > 0">
+          <p class="cohorts-view__import-hint">
+            {{ t('cohortDefinitions.strategus.detected').value }}
+          </p>
 
-        <v-file-input
-          v-model="importFile"
-          :label="t('cohortDefinitions.uploadJsonLabel').value"
-          accept="application/json,.json"
-          prepend-icon=""
-          prepend-inner-icon="mdi-paperclip"
-          variant="outlined"
-          density="comfortable"
-          show-size
-          hide-details
-          :disabled="importing"
-          class="mb-3"
-          @update:model-value="onImportFileSelected"
-        />
+          <AtlasCheckbox
+            :model-value="strategusSelectedCount === strategusSelectableCount && strategusSelectableCount > 0"
+            :indeterminate="strategusSelectedCount > 0 && strategusSelectedCount < strategusSelectableCount"
+            :label="t('cohortDefinitions.strategus.selectAll', { selected: strategusSelectedCount, total: strategusSelectableCount }).value"
+            :disabled="importing || strategusSelectableCount === 0"
+            hide-details
+            data-testid="strategus-select-all"
+            @update:model-value="setAllStrategusSelected"
+          />
+          <ul
+            class="cohorts-view__strategus-list"
+            data-testid="strategus-cohort-list"
+          >
+            <li
+              v-for="(cohort, index) in strategus.cohorts"
+              :key="index"
+              class="cohorts-view__strategus-item"
+              :class="{ 'cohorts-view__strategus-item--failed': cohort.problem !== null }"
+            >
+              <AtlasCheckbox
+                v-model="strategusSelection[index]"
+                :disabled="importing || cohort.problem !== null"
+                hide-details
+              >
+                <template #label>
+                  <span>{{ strategusCohortName(cohort) }}</span>
+                  <span
+                    v-if="cohort.cohortId !== null"
+                    class="cohorts-view__strategus-id"
+                  >{{ t('cohortDefinitions.strategus.cohortId', { id: cohort.cohortId }).value }}</span>
+                </template>
+              </AtlasCheckbox>
+              <div
+                v-if="cohort.problem !== null"
+                class="cohorts-view__strategus-detail cohorts-view__strategus-detail--indented"
+              >
+                {{ strategusProblemText(cohort.problem) }}
+              </div>
+            </li>
+          </ul>
 
-        <AtlasTextField
-          v-model="importJson"
-          :label="t('cohortDefinitions.expressionJsonLabel').value"
-          :placeholder="'{ &quot;ConceptSets&quot;: [], &quot;PrimaryCriteria&quot;: { … } }'"
-          :rows="8"
-          multiline
-          variant="outlined"
-          hide-details
-          :disabled="importing"
-          class="cohorts-view__import-json"
-          data-testid="import-json-field"
-        />
+          <AtlasAlert
+            v-if="strategus.subsetDefinitionCount > 0"
+            severity="info"
+            density="compact"
+            class="mt-3"
+            data-testid="strategus-subsets-skipped"
+          >
+            {{ strategusSubsetsSkippedText }}
+          </AtlasAlert>
+        </template>
+
+        <template v-else>
+          <p class="cohorts-view__import-hint">
+            {{
+              t('cohortDefinitions.importHint').value
+            }}
+          </p>
+
+          <AtlasTextField
+            v-model="importName"
+            :label="t('cohortDefinitions.cohortName').value"
+            variant="outlined"
+            :disabled="importing"
+            class="mb-3"
+            data-testid="import-name-field"
+          />
+
+          <v-file-input
+            v-model="importFile"
+            :label="t('cohortDefinitions.uploadJsonLabel').value"
+            accept="application/json,.json"
+            prepend-icon=""
+            prepend-inner-icon="mdi-paperclip"
+            variant="outlined"
+            density="comfortable"
+            show-size
+            hide-details
+            :disabled="importing"
+            class="mb-3"
+            @update:model-value="onImportFileSelected"
+          />
+
+          <AtlasTextField
+            v-model="importJson"
+            :label="t('cohortDefinitions.expressionJsonLabel').value"
+            :placeholder="'{ &quot;ConceptSets&quot;: [], &quot;PrimaryCriteria&quot;: { … } }'"
+            :rows="8"
+            multiline
+            variant="outlined"
+            hide-details
+            :disabled="importing"
+            class="cohorts-view__import-json"
+            data-testid="import-json-field"
+          />
+        </template>
 
         <AtlasAlert
           v-if="importError"
@@ -215,20 +299,38 @@
         </AtlasAlert>
         <template #actions>
           <AtlasButton
-            variant="ghost"
-            :disabled="importing"
+            v-if="strategusResults"
+            data-testid="import-close-btn"
             @click="closeImportDialog"
           >
-            {{ t('common.cancel').value }}
+            {{ t('common.close').value }}
           </AtlasButton>
-          <AtlasButton
-            :loading="importing"
-            :disabled="!canImport"
-            data-testid="import-confirm-btn"
-            @click="confirmImport"
-          >
-            {{ t('common.import').value }}
-          </AtlasButton>
+          <template v-else>
+            <AtlasButton
+              v-if="strategus && strategus.cohorts.length > 0"
+              variant="ghost"
+              :disabled="importing"
+              data-testid="import-reset-btn"
+              @click="handleImportCohort"
+            >
+              {{ t('cohortDefinitions.strategus.chooseAnother').value }}
+            </AtlasButton>
+            <AtlasButton
+              variant="ghost"
+              :disabled="importing"
+              @click="closeImportDialog"
+            >
+              {{ t('common.cancel').value }}
+            </AtlasButton>
+            <AtlasButton
+              :loading="importing"
+              :disabled="!canImport"
+              data-testid="import-confirm-btn"
+              @click="confirmImport"
+            >
+              {{ t('common.import').value }}
+            </AtlasButton>
+          </template>
         </template>
       </AtlasDialog>
 
@@ -355,6 +457,7 @@ import { useCohorts } from '@/composables/useCohorts'
 import { usePagination } from '@/composables/usePagination'
 import { usePermissions } from '@/composables/usePermissions'
 import {
+  availableCohortName,
   deleteCohort,
   getCohortDefinition,
   getCohortPrintFriendly,
@@ -362,7 +465,13 @@ import {
 } from '@/services/cohort-definition.service'
 import { logger } from '@/utils/logger'
 import { describeImportProblems, validateCohortExpression } from '@/components/cohort-editor/import-validation'
-import { AtlasAlert, AtlasButton, AtlasChip, AtlasDialog, AtlasIcon, AtlasPageShell, AtlasProgressCircular, AtlasProgressLinear, AtlasSnackbar, AtlasTextField } from '@/components/ui'
+import {
+  readStrategusSpecification,
+  type StrategusCohort,
+  type StrategusCohortProblem,
+  type StrategusExtraction,
+} from '@/utils/strategus-import'
+import { AtlasAlert, AtlasButton, AtlasCheckbox, AtlasChip, AtlasDialog, AtlasIcon, AtlasPageShell, AtlasProgressCircular, AtlasProgressLinear, AtlasSnackbar, AtlasTextField } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import CohortGrid from '@/components/cohort/CohortGrid.vue'
 import CohortTable from '@/components/cohort/CohortTable.vue'
@@ -410,6 +519,51 @@ const importJson = ref('')
 const importFile = ref<File | File[] | null>(null)
 const importError = ref<string | null>(null)
 const importing = ref(false)
+
+interface StrategusImportResult {
+  name: string
+  id: number | null
+  error: string | null
+}
+
+const strategus = computed<StrategusExtraction | null>(() => {
+  const text = importJson.value.trim()
+  if (!text.startsWith('{')) return null
+  try {
+    return readStrategusSpecification(JSON.parse(text))
+  } catch {
+    return null
+  }
+})
+const strategusSelection = ref<boolean[]>([])
+const strategusResults = ref<StrategusImportResult[] | null>(null)
+
+watch(strategus, spec => {
+  strategusSelection.value = spec ? spec.cohorts.map(cohort => cohort.problem === null) : []
+  strategusResults.value = null
+  importError.value =
+    spec && spec.cohorts.length === 0 ? t('cohortDefinitions.strategus.noCohorts').value : null
+})
+
+const strategusSelectableCount = computed(
+  () => strategus.value?.cohorts.filter(cohort => cohort.problem === null).length ?? 0
+)
+const strategusSelectedCount = computed(() => strategusSelection.value.filter(Boolean).length)
+
+const strategusSubsetsSkippedText = computed(() => {
+  const count = strategus.value?.subsetDefinitionCount ?? 0
+  return count === 1
+    ? t('cohortDefinitions.strategus.subsetSkipped').value
+    : t('cohortDefinitions.strategus.subsetsSkipped', { count }).value
+})
+
+const strategusSummary = computed(() => {
+  const results = strategusResults.value ?? []
+  return t('cohortDefinitions.strategus.summary', {
+    imported: results.filter(result => result.error === null).length,
+    total: results.length,
+  }).value
+})
 
 // Cohort info dialog state
 const showCohortInfoDialog = ref(false)
@@ -506,6 +660,7 @@ function handleImportCohort() {
   importJson.value = ''
   importFile.value = null
   importError.value = null
+  strategusResults.value = null
   showImportDialog.value = true
 }
 
@@ -515,6 +670,7 @@ function closeImportDialog() {
   importJson.value = ''
   importFile.value = null
   importError.value = null
+  strategusResults.value = null
   importing.value = false
 }
 
@@ -541,13 +697,99 @@ async function onImportFileSelected(value: File | File[] | null) {
 }
 
 const canImport = computed(() => {
+  if (strategus.value) return strategusSelectedCount.value > 0 && !importing.value
   return (
     importName.value.trim().length > 0 && importJson.value.trim().length > 0 && !importing.value
   )
 })
 
+function strategusCohortName(cohort: StrategusCohort): string {
+  if (cohort.cohortName) return cohort.cohortName
+  return cohort.cohortId === null
+    ? t('cohortDefinitions.strategus.unnamedCohort').value
+    : t('cohortDefinitions.strategus.unnamedCohortWithId', { id: cohort.cohortId }).value
+}
+
+function strategusProblemText(problem: StrategusCohortProblem): string {
+  return problem === 'invalidJson'
+    ? t('cohortDefinitions.strategus.invalidJson').value
+    : t('cohortDefinitions.strategus.notAnObject').value
+}
+
+function setAllStrategusSelected(selected: boolean) {
+  strategusSelection.value = (strategus.value?.cohorts ?? []).map(
+    cohort => selected && cohort.problem === null
+  )
+}
+
+async function importStrategusCohort(cohort: StrategusCohort): Promise<StrategusImportResult> {
+  const requestedName = strategusCohortName(cohort)
+  const validation = validateCohortExpression(cohort.expression)
+  if (!validation.ok) {
+    return {
+      name: requestedName,
+      id: null,
+      error: t('cohortDefinitions.strategus.invalidExpression', {
+        errors: describeImportProblems(validation.problems).join('; '),
+      }).value,
+    }
+  }
+
+  try {
+    const name = await availableCohortName(requestedName)
+    const result = await saveCohortDefinition({
+      name,
+      expressionType: 'SIMPLE_EXPRESSION',
+      expression: validation.expression,
+    })
+    if (result.success && result.data.id) return { name, id: result.data.id, error: null }
+  } catch (err) {
+    logger.error('CohortsView', 'Failed to import cohort from Strategus specification', err)
+  }
+  return {
+    name: requestedName,
+    id: null,
+    error: t('cohortDefinitions.strategus.saveFailed').value,
+  }
+}
+
+async function importStrategusCohorts(spec: StrategusExtraction) {
+  if (spec.cohorts.length === 0) {
+    importError.value = t('cohortDefinitions.strategus.noCohorts').value
+    return
+  }
+  const selected = spec.cohorts.filter(
+    (cohort, index) => strategusSelection.value[index] && cohort.problem === null
+  )
+  if (selected.length === 0) return
+
+  importing.value = true
+  const results: StrategusImportResult[] = []
+  try {
+    // One at a time: the name check for each cohort has to see the ones saved before it.
+    for (const cohort of selected) {
+      results.push(await importStrategusCohort(cohort))
+    }
+  } finally {
+    importing.value = false
+  }
+
+  strategusResults.value = results
+  const imported = results.filter(result => result.error === null).length
+  if (imported > 0) await fetchCohorts()
+  showSnackbar(
+    strategusSummary.value,
+    imported === results.length ? 'success' : imported === 0 ? 'danger' : 'warning'
+  )
+}
+
 async function confirmImport() {
   importError.value = null
+  if (strategus.value) {
+    await importStrategusCohorts(strategus.value)
+    return
+  }
+
   let parsed: unknown
   try {
     parsed = JSON.parse(importJson.value)
@@ -754,6 +996,9 @@ defineExpose({
   importJson,
   importError,
   importing,
+  strategus,
+  strategusSelection,
+  strategusResults,
 })
 </script>
 
@@ -817,6 +1062,42 @@ defineExpose({
 .cohorts-view__import-json :deep(textarea) {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
+}
+
+.cohorts-view__strategus-list {
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cohorts-view__strategus-item--result {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.cohorts-view__strategus-id {
+  margin-inline-start: 8px;
+  font-size: 12px;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+
+.cohorts-view__strategus-detail {
+  font-size: 12px;
+  color: rgb(var(--v-theme-on-surface-variant));
+  overflow-wrap: anywhere;
+}
+
+.cohorts-view__strategus-detail--indented {
+  padding-inline-start: 40px;
+}
+
+.cohorts-view__strategus-item--failed .cohorts-view__strategus-detail,
+.cohorts-view__strategus-item--failed :deep(.v-icon) {
+  color: rgb(var(--v-theme-error));
 }
 
 
