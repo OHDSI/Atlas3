@@ -117,6 +117,26 @@ describe('PathwayWorkbench', () => {
     expect(w.find('[data-testid="workbench-insights-rail"]').exists()).toBe(false)
   })
 
+  it('shows a validation warning beside the design toggle after a refused save until the design is edited', async () => {
+    const store = usePathwayStore()
+    store.createNewPathway()
+    store.updateMeta({ name: 'X' })
+    const w = mount(PathwayWorkbench, {
+      props: { pathwayId: null },
+      global: { plugins: [vuetify], stubs: stubChildren },
+    })
+    const toggle = () => w.find('[data-testid="pathway-validation-messages-toggle"]')
+    expect(toggle().exists()).toBe(false)
+
+    await store.validatePathway()
+    await nextTick()
+    expect(toggle().exists()).toBe(true)
+
+    store.addTargetCohort({ id: 1, name: 'T' })
+    await nextTick()
+    expect(toggle().exists()).toBe(false)
+  })
+
   // A run the agent starts belongs to no composable on this page, so nothing
   // polled it: the workbench sat on "No runs yet" until a manual reload and a
   // perfectly good generation looked like it had never happened.
