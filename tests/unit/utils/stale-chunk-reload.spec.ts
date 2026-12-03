@@ -70,4 +70,26 @@ describe('reloadForStaleChunk', () => {
     expect(reloadForStaleChunk('https://host/atlas/#/cohorts', location, undefined, 50_000)).toBe(true)
     expect(location.reload).toHaveBeenCalledTimes(1)
   })
+
+  it('uses session storage by default', () => {
+    sessionStorage.clear()
+    const location = fakeLocation()
+
+    expect(reloadForStaleChunk('https://host/atlas/#/cohorts', location, undefined, 50_000)).toBe(true)
+    expect(reloadForStaleChunk('https://host/atlas/#/cohorts', location)).toBe(true)
+    expect(sessionStorage.getItem('atlas:stale-chunk-reload')).not.toBeNull()
+    expect(reloadForStaleChunk('https://host/atlas/#/cohorts', location)).toBe(false)
+    sessionStorage.clear()
+  })
+
+  it('reloads when reading session storage throws', () => {
+    const spy = vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError')
+    })
+    const location = fakeLocation()
+
+    expect(reloadForStaleChunk('https://host/atlas/#/cohorts', location)).toBe(true)
+    expect(location.reload).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+  })
 })
