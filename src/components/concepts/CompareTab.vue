@@ -161,7 +161,26 @@
           :active-filter-count="activeFilterCount"
           @update:facet="({ key, values }) => setFacet(key, values)"
           @clear="clearFilters()"
-        />
+        >
+          <template
+            v-if="recordCountSources.length > 0"
+            #append
+          >
+            <AtlasSelect
+              :model-value="effectiveRecordCountSource"
+              :items="recordCountSources"
+              item-title="sourceName"
+              item-value="sourceKey"
+              :label="t('search.viewCountMessage').value"
+              density="compact"
+              variant="outlined"
+              hide-details
+              :loading="loadingRecordCounts"
+              data-testid="compare-record-count-source"
+              @update:model-value="(v: unknown) => setRecordCountSource(String(v))"
+            />
+          </template>
+        </ConceptFacetFilters>
       </div>
 
       <AtlasDataTable
@@ -179,6 +198,26 @@
             {{ item.match }}
           </AtlasChip>
         </template>
+
+        <template
+          v-for="key in COUNT_KEYS"
+          :key="key"
+          #[`item.${key}`]="{ item }"
+        >
+          <div
+            class="d-flex align-center justify-end"
+            :data-testid="`compare-${key}-${item.conceptId}`"
+          >
+            <AtlasProgressCircular
+              v-if="loadingRecordCounts && item[key] === undefined"
+              indeterminate
+              size="16"
+              width="2"
+              color="primary"
+            />
+            <span v-else>{{ formatCount(item[key]) }}</span>
+          </div>
+        </template>
       </AtlasDataTable>
     </template>
 
@@ -191,7 +230,15 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasChip, AtlasDataTable, AtlasProgressCircular, AtlasTextField } from '@/components/ui'
+import {
+  AtlasAlert,
+  AtlasButton,
+  AtlasChip,
+  AtlasDataTable,
+  AtlasProgressCircular,
+  AtlasSelect,
+  AtlasTextField,
+} from '@/components/ui'
 import { ref, computed, inject, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import {
@@ -208,6 +255,7 @@ import ComparisonVennDiagram from './ComparisonVennDiagram.vue'
 import ConceptSetChooserDialog from './ConceptSetChooserDialog.vue'
 import type { ComparisonResultItem } from '@/models/concept-set.types'
 import { matchesTerms } from '@/utils/list-filters'
+import { useConceptRecordCounts } from '@/composables/useConceptRecordCounts'
 
 const props = defineProps<{ active: boolean }>()
 
@@ -253,6 +301,8 @@ const bothCount = computed(() => store.comparison.filter(r => r.conceptIn1And2 =
 
 interface Row extends ComparisonResultItem {
   match: string
+  recordCount?: number
+  descendantRecordCount?: number
 }
 
 const rows = computed<Row[]>(() =>
@@ -266,6 +316,20 @@ const rows = computed<Row[]>(() =>
           : rightLabel.value,
   }))
 )
+
+const {
+  conceptsWithCounts: rowsWithCounts,
+  loading: loadingRecordCounts,
+  sources: recordCountSources,
+  effectiveSourceKey: effectiveRecordCountSource,
+  setSource: setRecordCountSource,
+} = useConceptRecordCounts<Row>(rows)
+
+const COUNT_KEYS = ['recordCount', 'descendantRecordCount'] as const
+
+function formatCount(count: number | undefined): string {
+  return count === undefined ? '-' : count.toLocaleString()
+}
 
 const searchText = ref('')
 
@@ -281,8 +345,8 @@ const SEARCHABLE_FIELDS = [
 
 const searchedRows = computed<Row[]>(() => {
   const term = searchText.value?.trim().toLowerCase()
-  if (!term) return rows.value
-  return rows.value.filter(r =>
+  if (!term) return rowsWithCounts.value
+  return rowsWithCounts.value.filter(r =>
     matchesTerms(SEARCHABLE_FIELDS.map(f => String(r[f] ?? '')), term)
   )
 })
@@ -344,6 +408,20 @@ const headers = computed(() => [
     key: 'conceptClassId',
     sortable: true,
     width: '140px',
+  },
+  {
+    title: t('columns.rcTooltip').value,
+    key: 'recordCount',
+    sortable: true,
+    width: '100px',
+    align: 'end' as const,
+  },
+  {
+    title: t('columns.drcTooltip').value,
+    key: 'descendantRecordCount',
+    sortable: true,
+    width: '100px',
+    align: 'end' as const,
   },
 ])
 
@@ -436,6 +514,8 @@ function onExport() {
     { key: 'conceptClassId', label: 'Class' },
     { key: 'standardConcept', label: 'Standard' },
     { key: 'invalidReason', label: 'Invalid Reason' },
+    { key: 'recordCount', label: 'RC' },
+    { key: 'descendantRecordCount', label: 'DRC' },
   ])
   const left = (store.currentSet?.name ?? 'cs1').replace(/\s+/g, '_')
   const right = (store.comparisonOtherSet?.name ?? 'cs2').replace(/\s+/g, '_')
