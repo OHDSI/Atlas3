@@ -1234,6 +1234,37 @@ describe('ConceptSetEditor', () => {
     })
   })
 
+  describe('source codes tab count (#509)', () => {
+    const countChip = (wrapper: ReturnType<typeof mountComponent>) =>
+      wrapper.find('[data-testid="cs-editor-source-codes-count"]')
+
+    it('shows no count until source codes are resolved, then the real count', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = { ...mockConceptSet, items: [...mockConceptSet.items] }
+      const wrapper = mountComponent({ conceptSet: store.currentSet })
+      await flushPromises()
+
+      expect(countChip(wrapper).exists()).toBe(false)
+
+      vi.spyOn(conceptSearchService, 'resolveConceptSetExpression').mockResolvedValue([
+        mockConceptSet.items[0],
+      ])
+      vi.spyOn(conceptSearchService, 'getMappedSourceCodes').mockResolvedValue([
+        { ...mockConceptSet.items[0], conceptId: 501 },
+        { ...mockConceptSet.items[0], conceptId: 502 },
+      ])
+      await store.resolveIncluded('K')
+      await store.resolveSourceCodes('K')
+      await wrapper.vm.$nextTick()
+
+      expect(countChip(wrapper).text()).toBe('2')
+
+      store.currentSet.items[0].includeMapped = !store.currentSet.items[0].includeMapped
+      await wrapper.vm.$nextTick()
+      expect(countChip(wrapper).exists()).toBe(false)
+    })
+  })
+
   describe('version history button (#509)', () => {
     const versionsButton = (wrapper: ReturnType<typeof mountComponent>) =>
       wrapper.find('[data-testid="cs-editor-versions-btn"]')

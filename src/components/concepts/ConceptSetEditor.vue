@@ -290,9 +290,11 @@
                 />
                 {{ t('cs.manager.tabs.sourceCodes') }}
                 <AtlasChip
+                  v-if="store.sourceCodeLoading || store.sourceCodesResolved"
                   size="sm"
                   tone="primary"
                   class="cs-editor__tab-count"
+                  data-testid="cs-editor-source-codes-count"
                 >
                   {{ store.sourceCodeLoading ? '…' : store.sourceCodeItems.length }}
                 </AtlasChip>

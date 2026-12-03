@@ -58,6 +58,12 @@ export interface ConceptSetFilterState {
 /** Which projection of the two concept sets the Compare view diffs. */
 export type ComparisonMode = 'expression' | 'included' | 'source'
 
+function expressionSignature(items: ConceptSetItem[]): string {
+  return items
+    .map(i => `${i.conceptId}:${+!!i.isExcluded}${+!!i.includeDescendants}${+!!i.includeMapped}`)
+    .join(',')
+}
+
 export const useConceptSetsStore = defineStore('concept-sets', () => {
   const { tv } = useI18n()
   // ============================================================================
@@ -129,6 +135,20 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
   const sourceCodeError = ref<string | null>(null)
   const sourceCodeFetchedAt = ref<number | null>(null)
   let sourceCodeAbortCtrl: AbortController | null = null
+
+  // Which expression the included concepts, and the source codes derived from
+  // them, were resolved for. Source codes are only resolved on demand, so the
+  // count is unknown, not zero, until they have been resolved for the
+  // expression as it stands now.
+  const includedExpressionSig = ref<string | null>(null)
+  const sourceCodesExpressionSig = ref<string | null>(null)
+  const currentExpressionSig = computed(() => expressionSignature(currentSet.value?.items ?? []))
+  const sourceCodesResolved = computed(
+    () =>
+      (currentSet.value?.items.length ?? 0) === 0 ||
+      (sourceCodesExpressionSig.value !== null &&
+        sourceCodesExpressionSig.value === currentExpressionSig.value)
+  )
 
   // ============================================================================
   // Getters
@@ -970,8 +990,10 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       includedItems.value = []
       includedError.value = null
       includedLoading.value = false
+      includedExpressionSig.value = expressionSignature(items)
       return
     }
+    const sig = expressionSignature(items)
 
     const key = sourceKey || useWebAPIStore().getValidVocabularySource() || getSourceKey()
     if (!key) {
@@ -995,6 +1017,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       if (ctrl !== includedAbortCtrl) return
       includedItems.value = concepts
       includedFetchedAt.value = Date.now()
+      includedExpressionSig.value = sig
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return
       if (ctrl !== includedAbortCtrl) return
@@ -1017,17 +1040,20 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     includedLoading.value = false
     includedError.value = null
     includedFetchedAt.value = null
+    includedExpressionSig.value = null
     resetSourceCodes()
   }
 
   async function resolveSourceCodes(sourceKey?: string): Promise<void> {
     const conceptIds = includedItems.value.map((c) => c.conceptId)
+    const sig = includedExpressionSig.value
     if (conceptIds.length === 0) {
       sourceCodeAbortCtrl?.abort()
       sourceCodeAbortCtrl = null
       sourceCodeItems.value = []
       sourceCodeError.value = null
       sourceCodeLoading.value = false
+      sourceCodesExpressionSig.value = sig
       return
     }
 
@@ -1049,6 +1075,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       if (ctrl !== sourceCodeAbortCtrl) return
       sourceCodeItems.value = concepts
       sourceCodeFetchedAt.value = Date.now()
+      sourceCodesExpressionSig.value = sig
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return
       if (ctrl !== sourceCodeAbortCtrl) return
@@ -1071,6 +1098,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     sourceCodeLoading.value = false
     sourceCodeError.value = null
     sourceCodeFetchedAt.value = null
+    sourceCodesExpressionSig.value = null
   }
 
   // ============================================================================
@@ -1141,6 +1169,8 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
         includedError.value = null
         includedLoading.value = false
         includedFetchedAt.value = null
+        includedExpressionSig.value = null
+        sourceCodesExpressionSig.value = null
         sourceCodeAbortCtrl?.abort()
         sourceCodeAbortCtrl = null
         sourceCodeItems.value = []
@@ -1239,6 +1269,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     sourceCodeLoading,
     sourceCodeError,
     sourceCodeFetchedAt,
+    sourceCodesResolved,
     resolveSourceCodes,
     resetSourceCodes,
   }
