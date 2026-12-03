@@ -188,7 +188,7 @@ describe('IncidenceRateBuilder behavior', () => {
       expect(w.findComponent({ name: 'ConceptSetsListDialog' }).props('modelValue')).toBe(false)
       expect(w.findComponent({ name: 'TagSelectionDialog' }).props('modelValue')).toBe(false)
       expect(w.findComponent({ name: 'EntityAccessDialog' }).props('modelValue')).toBe(false)
-      expect(w.findAllComponents({ name: 'AtlasDialog' }).map(d => d.props('modelValue'))).toEqual([false, false])
+      expect(w.findAllComponents({ name: 'AtlasDialog' }).map(d => d.props('modelValue'))).toEqual([false, false, false])
       expect(iconButton(w, 'ir-builder-tools-menu').props('loading')).toBe(false)
     })
 
