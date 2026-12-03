@@ -49,13 +49,12 @@ describe('services/cohort-definition.service', () => {
       expect(result).toEqual({ success: true, data: zip })
     })
 
-    it('fails with the server message', async () => {
+    it('fails with the server status and message', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 404, statusText: 'Not Found', text: async () => 'no cohort' })
 
       const result = await exportCohortConceptSets(7)
 
-      expect(result.success).toBe(false)
-      if (!result.success) expect(result.error.status).toBe(404)
+      expect(result).toMatchObject({ success: false, error: { status: 404, message: 'HTTP 404: no cohort' } })
     })
   })
 
