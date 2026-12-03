@@ -1702,7 +1702,10 @@
       "descendants": "Descendants",
       "exclude": "Exclude",
       "mapped": "Mapped",
-      "addWith": "Add with"
+      "addWith": "Add with",
+      "descendantsHelp": "Also include every descendant of this concept in the vocabulary hierarchy.",
+      "mappedHelp": "Also include the non-standard source concepts that map to this concept through \"Maps to\". It does not convert source codes into standard concepts: to add the standard concepts for a list of source codes, use Import by source code in the concept set actions menu.",
+      "excludeHelp": "Remove this concept from the concept set instead of adding it, together with its descendants or mapped concepts when those are also ticked."
     },
     "manager": {
       "attemptingToFindMessage": "Attempting to find an optimal definition for this concept set...",
