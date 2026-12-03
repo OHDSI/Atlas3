@@ -129,6 +129,25 @@ describe('CharacterizationWorkbench', () => {
     expect(empty.props('variant')).toBe('no-id')
   })
 
+  it('shows a validation warning beside the design toggle while the design has errors', async () => {
+    const router = makeRouter()
+    const w = mount(CharacterizationWorkbench, {
+      global: { plugins: [router, vuetify], stubs },
+      props: { modelValue: baseDraft(), characterizationId: null,
+               availableCohorts: [], availableFeatureAnalyses: [] },
+    })
+    const toggle = w.find('[data-testid="char-validation-messages-toggle"]')
+    expect(toggle.exists()).toBe(true)
+
+    await toggle.trigger('click')
+    expect(w.emitted('show-validation')).toHaveLength(1)
+
+    await w.setProps({
+      modelValue: { ...baseDraft(), featureAnalyses: [{ id: 3, name: 'FA' }] },
+    })
+    expect(w.find('[data-testid="char-validation-messages-toggle"]').exists()).toBe(false)
+  })
+
   it('switches to per-analysis view on toolbar mode change', async () => {
     const router = makeRouter()
     await router.push('/characterizations/5')
