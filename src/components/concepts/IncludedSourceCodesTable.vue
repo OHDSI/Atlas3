@@ -392,6 +392,8 @@ function onView(c: Concept) {
 <style scoped>
 .included-source-codes-table {
   width: 100%;
+  /* The tab window clips overflow, which would cut off the floating label of the record count select. */
+  padding-top: 8px;
 }
 
 .included-source-codes-table__filters {
