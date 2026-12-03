@@ -687,7 +687,7 @@ describe('ConceptSetEditor behaviors', () => {
   })
 
   describe('versions', () => {
-    const historyButton = (w: Editor) => w.get('[aria-label="Version history"]')
+    const historyButton = (w: Editor) => w.get('[data-testid="cs-editor-versions-btn"]')
 
     it('counts the versions of a saved set on the history badge', async () => {
       vi.mocked(getVersions).mockResolvedValue([{}, {}, {}] as unknown as Version[])
