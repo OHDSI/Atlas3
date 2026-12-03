@@ -324,6 +324,8 @@ export const useCharacterizationStore = defineStore('characterization', () => {
    */
   function clearCurrent() {
     currentCharacterization.value = null
+    executions.value = []
+    executionsError.value = null
   }
 
   /**
