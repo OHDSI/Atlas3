@@ -1233,4 +1233,25 @@ describe('ConceptSetEditor', () => {
       expect(store.syncTags).toHaveBeenCalledWith(mockConceptSet.id, [], [newTag])
     })
   })
+
+  describe('current version row (#509)', () => {
+    type CurrentRowVm = { versionsConfig: { currentVersion: () => { createdBy: { id: number; name: string } } } }
+    const currentRow = (wrapper: ReturnType<typeof mountComponent>) =>
+      (wrapper.vm as unknown as CurrentRowVm).versionsConfig.currentVersion()
+
+    it('names the author of a WebAPI user object instead of printing it', () => {
+      const withUserObject = {
+        ...mockConceptSet,
+        modifiedBy: { id: 7, login: 'ada', name: 'Ada Lovelace' },
+      } as unknown as ConceptSet
+      const wrapper = mountComponent({ conceptSet: withUserObject })
+
+      expect(currentRow(wrapper).createdBy).toEqual({ id: 7, name: 'Ada Lovelace' })
+    })
+
+    it('keeps the bare login string older records carry', () => {
+      const wrapper = mountComponent({ conceptSet: mockConceptSet })
+      expect(currentRow(wrapper).createdBy).toEqual({ id: 0, name: 'testuser' })
+    })
+  })
 })

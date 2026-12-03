@@ -887,6 +887,7 @@ import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { isConceptMissing, type ConceptSet, type ConceptSetListItem, type Concept, type ConceptSetItem, type ConceptAddFlags } from '@/models/concept-set.types'
 import type { VersionsConfig, VersionsTableItem, User } from '@/components/versions/types'
+import { entityAuthor } from '@/utils/user-display'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
 import type { Tag } from '@/models/cohort.types'
 import ConceptSearchEmbed from './ConceptSearchEmbed.vue'
@@ -1272,9 +1273,7 @@ function getCurrentVersionRow(): VersionsTableItem {
     }
   }
 
-  // ConceptSet has createdBy/modifiedBy as strings (username), not User objects
-  const username = conceptSet.modifiedBy || conceptSet.createdBy || 'Unknown'
-  const createdBy: User = { id: 0, name: username }
+  const createdBy: User = entityAuthor(conceptSet)
 
   // Handle createdDate/modifiedDate which can be string or number
   const dateValue = conceptSet.modifiedDate || conceptSet.createdDate
