@@ -2545,6 +2545,7 @@
     "createFailed": "Failed to create concept set",
     "updateFailed": "Failed to update concept set",
     "copyFailed": "Failed to copy concept set",
+    "nameExists": "A concept set with this name already exists. Choose a different name.",
     "tagAssignFailed": "Failed to assign tag \"{name}\"",
     "tagUnassignFailed": "Failed to unassign tag \"{name}\"",
     "deleteFailed": "Failed to delete concept set",
