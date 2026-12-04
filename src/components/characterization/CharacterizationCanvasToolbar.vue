@@ -43,10 +43,10 @@
       <strong>#{{ activeRun.id }}</strong>
       <span class="char-toolbar__muted">· {{ activeRun.sourceKey }}</span>
       <span
-        v-if="activeRun.personCount"
+        v-if="activeRun.resultCount"
         class="char-toolbar__muted"
       >
-        · {{ tv('components.characterizationWorkbench.personCount', { count: activeRun.personCount.toLocaleString() }) }}
+        · {{ tv('components.characterizationWorkbench.resultCount', { count: activeRun.resultCount.toLocaleString() }) }}
       </span>
     </AtlasChip>
 
@@ -107,7 +107,7 @@ export type ViewMode = 'table1' | 'perAnalysis' | 'dashboard'
 interface ActiveRun {
   id: number
   sourceKey: string
-  personCount?: number
+  resultCount?: number
 }
 
 defineProps<{

@@ -1284,7 +1284,7 @@
       "warning": "При удалении набора «{name}» он будет убран из использующих его критериев. Критерий без набора концептов охватывает весь свой домен. {usage}."
     },
     "characterizationWorkbench": {
-      "personCount": "Пациентов: {count}"
+      "resultCount": "Результатов: {count}"
     },
     "languageSelector": {
       "selectLanguage": "Выбрать язык"
