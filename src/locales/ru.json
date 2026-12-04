@@ -885,7 +885,7 @@
       "permissions": {
         "editRole": "Редактировать роль",
         "createNewRole": "Создать новую роль",
-        "roleNameRequiredLabel": "Название роли *",
+        "roleNameRequiredLabel": "Название роли",
         "roleNameRequired": "Укажите название роли",
         "roleNameEmpty": "Название роли не может быть пустым",
         "roleNameTooLong": "Название роли должно содержать меньше 255 символов",

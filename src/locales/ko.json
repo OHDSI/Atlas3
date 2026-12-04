@@ -512,7 +512,7 @@
       "permissions": {
         "editRole": "역할 편집",
         "createNewRole": "새 역할 만들기",
-        "roleNameRequiredLabel": "역할 이름 *",
+        "roleNameRequiredLabel": "역할 이름",
         "roleNameRequired": "역할 이름은 필수입니다",
         "roleNameEmpty": "역할 이름은 비워 둘 수 없습니다",
         "roleNameTooLong": "역할 이름은 255자 미만이어야 합니다",

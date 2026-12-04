@@ -512,7 +512,7 @@
       "permissions": {
         "editRole": "编辑角色",
         "createNewRole": "创建新角色",
-        "roleNameRequiredLabel": "角色名称 *",
+        "roleNameRequiredLabel": "角色名称",
         "roleNameRequired": "角色名称为必填项",
         "roleNameEmpty": "角色名称不能为空",
         "roleNameTooLong": "角色名称必须少于 255 个字符",
