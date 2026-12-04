@@ -69,9 +69,14 @@ describe('window-utils', () => {
     ).toBe('event ends between 1 day after and all days before index end')
 
     const presets = getWindowPresetOptions()
-    expect(presets).toHaveLength(10)
+    expect(presets).toHaveLength(11)
     expect(presets[0].label).toContain('Short-term baseline')
     expect(presets[0].value.startWindow.Start.Days).toBe(30)
     expect(presets[9].value.endWindow?.UseIndexEnd).toBe(true)
+    // Overlaps the index date: starts on or before index start, ends on or after it.
+    expect(presets[10].value).toEqual({
+      startWindow: { Start: { Days: null, Coeff: -1 }, End: { Days: 0, Coeff: -1 }, UseIndexEnd: false, UseEventEnd: false },
+      endWindow: { Start: { Days: 0, Coeff: 1 }, End: { Days: null, Coeff: 1 }, UseIndexEnd: false, UseEventEnd: true },
+    })
   })
 })
