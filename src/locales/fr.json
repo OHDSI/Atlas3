@@ -1,0 +1,3395 @@
+{
+  "locale": "fr",
+  "a11y": {
+    "skipToMain": "Aller au contenu principal",
+    "logoHome": "Accueil OHDSI ATLAS"
+  },
+  "datatable": {
+    "language": {
+      "search": "Filtrer :",
+      "searchPlaceholder": "Rechercher…",
+      "all": "Tous",
+      "paginate": {
+        "previous": "Précédent"
+      },
+      "buttons": {
+        "copy": "Copier",
+        "changeColumns": "Modifier les colonnes"
+      }
+    },
+    "itemsPerPage": "Lignes par page :"
+  },
+  "format": {
+    "number": "# ###.##",
+    "date": {
+      "shortdate": "MM/dd",
+      "mediumdate": "MM/dd/YYYY",
+      "datetime": "MM/DD/YYYY h:mm A",
+      "datetimeWithSeconds": "MM/DD/YYYY h:mm:ss A",
+      "minutes": "min",
+      "seconds": "sec",
+      "invalid": "Invalid Date"
+    }
+  },
+  "executionStatus": {
+    "values": {
+      "FAILED": "ÉCHEC",
+      "COMPLETED": "TERMINÉE",
+      "STARTED": "COMMENCÉE"
+    }
+  },
+  "common": {
+    "authorship": {
+      "created": "Créé",
+      "createdBy": "Créé par",
+      "updated": "Mis à jour",
+      "updatedBy": "Mis à jour par"
+    },
+    "add": "Ajouter",
+    "and": "et",
+    "anonymous": "anonyme",
+    "apply": "Appliquer",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "configureAccess": "Configurer l'accès",
+    "configureAccessModal": {
+      "revoke": "Révoquer"
+    },
+    "copy": "Copier",
+    "copyToClipboard": "Copier dans le presse-papiers",
+    "create": "Créer",
+    "days": "jours",
+    "daysAbbr": "j",
+    "delete": "Supprimer",
+    "discardChanges": "Abandonner les modifications?",
+    "download": "Télécharger",
+    "export": "Exporter",
+    "import": "Importer",
+    "keepEditing": "Continuer la modification",
+    "loading": "Chargement",
+    "loadingWithDots": "Chargement…",
+    "preview": "Aperçu",
+    "read": "Lecture",
+    "refresh": "Actualiser",
+    "retry": "Réessayer",
+    "save": "Enregistrer",
+    "search": "Rechercher",
+    "searchTable": "Rechercher dans le tableau…",
+    "select": "Sélectionner",
+    "menu": "Menu",
+    "noData": "Aucune donnée",
+    "tags": "Étiquettes",
+    "backToCurrent": "Revenir à la version actuelle",
+    "saveAsCurrentVersion": "Enregistrer comme version actuelle",
+    "unsavedWarning": "Les modifications non enregistrées seront perdues. Continuer?",
+    "savePreviewWarning": "Enregistrer comme version actuelle?",
+    "conceptSet": "Jeu de concepts",
+    "cohort": "Cohorte",
+    "write": "Écriture",
+    "allDomains": "Tous les domaines",
+    "columns": "Colonnes",
+    "description": "Description",
+    "confirm": "Confirmer",
+    "back": "Retour",
+    "tileView": "Vue en tuiles",
+    "requiredField": "Ce champ est obligatoire",
+    "edit": "Modifier",
+    "editCriteria": "Modifier les critères",
+    "unsavedChanges": "Modifications non enregistrées",
+    "discard": "Abandonner les modifications",
+    "cohortInformation": "Informations sur la cohorte",
+    "duplicate": "Dupliquer",
+    "noPermission": "Vous n'avez pas la permission d'effectuer cette action",
+    "filters": "Filtres",
+    "from": "De",
+    "to": "À",
+    "createdFrom": "Créé à partir du",
+    "createdTo": "Créé jusqu'au",
+    "modifiedFrom": "Modifié à partir du",
+    "modifiedTo": "Modifié jusqu'au",
+    "errorLoadingCohorts": "Impossible de charger les cohortes",
+    "enterCohortDescription": "Saisir une description de la cohorte (facultatif)",
+    "addTag": "Ajouter une étiquette",
+    "pickColor": "Choisir une couleur",
+    "selectItemsPerPage": "Choisir le nombre d'éléments par page",
+    "downloadFile": "Télécharger en tant que fichier",
+    "reset": "Réinitialiser",
+    "clearSearch": "Effacer la recherche",
+    "concepts": "Concepts",
+    "startDateAdjustment": "Ajustement de la date de début",
+    "startWith": "Commencer par",
+    "offsetDays": "Décalage (jours)",
+    "endDateAdjustment": "Ajustement de la date de fin",
+    "endWith": "Se terminer par",
+    "presets": "Préréglages rapides",
+    "untitled": "Sans titre",
+    "choose": "Choisir",
+    "both": "Les deux",
+    "match": "Correspondance",
+    "history": "Historique",
+    "unsavedChangesMessage": "Vous avez des modifications non enregistrées. Voulez-vous vraiment fermer?",
+    "reportType": "Type de rapport",
+    "start": "Début",
+    "end": "Fin",
+    "previewMode": "Mode aperçu",
+    "of": "sur",
+    "goBack": "Retour",
+    "cohortDefinition": "Définition de cohorte",
+    "filtering": "Filtrage",
+    "importCohort": "Importer une définition de cohorte",
+    "deleteCohortTitle": "Supprimer la cohorte?",
+    "cannotUndo": "Cette action est irréversible.",
+    "eventEnds": "Fin de l'événement",
+    "eventStarts": "Début de l'événement",
+    "indexEnds": "Fin de l'index",
+    "indexStarts": "Début de l'index",
+    "between": "entre",
+    "allDays": "tous les jours",
+    "day": "jour",
+    "noWindow": "Aucune fenêtre",
+    "unset": "non défini",
+    "startDate": "date de début",
+    "endDate": "date de fin",
+    "dayCountOne": "1 jour",
+    "dayCount": "{count} jours",
+    "notAvailable": "S. O.",
+    "exportCsv": "Exporter en CSV",
+    "addCohort": "Ajouter une cohorte",
+    "addFeatureAnalysis": "Ajouter une analyse de caractéristiques",
+    "exportDesign": "Exporter le devis",
+    "importDesign": "Importer un devis",
+    "reloadPage": "Recharger la page"
+  },
+  "commonErrors": {
+    "noSources": "Aucune source n'est définie dans ce WebAPI.<br/>Veuillez en ajouter une ou plusieurs dans la page de <a href=\"#/configure\">configuration</a>.",
+    "nameRequired": "Le nom est obligatoire",
+    "lengthValidation": "Le nom doit compter entre 1 et 255 caractères",
+    "invalid": "Invalide",
+    "valid": "Valide",
+    "unexpectedError": "Une erreur inattendue s'est produite. Elle a été journalisée pour analyse.",
+    "errorDetails": "Détails de l'erreur",
+    "somethingWentWrong": "Une erreur s'est produite",
+    "exportFailed": "Échec de l'exportation",
+    "copyFailed": "Échec de la copie",
+    "deleteFailed": "Échec de la suppression",
+    "unknown": "Erreur inconnue"
+  },
+  "navigation": {
+    "characterizations": "Caractérisations",
+    "cohortdefinitions": "Définitions de cohortes",
+    "conceptsets": "Concepts",
+    "datasources": "Sources de données",
+    "featureAnalyses": "Analyses de caractéristiques",
+    "feedback": "Commentaires",
+    "incidenceRates": "Taux d'incidence",
+    "jobs": "Tâches",
+    "pathways": "Parcours de cohortes",
+    "docs": "Guide de l'utilisateur",
+    "analysis": "Analyses"
+  },
+  "route": {
+    "home": {
+      "title": "Accueil"
+    },
+    "cohorts": {
+      "title": "Cohortes"
+    },
+    "cohortBuilder": {
+      "title": "Constructeur de cohortes"
+    },
+    "conceptSets": {
+      "title": "Jeux de concepts"
+    },
+    "profiles": {
+      "title": "Profils"
+    },
+    "analysis": {
+      "title": "Analyses"
+    },
+    "characterizations": {
+      "title": "Caractérisations"
+    },
+    "featureAnalyses": {
+      "title": "Analyses de caractéristiques"
+    },
+    "pathways": {
+      "title": "Parcours de cohortes"
+    },
+    "incidenceRates": {
+      "title": "Taux d'incidence"
+    },
+    "apiKeys": {
+      "title": "Clés d'API"
+    },
+    "dataSources": {
+      "title": "Sources de données"
+    },
+    "roleManagement": {
+      "title": "Gestion des rôles"
+    }
+  },
+  "options": {
+    "after": "Après",
+    "all": "Tous",
+    "any": "N'importe lequel",
+    "atLeast": "Au moins",
+    "atMost": "Au plus",
+    "before": "Avant",
+    "between": "entre",
+    "contains": "contenant",
+    "endDate": "Date de fin",
+    "endsWith": "se terminant par",
+    "exactly": "Exactement",
+    "notBetween": "pas entre",
+    "notContains": "ne contenant pas",
+    "notEndsWith": "ne se terminant pas par",
+    "notStartsWith": "ne commençant pas par",
+    "startDate": "Date de début",
+    "startsWith": "commençant par",
+    "earliest": "Le plus ancien",
+    "latest": "Le plus récent",
+    "onOrBefore": "le ou avant le",
+    "on": "le",
+    "notOn": "pas le",
+    "onOrAfter": "le ou après le",
+    "lessThan": "inférieur à",
+    "lessThanOrEqual": "inférieur ou égal à",
+    "equal": "égal à",
+    "notEqual": "différent de",
+    "greaterThan": "supérieur à",
+    "greaterThanOrEqual": "supérieur ou égal à"
+  },
+  "components": {
+    "inclusionRuleReport": {
+      "matchRate": "Taux de correspondance",
+      "matches": "Correspondances",
+      "lost": "Perdus",
+      "totalEvents": "Nombre total d'événements",
+      "attritionFunnel": "Entonnoir d'attrition",
+      "perRuleSatisfaction": "Satisfaction par règle",
+      "populationBreakdown": "Répartition de la population",
+      "noReportData": "Aucune donnée de rapport des règles d'inclusion pour cette cohorte et cette source. La cohorte n'a peut-être pas de règles d'inclusion ou n'a pas encore été générée. Si vous l'avez déjà générée, essayez de relancer l'exécution.",
+      "noStatsRecorded": "Cette génération n'a enregistré aucune statistique d'inclusion pour ce mode : il n'y a donc pas d'attrition à présenter. La cohorte peut tout de même contenir des enregistrements; consultez le panneau de génération pour leur nombre.",
+      "loadError": "Impossible de charger le rapport des règles d'inclusion",
+      "attrition": "Attrition",
+      "noAttritionData": "Aucune donnée d'attrition disponible",
+      "initial": "Initial",
+      "final": "Final",
+      "saveAsPng": "Enregistrer en PNG",
+      "colCumulativeRemaining": "Restants (cumulatif)",
+      "colPercentOfInitial": "% de l'initial",
+      "colPersonsSatisfying": "Personnes satisfaisant la règle",
+      "colPercentSatisfying": "% satisfaisant",
+      "colPercentExcluded": "% exclus",
+      "hintCumulativeRemaining": "Patients restants après application de cette règle et de toutes les règles précédentes, dans l'ordre",
+      "hintPercentOfInitial": "Restants (cumulatif) en pourcentage du nombre initial d'événements d'entrée : la même mesure que l'entonnoir",
+      "hintPersonsSatisfying": "Patients qui satisfont CETTE règle, indépendamment des autres règles",
+      "hintPercentSatisfying": "Pourcentage de la population des événements d'entrée qui satisfait cette règle à elle seule (indépendamment de l'ordre)",
+      "hintPercentExcluded": "Coût marginal de cette règle : pourcentage des patients qui satisfont toutes les AUTRES règles, mais pas celle-ci. Élevé = retirer cette règle récupérerait cette part.",
+      "downloadCsv": "Télécharger en CSV",
+      "noAttritionHint": "Générez une cohorte avec des règles d'inclusion pour voir l'attrition",
+      "retained": "retenus",
+      "tooltipRemaining": "Restants",
+      "tooltipExcludedAtStep": "Exclus à cette étape",
+      "attritionView": "Attrition",
+      "intersectView": "Intersection",
+      "initialPopulation": "Population initiale",
+      "initialPopulationLabel": "Libellé de la population initiale",
+      "initialPopulationLabelHint": "Affiché dans l'entonnoir, le tableau et le CSV. Enregistré dans ce navigateur seulement.",
+      "intersectHaving": "Ayant",
+      "intersectOfSelected": "des règles sélectionnées",
+      "intersectModeLabel": "Toutes les règles sélectionnées ou au moins une",
+      "intersectAll": "toutes",
+      "intersectAny": "au moins une",
+      "intersectOutcome": "Résultat de la règle",
+      "intersectPassed": "satisfaites",
+      "intersectFailed": "non satisfaites",
+      "intersectResultPersons": "personnes ({percent} de la population initiale)",
+      "intersectResultEvents": "événements ({percent} de tous les événements d'entrée)",
+      "intersectNoneSelected": "Sélectionnez au moins une règle pour voir qui correspond.",
+      "intersectUnavailable": "Aucune répartition de la population à croiser.",
+      "unnamedRule": "Règle d'inclusion {n}",
+      "selectAllRules": "Sélectionner toutes les règles",
+      "colPercentToGain": "% à gagner",
+      "hintPercentToGain": "Part de la population initiale qui satisfait toutes les autres règles, mais pas celle-ci, et qui serait donc gagnée en la retirant",
+      "notInSelection": "Hors de la sélection",
+      "noBreakdown": "Aucune répartition de la population disponible.",
+      "bandAllPassed": "Toutes les règles satisfaites",
+      "bandOneFailed": "1 règle non satisfaite",
+      "bandTwoFailed": "2 règles non satisfaites",
+      "bandFewFailed": "3 ou 4 règles non satisfaites",
+      "bandManyFailed": "5 règles ou plus / toutes non satisfaites",
+      "leafCounts": "{passed} satisfaites, {failed} non satisfaites",
+      "hoverHint": "Survolez une case pour voir les règles satisfaites et non satisfaites.",
+      "hoverSummaryPersons": "{size} personnes ({percent}), {passed} règles satisfaites, {failed} non satisfaites",
+      "hoverSummaryEvents": "{size} événements ({percent}), {passed} règles satisfaites, {failed} non satisfaites",
+      "unitPersons": "Personnes",
+      "unitEvents": "Événements",
+      "patientCount": "{count} patients"
+    },
+    "access": {
+      "configureAccess": "Configurer l'accès",
+      "entityMissing": "Enregistrez l'élément avant d'attribuer des permissions.",
+      "intro": "Accordez l'accès en LECTURE ou en ÉCRITURE à cet élément en attribuant des rôles. L'ÉCRITURE inclut la LECTURE.",
+      "addReadAccess": "Donner l'accès en LECTURE au rôle",
+      "searchRoles": "Rechercher des rôles…",
+      "addWriteAccess": "Donner l'accès en ÉCRITURE au rôle"
+    },
+    "analysisExecution": {
+      "buttons": {
+        "generate": "Générer",
+        "stopping": "Arrêt en cours…",
+        "cancel": "Annuler",
+        "rerun": "Relancer"
+      },
+      "noWritePermission": "Vous n'avez pas la permission de lancer des tâches sur cette source",
+      "previousRuns": "Exécutions précédentes",
+      "notRun": "Non exécutée",
+      "noSources": "Aucune source de données disponible",
+      "history": "HISTORIQUE",
+      "viewResults": "Voir les résultats",
+      "viewResultsNotCompleted": "Les résultats ne sont disponibles que pour les exécutions terminées",
+      "viewResultsSuperseded": "Remplacée : seule l'exécution la plus récente conserve ses résultats",
+      "noPreviousRuns": "Aucune exécution précédente."
+    },
+    "atlasCohortEditor": {
+      "enterCohortNamePlaceholder": "Saisir le nom de la cohorte"
+    },
+    "customEra": {
+      "criteriaPrefix": "une période personnalisée à partir de",
+      "criteriaSuffix": "avec un écart de :",
+      "criteriaList": "Liste des critères",
+      "addCriteria": "Ajouter des critères…",
+      "additionalAttributes": "Attributs supplémentaires",
+      "noCriteria": "Aucun critère pour l'instant.",
+      "noOptionalAttributes": "Aucun attribut supplémentaire pour l'instant.",
+      "attributes": {
+        "first": {
+          "label": "Première période",
+          "description": "Limiter à la première période admissible"
+        },
+        "correlatedCriteria": {
+          "description": "Filtrer à l'aide de critères imbriqués"
+        }
+      }
+    },
+    "episode": {
+      "title": "un épisode de",
+      "attributes": {
+        "first": {
+          "label": "Premier épisode",
+          "description": "Limiter au premier épisode de l'historique"
+        },
+        "age": {
+          "description": "Filtrer selon l'âge au début de l'épisode"
+        }
+      }
+    },
+    "expressionCartoonBindings": {
+      "noInclusionRules": "Aucune règle d'inclusion"
+    },
+    "cohortExpressionEditor": {
+      "addTrimmingOptions": "ajouter des options de troncature…",
+      "entryEventsAnyHint": "Les événements d'entrée sont combinés avec N'IMPORTE LEQUEL (ou)",
+      "days": "jours",
+      "inclusionCriteria": "Critères d'inclusion",
+      "noCensoring": "Aucune censure",
+      "clearTrimmingDate": "Effacer la date",
+      "inclusionCriteriaTextShort": "Aucune règle d'inclusion : en ajouter une restreint les patients admissibles au-delà des événements d'entrée.",
+      "entryEvents": "Événements d'entrée dans la cohorte",
+      "entryOn": "Entrée dans la cohorte le",
+      "addCriteriaToGroup": "Ajouter des critères au groupe",
+      "continuousObservation": "Observation continue",
+      "daysBefore": "Jours avant",
+      "daysAfter": "Jours après",
+      "noPrimaryCriteria": "Aucun critère principal pour l'instant. Cliquez sur « Ajouter des critères au groupe » pour commencer.",
+      "restrictInitialEvents": "Restreindre les événements initiaux",
+      "exitCriteria": "Sortie et périodes",
+      "cohortEras": "Périodes de cohorte",
+      "eraCollapseGap": "Écart maximal pour fusionner les périodes :",
+      "leftCensorStartDates": "Censurer à gauche les dates de début de cohorte au",
+      "rightCensorEndDates": "Censurer à droite les dates de fin de cohorte au",
+      "limitRestrictedEventsTo": "Limiter les événements restreints à",
+      "observationSummary": "Observation continue : {prior} j avant · {post} j après"
+    },
+    "conceptSet": {
+      "addConcepts": "Ajouter des concepts"
+    },
+    "conceptAddBox": {
+      "selectConceptSet": "Sélectionner un jeu de concepts",
+      "anyOf": "l'un ou l'autre de",
+      "notAnyOf": "aucun de",
+      "addConcepts": "Ajouter des concepts",
+      "noConceptsSelected": "Aucun concept sélectionné"
+    },
+    "conceptSetBuilder": {
+      "newConceptSet": "Nouveau jeu de concepts",
+      "newDialogTitle": "Créer un jeu de concepts",
+      "conceptSetName": "Nom du jeu de concepts",
+      "usingSearchTerms": "À partir de termes de recherche (facultatif)",
+      "usingSearchTermsHint": "Commencer le jeu avec le concept standard qui correspond le mieux à ces termes",
+      "searchTermsTooShort": "Les termes de recherche doivent compter au moins 4 lettres ou 2 termes distincts",
+      "searchTermsNoSource": "Une source de vocabulaire et une source de résultats doivent être configurées pour utiliser des termes de recherche",
+      "searchTermsNoMatch": "Aucun concept standard ne correspond à « {terms} ». Essayez d'autres termes.",
+      "searchTermsFailed": "La recherche de concepts a échoué. Veuillez réessayer.",
+      "selectConceptSet": "Sélectionner un jeu de concepts…",
+      "inThisDefinition": "Dans cette définition",
+      "importFromRepository": "Importer depuis le référentiel"
+    },
+    "conditionEra": {
+      "title": "une période de condition de"
+    },
+    "conditionOccurrence": {
+      "title": "une occurrence de condition de",
+      "attributes": {
+        "occurrenceStartDate": {
+          "label": "Date de début de la condition"
+        },
+        "occurrenceEndDate": {
+          "label": "Date de fin de la condition"
+        },
+        "visitType": {
+          "label": "Visite",
+          "description": "Filtrer selon la visite"
+        }
+      }
+    },
+    "criteriaGroup": {
+      "addCriteria": "Ajouter des critères au groupe…",
+      "addNestedGroup": "Ajouter un groupe imbriqué",
+      "nestedCriteria": {
+        "selectLogicType": "Choisir le type de logique",
+        "depthWarning": "Profondeur d'imbrication : {depth}/10"
+      },
+      "clickToChangeMatchType": "Cliquer pour changer le type de correspondance",
+      "noEventsInGroup": "Aucun événement dans le groupe. Ajoutez des événements pour construire la logique des critères.",
+      "matchAtLeast": "Au moins {count}",
+      "matchAtMost": "Au plus {count}"
+    },
+    "demographicCriteria": {
+      "name": "Critères démographiques",
+      "attributes": {
+        "age": {
+          "description": "Filtrer par âge"
+        },
+        "gender": {
+          "description": "Filtrer par sexe"
+        },
+        "occurrenceStartDate": {
+          "label": "Date de début de l'occurrence",
+          "description": "Filtrer selon la date de début de l'occurrence"
+        },
+        "occurrenceEndDate": {
+          "label": "Date de fin de l'occurrence",
+          "description": "Filtrer selon la date de fin de l'occurrence"
+        }
+      }
+    },
+    "entityImport": {
+      "failed": "Échec de l'importation.",
+      "invalidJson": "{file} n'est pas un JSON valide."
+    },
+    "feasibilityAttritionReport": {
+      "inclusionRule": "Règle d'inclusion"
+    },
+    "filterPanel": {
+      "buttons": {
+        "clear": "Effacer"
+      }
+    },
+    "userBar": {
+      "signin": "Se connecter",
+      "signout": "Se déconnecter",
+      "apiKeys": "Clés d'API"
+    },
+    "welcome": {
+      "password": "Mot de passe",
+      "runas": "Agir en tant que",
+      "username": "Nom d'utilisateur"
+    },
+    "windowedCriteria": {
+      "ignoreObservationPeriod": "ignorer la période d'observation"
+    },
+    "generation": {
+      "generate": "Générer",
+      "unsavedChanges": "Enregistrez les modifications avant l'exécution",
+      "fixErrors": "Corrigez les erreurs de validation avant l'exécution",
+      "noSourcesConfigured": "Aucune source de données configurée."
+    },
+    "nameValidation": {
+      "empty": "Le nom est vide."
+    },
+    "tags": {
+      "tagNamePlaceholder": "Nom de l'étiquette",
+      "tagGroupLabel": "Groupe d'étiquettes *",
+      "tagNameLabel": "Nom de l'étiquette *",
+      "colorOptional": "Couleur (facultatif)",
+      "colorDefaultsHint": "Par défaut, couleur du groupe ({color})",
+      "selectGroupFirst": "Choisissez d'abord un groupe d'étiquettes",
+      "showAdvancedOptions": "Afficher les options avancées",
+      "iconOptional": "Icône (facultatif)",
+      "iconHint": "Nom d'une icône Material Design (p. ex. mdi-star)",
+      "permissionProtected": "Protégée par permission",
+      "permissionProtectedHint": "Exiger des permissions particulières pour attribuer ou retirer cette étiquette",
+      "tagNameRequired": "Le nom de l'étiquette est obligatoire",
+      "tagNameMaxLength": "Le nom de l'étiquette doit compter moins de 255 caractères",
+      "tagGroupRequired": "Le groupe d'étiquettes est obligatoire",
+      "tagCreatedSuccess": "Étiquette « {name} » créée!",
+      "createTagError": "Impossible de créer l'étiquette. Veuillez réessayer.",
+      "manageTags": "Gérer les étiquettes",
+      "searchTagsPlaceholder": "Rechercher des étiquettes…",
+      "clearAll": "Tout effacer",
+      "loadingTags": "Chargement des étiquettes…",
+      "noTagGroups": "Aucun groupe d'étiquettes trouvé. Créez d'abord des groupes d'étiquettes dans le panneau de configuration.",
+      "noTagsMatching": "Aucune étiquette ne correspond à « {query} »",
+      "noTagsInGroup": "Aucune étiquette dans ce groupe pour l'instant.",
+      "createNewTag": "Créer une étiquette"
+    },
+    "versions": {
+      "editComment": "Modifier le commentaire",
+      "commentPlaceholder": "Commentaire",
+      "preview": "Aperçu",
+      "createACopy": "Créer une copie",
+      "current": "Actuelle",
+      "commentMaxLength": "Le commentaire doit compter moins de 500 caractères",
+      "saveCommentError": "Impossible d'enregistrer le commentaire"
+    },
+    "auth": {
+      "sessionEyebrow": "SESSION",
+      "sessionWillExpireIn": "Votre session expirera dans",
+      "extendSessionPrompt": "Voulez-vous prolonger votre session?",
+      "logout": "Se déconnecter",
+      "unknownUser": "Inconnu",
+      "welcomeBack": "Bon retour",
+      "signInToAtlas": "Connectez-vous pour continuer"
+    },
+    "profileTimeline": {
+      "eyebrow": "CHRONOLOGIE",
+      "title": "Chronologie des événements",
+      "dayRange": "Jour {start} → {end}",
+      "axisDay": "Jour (0 = entrée dans la cohorte)",
+      "cohortEntry": "Entrée dans la cohorte",
+      "timeRange": "Période",
+      "allTime": "Toute la période",
+      "days30": "±30 jours",
+      "year1": "±1 an",
+      "selectOnChart": "Sélectionner sur le graphique",
+      "selectOnChartHint": "Faites glisser sur le graphique pour choisir une période."
+    },
+    "profileEventsTable": {
+      "eyebrow": "ÉVÉNEMENTS"
+    },
+    "profileObservationBand": {
+      "eyebrow": "OBSERVATION",
+      "title": "Périodes d'observation",
+      "empty": "Aucune période d'observation enregistrée"
+    },
+    "highlightsConceptList": {
+      "colorCoral": "Corail",
+      "colorSky": "Ciel",
+      "colorMint": "Menthe",
+      "colorAmber": "Ambre",
+      "colorLavender": "Lavande",
+      "colorRose": "Rose"
+    },
+    "cohortSamples": {
+      "male": "Homme",
+      "female": "Femme",
+      "other": "Autre",
+      "otherNonBinary": "Autre / non binaire",
+      "allPersons": "Toutes les personnes",
+      "title": "Échantillons",
+      "description": "Sélections aléatoires de personnes tirées de la cohorte générée, éventuellement filtrées par âge et par sexe.",
+      "newSample": "Nouvel échantillon",
+      "failedToLoadSamples": "Impossible de charger les échantillons",
+      "failedToLoadSampleDetail": "Impossible de charger le détail de l'échantillon",
+      "failedToCreateSample": "Impossible de créer l'échantillon",
+      "creating": "Création de l'échantillon…",
+      "sampleCreated": "Échantillon « {name} » créé",
+      "creationInProgress": "Un échantillon est déjà en cours de création pour cette source. Attendez la fin avant d'en lancer un autre."
+    },
+    "cohortSampleDetail": {
+      "source": "Source : {name}",
+      "personsCreated": "{count} personnes · créé le {date}",
+      "records": "Enregistrements",
+      "noRecords": "Cet échantillon ne contient aucun dossier de personne."
+    },
+    "cohortSampleCreate": {
+      "eyebrow": "COHORTE",
+      "title": "Nouvel échantillon de cohorte",
+      "numberOfPersons": "Nombre de personnes",
+      "maximum": "Maximum {max}",
+      "genderOptional": "Sexe (facultatif)",
+      "ageOptional": "Âge (facultatif)",
+      "minAge": "Âge min.",
+      "maxAge": "Âge max.",
+      "createSample": "Créer l'échantillon",
+      "ageModeLessThan": "< inférieur à",
+      "ageModeAtMost": "≤ au plus",
+      "ageModeEqualTo": "= égal à",
+      "ageModeAtLeast": "≥ au moins",
+      "ageModeGreaterThan": "> supérieur à",
+      "ageModeBetween": "entre",
+      "ageModeNotBetween": "pas entre"
+    },
+    "cohortSamplesList": {
+      "empty": "Aucun échantillon n'a encore été généré pour cette cohorte et cette source.",
+      "persons": "Personnes",
+      "refreshSample": "Actualiser l'échantillon",
+      "deleteSample": "Supprimer l'échantillon"
+    },
+    "profileSidePanel": {
+      "highlights": "Surlignages",
+      "showHighlights": "Afficher les surlignages",
+      "hideHighlights": "Masquer les surlignages",
+      "accessDenied403": "Vous n'avez pas accès au profil de cette personne dans cette source de données. Demandez à votre administrateur de vous donner l'accès en LECTURE à la source.",
+      "failedToLoadProfile": "Impossible de charger le profil."
+    },
+    "characterizationDashboard": {
+      "distributions": "Distributions",
+      "demographicProfile": "Profil démographique",
+      "ageDistribution": "Distribution de l'âge",
+      "prevalenceComparison": "Comparaison des prévalences",
+      "covariateBalance": "Équilibre des covariables (différence moyenne standardisée)",
+      "imbalanceNote": "Les covariables avec |DMS| > 0,1 (lignes pointillées) sont considérées comme déséquilibrées",
+      "topCovariates": "Covariables les plus prévalentes",
+      "noVisualizationData": "Aucune donnée à visualiser.",
+      "smdAxis": "Différence moyenne standardisée",
+      "smdShort": "DMS",
+      "cohortIndexed": "Cohorte {n}"
+    },
+    "characterizationTable1": {
+      "overall": "Ensemble",
+      "colHint": "N (%) / Moyenne (ÉT)",
+      "n": "N"
+    },
+    "characterizationResults": {
+      "covariateDetail": "DÉTAIL DE LA COVARIABLE",
+      "searchCovariates": "Filtrer les résultats par nom",
+      "concept": "Concept",
+      "smdLabel": "Différence moyenne standardisée",
+      "noCovariateSelected": "Aucune covariable sélectionnée.",
+      "temporalTitle": "Distribution dans le temps",
+      "annualAvailable": "Distribution annuelle disponible dans Explorer",
+      "temporalAvailable": "Distribution temporelle disponible dans Explorer",
+      "timeSeriesComparativeNote": "Les distributions annuelle et temporelle ne sont présentées que pour une seule cohorte. Sélectionnez une cohorte dans les filtres pour les voir.",
+      "columnWithN": "{label} (N={n})",
+      "personsAnalyzed": "Personnes analysées",
+      "annual": "Annuelle",
+      "daily": "Quotidienne",
+      "year": "Année"
+    },
+    "characterizationDesign": {
+      "detailsEyebrow": "DÉTAILS"
+    },
+    "temporalWindowEditor": {
+      "shortTermBaseline": "Période de référence courte (−30 à 0 jours)",
+      "mediumTermBaseline": "Période de référence moyenne (−180 à 0 jours)",
+      "longTermBaseline": "Période de référence longue (−365 à 0 jours)",
+      "allTimePriorToIndex": "Toute la période avant l'index",
+      "onIndexDate": "À la date index",
+      "acuteFollowUp": "Suivi aigu (0 à 30 jours après)",
+      "ninetyDayFollowUp": "Suivi de 90 jours (0 à 90 jours après)",
+      "oneYearFollowUp": "Suivi d'un an (0 à 365 jours après)",
+      "allTimeAfterIndex": "Toute la période après l'index",
+      "eventOverlapsWithIndex": "l'événement chevauche l'index"
+    },
+    "conceptSetPicker": {
+      "setCountOne": "1 jeu",
+      "setCountOther": "{count} jeux"
+    },
+    "eventCard": {
+      "addTemporalWindow": "Ajouter une fenêtre temporelle",
+      "selectSourceConcept": "Sélectionner un concept source"
+    },
+    "configurationWarningBanner": {
+      "title": "Avertissements de validation de la configuration",
+      "description": "Certains types de filtres de la configuration sont invalides ou mal configurés. Ces filtres ne seront pas disponibles dans l'interface :",
+      "invalidFilterTypes": "Types de filtres invalides",
+      "contactAdmin": "Communiquez avec votre administrateur pour mettre à jour le fichier de configuration (atlas-config.json)."
+    },
+    "cohortList": {
+      "emptyMatchQueryAndTags": "Aucune cohorte ne correspond à « {query} » avec les étiquettes sélectionnées.",
+      "emptyMatchQuery": "Aucune cohorte ne correspond à « {query} ».",
+      "emptyMatchTags": "Aucune cohorte ne correspond aux étiquettes sélectionnées.",
+      "emptyNoCohorts": "Aucune cohorte pour l'instant : créez-en une pour définir une population d'étude."
+    },
+    "cohortReportDrawer": {
+      "backToSamples": "Retour aux échantillons",
+      "personTitle": "Personne {id}",
+      "profileTitle": "Profil"
+    },
+    "conceptSearch": {
+      "searching": "Recherche de concepts…",
+      "foundResults": "{count} résultats trouvés",
+      "conceptMeta": "ID : {id} | Code : {code} | Domaine : {domain}"
+    },
+    "cohortBuilder": {
+      "saveToServerError": "Impossible d'enregistrer la cohorte sur le serveur",
+      "conceptSetLoadFailed": "Impossible d'ajouter le jeu de concepts « {name} »",
+      "conceptSetMissingConcepts": "Le jeu de concepts « {name} » contient des concepts absents du vocabulaire sélectionné",
+      "conceptSetMissingConceptsDetail": "Les ID de concepts {ids} sont conservés dans la définition de cohorte, mais ne peuvent pas être affichés avec la source de vocabulaire actuelle.",
+      "saveSuccess": "Cohorte enregistrée",
+      "saveError": "Impossible d'enregistrer la cohorte",
+      "loadError": "Impossible de charger la cohorte",
+      "parseError": "Impossible d'analyser la définition de cohorte",
+      "exportDownloaded": "JSON de la cohorte téléchargé",
+      "copiedToClipboard": "JSON de la cohorte copié dans le presse-papiers",
+      "copyFailed": "Impossible de copier dans le presse-papiers",
+      "sqlMenuTitle": "SQL",
+      "sqlMenuSubtitle": "Voir et télécharger le SQL généré",
+      "sqlDialogTitle": "SQL de la cohorte",
+      "sqlDialogSubtitle": "La requête que génère cette cohorte. Le SQL modèle garde ses @paramètres et s'exécute partout; choisissez un dialecte pour le voir rendu pour une base de données précise.",
+      "sqlDialect": "Dialecte",
+      "sqlDialectTemplate": "Modèle (sans dialecte)",
+      "printFriendlyMenuTitle": "Version imprimable",
+      "printFriendlyMenuSubtitle": "Voir une version lisible de la définition de cohorte",
+      "printFriendlyDialogTitle": "Version imprimable",
+      "printFriendlyDialogSubtitle": "Une vue lisible de cette définition de cohorte.",
+      "jsonViewEdit": "Voir / modifier",
+      "jsonViewEditSubtitle": "Remplacer la cohorte à partir d'un JSON",
+      "jsonDialogTitle": "JSON de la cohorte",
+      "jsonDialogSubtitle": "Modifiez directement l'expression Atlas. L'appliquer remplace la logique de la cohorte; le nom et la description sont conservés.",
+      "jsonPlaceholder": "Collez une expression de cohorte Atlas ou chargez-la depuis un fichier…",
+      "jsonLoadFile": "Charger un fichier",
+      "jsonCopied": "Copié",
+      "jsonApply": "Appliquer au constructeur",
+      "jsonApplied": "JSON de la cohorte appliqué : vérifiez le constructeur, puis enregistrez",
+      "jsonInvalid": "JSON invalide : {error}",
+      "jsonInvalidExpression": "Ce n'est pas une expression de cohorte Atlas valide",
+      "jsonImportFailed": "Échec de l'importation : {error}",
+      "jsonReadFailed": "Impossible de lire le fichier"
+    },
+    "conceptDetail": {
+      "closeDetails": "Fermer les détails du concept",
+      "goBack": "Retour",
+      "addToConceptSet": "Ajouter au jeu de concepts",
+      "copyId": "Copier l'ID",
+      "sourcesLoadFailed": "Impossible de charger les sources de données.",
+      "noResultsSources": "Aucune source de données avec un schéma de résultats n'est disponible.",
+      "showFewerSources": "Afficher moins de sources",
+      "showAllSources": "Afficher les {count} sources",
+      "conceptDetailsTitle": "Détails du concept",
+      "conceptId": "ID du concept",
+      "conceptClass": "Classe du concept",
+      "noHierarchyForConcept": "Aucune hiérarchie trouvée pour ce concept.",
+      "hierarchyLoadFailed": "Impossible de charger la hiérarchie de ce concept.",
+      "moreDescendants": "{count} autres descendants",
+      "noRelatedConcepts": "Aucun concept apparenté trouvé.",
+      "relationshipsCount": "{count} relations",
+      "statSummary": "{persons} personnes · {descendants} desc."
+    },
+    "conceptHierarchyDialog": {
+      "title": "Hiérarchie · {concept}",
+      "viewFullHierarchy": "Voir toute la hiérarchie",
+      "treeView": "Arbre",
+      "tabularView": "Tableau",
+      "loading": "Chargement de la hiérarchie…",
+      "filterPlaceholder": "Filtrer par nom ou par code…",
+      "filterByClass": "Filtrer par classe",
+      "filterByDomain": "Filtrer par domaine",
+      "filterByVocabulary": "Filtrer par vocabulaire",
+      "sortRecordCount": "Trier par nombre d'enregistrements",
+      "sortDescendantRecordCount": "Trier par nombre d'enregistrements (descendants inclus)",
+      "counts": "{ancestors} ancêtres · {descendants} descendants",
+      "ancestors": "Ancêtres",
+      "ancestorDistance": "distance {distance}",
+      "showMoreAncestors": "Afficher {count} autres ancêtres",
+      "collapseAncestors": "Afficher seulement les parents directs",
+      "currentConcept": "Concept actuel",
+      "descendants": "Descendants",
+      "collapseDescendants": "Afficher seulement les enfants directs",
+      "showMoreDescendants": "Afficher {count} autres enfants",
+      "descendantDistance": "distance {distance}",
+      "expandConcept": "Développer {name}",
+      "collapseConcept": "Réduire {name}",
+      "inSet": "dans le jeu",
+      "excluded": "exclu",
+      "withDescendants": "+desc.",
+      "expandFailed": "Impossible de charger les enfants",
+      "added": "{count} concepts ajoutés",
+      "addedSkipped": "{count} concepts ajoutés, {skipped} ignorés car déjà dans le jeu"
+    },
+    "conceptTable": {
+      "selectAllConcepts": "Sélectionner tous les concepts",
+      "selectConcept": "Sélectionner {name}",
+      "noRecords": "Aucun enregistrement à afficher",
+      "itemsPerPage": "Éléments par page :",
+      "inConceptSet": "Dans le jeu"
+    },
+    "config": {
+      "cache": {
+        "clearHelp": "Videz les données de configuration en cache pour forcer leur rechargement depuis le serveur. Cela peut régler des problèmes de données périmées ou corrompues.",
+        "statusLabel": "État du cache :",
+        "clearDialogTitle": "Vider le cache",
+        "clearConfirm": "Voulez-vous vraiment vider le cache de configuration? Cette action est irréversible.",
+        "clearError": "Impossible de vider le cache. Veuillez réessayer."
+      },
+      "panel": {
+        "closeAria": "Fermer le panneau de configuration",
+        "tabCache": "Cache",
+        "noAdminAccess": "Vous n'avez accès à aucun paramètre d'administration."
+      },
+      "dataSources": {
+        "loadError": "Impossible de charger les sources de données"
+      },
+      "vocabulary": {
+        "help": "Configurez le nom du schéma de base de données utilisé pour consulter le vocabulaire. Ce paramètre détermine le schéma PostgreSQL interrogé pour les tables du vocabulaire OMOP.",
+        "schemaHint": "Nom du schéma PostgreSQL (p. ex. « public », « vocab_v5 »)",
+        "updated": "Schéma du vocabulaire changé pour « {value} »",
+        "updateError": "Impossible de mettre à jour le schéma. Veuillez réessayer.",
+        "reverted": "Valeur rétablie : « {value} »",
+        "undoError": "Impossible d'annuler. Veuillez réessayer.",
+        "schemaRequired": "Le nom du schéma est obligatoire",
+        "schemaTooLong": "Nom de schéma trop long ({max} caractères au maximum)",
+        "schemaInvalidStart": "Le schéma doit commencer par une lettre ou un trait de soulignement",
+        "schemaInvalidChars": "Le schéma ne peut contenir que des lettres, des chiffres et des traits de soulignement"
+      },
+      "trexsql": {
+        "loadError": "Impossible de charger les sources de données",
+        "buildStarted": "Construction du cache lancée",
+        "buildStartError": "Impossible de lancer la construction du cache",
+        "buildComplete": "Construction du cache terminée",
+        "buildFailed": "Échec de la construction du cache",
+        "deleteComplete": "Cache supprimé",
+        "deleteFailed": "Impossible de supprimer le cache"
+      },
+      "tags": {
+        "colorHexHint": "Code de couleur hexadécimal pour l'identification visuelle",
+        "iconMdiFolderHint": "Nom d'une icône Material Design (p. ex. mdi-tag, mdi-folder)",
+        "nameTooLong": "Le nom doit compter moins de 255 caractères",
+        "inheritColorHint": "Laisser vide pour reprendre celle du groupe",
+        "iconInheritHint": "Nom d'une icône Material Design, ou vide pour reprendre celle du groupe",
+        "tagColumn": "Étiquette",
+        "usageColumn": "Utilisation",
+        "editTagAria": "Modifier l'étiquette",
+        "deleteTagAria": "Supprimer l'étiquette",
+        "noTagsInGroup": "Aucune étiquette dans ce groupe",
+        "createFirstTag": "Créez une première étiquette pour commencer",
+        "requiredChip": "Obligatoire",
+        "columnChip": "Colonne",
+        "showTagsButton": "Afficher les étiquettes",
+        "editGroupAria": "Modifier le groupe d'étiquettes",
+        "deleteGroupAria": "Supprimer le groupe d'étiquettes",
+        "createFirstGroup": "Créez un premier groupe d'étiquettes pour commencer",
+        "sectionHelp": "Gérez les groupes d'étiquettes pour organiser et classer les cohortes et les jeux de concepts. Les groupes d'étiquettes permettent d'ajouter des métadonnées structurées à vos éléments.",
+        "tagsInGroupTitle": "Étiquettes de « {name} »",
+        "backToGroups": "Retour aux groupes d'étiquettes",
+        "enableFreeFormTooltip": "Activez « Libre » sur ce groupe d'étiquettes pour permettre des étiquettes personnalisées.",
+        "noCustomTagsPrefix": "Ce groupe n'accepte pas d'étiquettes personnalisées. Modifiez le groupe et activez",
+        "noCustomTagsSuffix": "pour ajouter des étiquettes ici.",
+        "deleteGroupConfirm": "Voulez-vous vraiment supprimer « {name} »?",
+        "deleteTagTitle": "Supprimer l'étiquette",
+        "deleteTagConfirm": "Voulez-vous vraiment supprimer « {name} »? L'étiquette sera retirée de tous les éléments.",
+        "loadGroupsError": "Impossible de charger les groupes d'étiquettes",
+        "groupUpdated": "Groupe d'étiquettes « {name} » mis à jour",
+        "groupCreated": "Groupe d'étiquettes « {name} » créé",
+        "saveGroupError": "Impossible d'enregistrer le groupe d'étiquettes",
+        "groupNotEmpty": "Impossible de supprimer le groupe d'étiquettes : il contient des étiquettes",
+        "groupDeleted": "Groupe d'étiquettes « {name} » supprimé",
+        "tagUpdated": "Étiquette « {name} » mise à jour",
+        "tagCreated": "Étiquette « {name} » créée",
+        "saveTagError": "Impossible d'enregistrer l'étiquette",
+        "tagDeleted": "Étiquette « {name} » supprimée",
+        "deleteTagError": "Impossible de supprimer l'étiquette"
+      },
+      "permissions": {
+        "editRole": "Modifier le rôle",
+        "createNewRole": "Créer un rôle",
+        "roleNameRequiredLabel": "Nom du rôle *",
+        "roleNameRequired": "Le nom du rôle est obligatoire",
+        "roleNameEmpty": "Le nom du rôle ne peut pas être vide",
+        "roleNameTooLong": "Le nom du rôle doit compter moins de 255 caractères",
+        "roleNameExists": "Un rôle porte déjà ce nom",
+        "updateRoleError": "Impossible de mettre à jour le rôle. Veuillez réessayer.",
+        "createRoleError": "Impossible de créer le rôle. Veuillez réessayer.",
+        "unexpectedError": "Une erreur inattendue s'est produite",
+        "deleteRoleTitle": "Supprimer le rôle?",
+        "roleAssignedTo": "Ce rôle est attribué à",
+        "usersWord": "utilisateurs",
+        "userWord": "utilisateur",
+        "deleteRemovesFromUsers": "Supprimer ce rôle le retirera de tous les utilisateurs auxquels il est attribué.",
+        "confirmDeleteRolePrefix": "Voulez-vous vraiment supprimer le rôle",
+        "deleteRoleButton": "Supprimer le rôle",
+        "deleteRoleError": "Impossible de supprimer le rôle. Veuillez réessayer.",
+        "newRole": "Nouveau rôle",
+        "noRolesFound": "Aucun rôle trouvé. Créez un premier rôle pour commencer.",
+        "noDescription": "Aucune description",
+        "backToRoles": "Retour aux rôles",
+        "editRoleAria": "Modifier le rôle",
+        "deleteRoleAria": "Supprimer le rôle",
+        "roleName": "Nom du rôle",
+        "editRoleNameAria": "Modifier le nom du rôle",
+        "noDescriptionProvided": "Aucune description fournie",
+        "editDescriptionAria": "Modifier la description",
+        "updateRoleNameError": "Impossible de mettre à jour le nom du rôle. Veuillez réessayer.",
+        "updateDescriptionError": "Impossible de mettre à jour la description. Veuillez réessayer.",
+        "noRolesFoundTitle": "Aucun rôle trouvé",
+        "createFirstRoleHint": "Créez un premier rôle pour commencer à gérer l'accès par rôles.",
+        "createFirstRole": "Créer un premier rôle",
+        "rolesFilteredCount": "{count} rôles sur {total}",
+        "rolesTotal": "{count} rôles au total",
+        "roleTotal": "{count} rôle au total",
+        "searchPermissions": "Rechercher des permissions…",
+        "changesCount": "{count} modifications",
+        "changeCount": "{count} modification",
+        "saveChanges": "Enregistrer les modifications",
+        "loadingPermissions": "Chargement des permissions…",
+        "ofWord": "sur",
+        "permissionsAssigned": "permissions attribuées",
+        "filteredFromTotal": "(filtrés parmi {total} au total)",
+        "allCategories": "Toutes les catégories",
+        "permissionColumn": "Permission",
+        "categoryColumn": "Catégorie",
+        "permissionsUpdated": "{count} permissions mises à jour",
+        "permissionUpdated": "{count} permission mise à jour",
+        "savePermissionsError": "Impossible d'enregistrer les modifications des permissions",
+        "searchUsers": "Rechercher des utilisateurs par identifiant ou courriel…",
+        "loadingUsers": "Chargement des utilisateurs…",
+        "usersAssigned": "utilisateurs attribués",
+        "emailColumn": "Courriel",
+        "userAssignmentsUpdated": "{count} attributions d'utilisateurs mises à jour",
+        "userAssignmentUpdated": "{count} attribution d'utilisateur mise à jour",
+        "saveUsersError": "Impossible d'enregistrer les attributions d'utilisateurs",
+        "utilitiesIntro": "Importer et exporter des configurations de rôles pour la sauvegarde, le déploiement ou le partage entre environnements.",
+        "exportRole": "Exporter le rôle",
+        "exportRoleDescription": "Télécharger la configuration de ce rôle dans un fichier JSON, avec toutes ses permissions et ses utilisateurs.",
+        "exportCompatNote": "Le fichier exporté sera compatible avec Atlas 2.x et pourra être importé dans n'importe quelle instance d'Atlas.",
+        "exportRoleAsJson": "Exporter le rôle en JSON",
+        "importRole": "Importer un rôle",
+        "importRoleDescription": "Importer la configuration d'un rôle depuis un fichier JSON. Un nouveau rôle sera créé avec les permissions et les utilisateurs indiqués.",
+        "noteLabel": "Remarque :",
+        "importRoleNote": "L'importation crée toujours un nouveau rôle. Si un rôle du même nom existe, il vous sera demandé de le renommer.",
+        "importRoleFromJson": "Importer un rôle depuis un JSON",
+        "exportRoleError": "Impossible d'exporter le rôle",
+        "roleExported": "Rôle « {name} » exporté",
+        "roleImported": "Rôle « {name} » importé",
+        "importSelectFileHelp": "Sélectionnez un fichier JSON contenant la configuration d'un rôle, au format compatible avec Atlas 2.x.",
+        "selectJsonFile": "Sélectionner un fichier JSON",
+        "roleNameConflict": "Conflit de nom de rôle",
+        "roleWithNamePrefix": "Un rôle nommé",
+        "alreadyExistsSuffix": "existe déjà.",
+        "howToProceed": "Comment voulez-vous procéder?",
+        "conflictSkip": "Ignorer : annuler l'importation",
+        "conflictRename": "Renommer : importer sous un nouveau nom",
+        "newRoleName": "Nom du nouveau rôle",
+        "newRoleNameHint": "Saisissez un nom unique pour le rôle importé",
+        "validatingImport": "Validation des données à importer…",
+        "readyToImport": "Prêt pour l'importation",
+        "importPreviewIntro": "La configuration de rôle suivante sera importée :",
+        "roleNameLabel": "Nom du rôle :",
+        "descriptionLabel": "Description :",
+        "permissionsLabel": "Permissions :",
+        "usersLabel": "Utilisateurs :",
+        "warningsLabel": "Avertissements :",
+        "next": "Suivant",
+        "continue": "Continuer",
+        "selectJsonFileError": "Veuillez sélectionner un fichier JSON",
+        "readFileError": "Impossible de lire le fichier",
+        "invalidImportFormat": "Format d'importation de rôle invalide : nom du rôle manquant",
+        "warnNoPermissions": "Aucune permission n'est attribuée au rôle",
+        "warnNoUsers": "Aucun utilisateur n'est attribué au rôle",
+        "invalidJsonFormat": "Format JSON invalide. Vérifiez le fichier et réessayez.",
+        "validateImportError": "Impossible de valider les données à importer",
+        "updateRoleNameFailed": "Impossible de mettre à jour le nom du rôle",
+        "importRoleRetry": "Impossible d'importer le rôle. Veuillez réessayer.",
+        "importRoleError": "Impossible d'importer le rôle"
+      }
+    },
+    "domainPrevalenceTable": {
+      "largeDatasetHint": "Grand jeu de données détecté ({count} entrées). Seules les 1 000 entrées les plus prévalentes sont affichées pour des raisons de performance : utilisez la recherche ou l'exportation CSV pour obtenir toutes les données.",
+      "prevalencePercent": "Prévalence (%)",
+      "noEntriesFound": "Aucune entrée trouvée",
+      "showingAllEntries": "Affichage des {count} entrées",
+      "showingRange": "Affichage de {start} à {end} sur {total} entrées"
+    },
+    "domainPrevalenceTreemap": {
+      "clickAction": "Cliquez",
+      "clickHint": "sur une zone pour voir l'analyse détaillée",
+      "noHierarchyNote": "Le regroupement hiérarchique n'est pas disponible pour cette source de données",
+      "groupByHierarchy": "Regrouper par hiérarchie",
+      "unclassified": "Non classé"
+    },
+    "incidenceRate": {
+      "importInputAria": "Importer un devis de taux d'incidence",
+      "removeCohort": "Retirer la cohorte",
+      "selectCohorts": "Sélectionner des cohortes",
+      "outcomeOverview": "Vue d'ensemble des issues",
+      "outcomeOverviewNote": "Cliquez sur une ligne pour l'examiner. Chaque issue exclut les personnes qui avaient déjà l'événement à la date index.",
+      "personsAtRisk": "Personnes à risque",
+      "personsAtRiskTooltip": "Personnes à risque dans la cohorte cible pendant la période à risque",
+      "outcomeCases": "Cas de l'issue",
+      "outcomeCasesTooltip": "Personnes ayant présenté l'issue pendant le suivi ({proportion})",
+      "personYearsTooltip": "Temps-personne total observé pour toutes les personnes, en personnes-années",
+      "personYearsAtRisk": "Personnes-années à risque",
+      "incidenceRateTooltip": "Taux d'incidence : {cases} cas pour {years} personnes-années, rapporté à {multiplier}",
+      "incidenceRatePerPy": "Taux d'incidence pour {multiplier} personnes-années",
+      "notComparable": "Non comparable entre les issues",
+      "percentProportion": "Proportion de {value} %",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "removeRule": "Retirer la règle",
+      "stratifiedIncidence": "Incidence stratifiée",
+      "lowerRate": "Taux plus faible",
+      "higherRate": "Taux plus élevé",
+      "treemapLegendHint": "(couleur = taux d'incidence par personne-année; surface = personnes à risque)",
+      "viewValidationMessages": "Voir les messages de validation",
+      "analysisDesign": "Devis de l'analyse",
+      "validationMessages": "Messages de validation",
+      "noCasesFound": "Aucun cas trouvé pour cette combinaison cible/issue. Essayez une autre issue.",
+      "noneMatched": "Aucune correspondance",
+      "treemapNodeSummary": "{persons} personnes || {cases} cas || Taux : {rate} pour 1 000 personnes-années"
+    },
+    "pathwayCohortList": {
+      "removeCohort": "Retirer la cohorte"
+    },
+    "pathwayBuilder": {
+      "importPathwayDesign": "Importer un devis de parcours",
+      "versionHistory": "Historique des versions"
+    },
+    "pathwayPathDetails": {
+      "event": "Événement"
+    },
+    "drilldownDetails": {
+      "prevalenceByGenderAgeYear": "Prévalence par sexe, âge et année",
+      "lengthOfEra": "Durée de la période",
+      "distributionByType": "Distribution par type",
+      "distributionByUnit": "Distribution par unité",
+      "distributionByValue": "Distribution par valeur",
+      "distributionByOperator": "Distribution par opérateur",
+      "distributionByQualifier": "Distribution par qualificatif",
+      "noDetailedData": "Aucune donnée détaillée pour ce concept."
+    },
+    "tableExport": {
+      "copiedRows": "{count} lignes copiées dans le presse-papiers",
+      "copyFailed": "Impossible de copier les données dans le presse-papiers",
+      "exportedRows": "{count} lignes exportées dans {filename}.csv",
+      "exportFailed": "Impossible d'exporter le fichier CSV"
+    },
+    "notifications": {
+      "bellAriaLabel": "Notifications ({count} non lues)",
+      "heading": "Notifications",
+      "markAllRead": "Tout marquer comme lu",
+      "clear": "Effacer",
+      "allCaughtUp": "Vous êtes à jour.",
+      "remove": "Retirer"
+    },
+    "navBar": {
+      "mainNavigation": "Principale"
+    },
+    "authProviderSelect": {
+      "info": "Continuer avec",
+      "skipLogin": "Continuer sans se connecter"
+    },
+    "dateAdjust": {
+      "criteriaLabel": "Ajustement des dates"
+    },
+    "windowExpression": {
+      "eventEnds": "fin de l'événement",
+      "eventStarts": "début de l'événement",
+      "indexEnd": "fin de l'index",
+      "indexStart": "début de l'index",
+      "summary": "{anchor} entre {start} et {end} {indexAnchor}",
+      "endpointBefore": "{days} avant",
+      "endpointAfter": "{days} après",
+      "startAndEnd": "{start} et {end}"
+    },
+    "drugExposure": {
+      "title": "une exposition médicamenteuse de",
+      "attributes": {
+        "first": {
+          "label": "Première exposition",
+          "description": "Limiter à la première exposition de l'historique"
+        }
+      }
+    },
+    "correlatedCriteria": {
+      "restrictToSameVisit": "restreindre à la même visite",
+      "allowEventsOutsideObservation": "permettre les événements hors de la période d'observation",
+      "distinctBy": "Distincts par",
+      "usingDistinctEvents": "Avec des événements distincts",
+      "usingAllEvents": "Avec tous les événements",
+      "distinctColumn": {
+        "startDate": "Date de début",
+        "standardConcept": "Concept standard",
+        "visit": "Visite"
+      },
+      "occurrence": {
+        "exactly": "Exactement {count}",
+        "atLeast": "Au moins {count}",
+        "atMost": "Au plus {count}"
+      },
+      "occurrenceDistinct": "{occurrence} {column} distincts"
+    },
+    "deviceExposure": {
+      "title": "une exposition à un dispositif de",
+      "attributes": {
+        "first": {
+          "label": "Première exposition",
+          "description": "Limiter à la première exposition de l'historique"
+        },
+        "visitType": {
+          "label": "Visite",
+          "description": "Filtrer selon la visite"
+        }
+      }
+    },
+    "doseEra": {
+      "title": "une période de dose de",
+      "attributes": {
+        "first": {
+          "label": "Première période de dose",
+          "description": "Limiter à la première période de dose de l'historique"
+        },
+        "unit": {
+          "description": "Filtrer selon l'unité de dose"
+        }
+      }
+    },
+    "drugEra": {
+      "title": "une période d'exposition médicamenteuse de",
+      "attributes": {
+        "first": {
+          "label": "Première période d'exposition médicamenteuse",
+          "description": "Limiter à la première période d'exposition médicamenteuse de l'historique"
+        },
+        "occurrenceCount": {
+          "label": "Nombre d'occurrences",
+          "description": "Filtrer selon le nombre d'occurrences"
+        }
+      }
+    },
+    "measurement": {
+      "title": "une mesure de",
+      "attributes": {
+        "first": {
+          "label": "Première mesure",
+          "description": "Limiter à la première mesure de l'historique"
+        },
+        "occurrenceStartDate": {
+          "label": "Date de la mesure",
+          "description": "Filtrer selon la date de la mesure"
+        },
+        "unit": {
+          "description": "Filtrer selon l'unité de mesure"
+        }
+      }
+    },
+    "procedureOccurrence": {
+      "title": "une procédure de",
+      "attributes": {
+        "first": {
+          "label": "Première procédure",
+          "description": "Limiter à la première procédure de l'historique"
+        },
+        "occurrenceStartDate": {
+          "label": "Date de la procédure",
+          "description": "Filtrer selon la date de la procédure"
+        }
+      }
+    },
+    "observation": {
+      "title": "une observation de",
+      "attributes": {
+        "first": {
+          "label": "Première observation",
+          "description": "Limiter à la première observation de l'historique"
+        },
+        "occurrenceStartDate": {
+          "label": "Date de l'observation",
+          "description": "Filtrer selon la date de l'observation"
+        }
+      }
+    },
+    "visitDetail": {
+      "title": "un détail de visite de",
+      "attributes": {
+        "first": {
+          "label": "Premier détail de visite",
+          "description": "Limiter au premier détail de visite de l'historique"
+        }
+      }
+    },
+    "specimen": {
+      "title": "un spécimen de",
+      "attributes": {
+        "first": {
+          "label": "Premier spécimen",
+          "description": "Limiter au premier spécimen de l'historique"
+        },
+        "occurrenceStartDate": {
+          "label": "Date du spécimen",
+          "description": "Filtrer selon la date du spécimen"
+        }
+      }
+    },
+    "visitOccurrence": {
+      "title": "une visite de",
+      "attributes": {
+        "first": {
+          "label": "Première visite",
+          "description": "Limiter à la première visite de l'historique"
+        },
+        "occurrenceStartDate": {
+          "label": "Date de début de la visite"
+        },
+        "occurrenceEndDate": {
+          "label": "Date de fin de la visite"
+        }
+      }
+    },
+    "observationPeriod": {
+      "title": "période d'observation",
+      "attributes": {
+        "first": {
+          "label": "Première période d'observation",
+          "description": "Limiter à la première période d'observation de l'historique"
+        },
+        "ageAtStart": {
+          "description": "Filtrer selon l'âge au début de la période"
+        },
+        "ageAtEnd": {
+          "description": "Filtrer selon l'âge à la fin de la période"
+        }
+      }
+    },
+    "death": {
+      "title": "un décès de",
+      "attributes": {
+        "occurrenceStartDate": {
+          "label": "Date du décès",
+          "description": "Filtrer par date"
+        }
+      }
+    },
+    "payerPlanPeriod": {
+      "title": "une période de couverture de",
+      "attributes": {
+        "first": {
+          "label": "Première période de couverture",
+          "description": "Limiter à la première période de couverture de l'historique"
+        },
+        "ageAtStart": {
+          "description": "Filtrer selon l'âge au début de la période"
+        },
+        "ageAtEnd": {
+          "description": "Filtrer selon l'âge à la fin de la période"
+        }
+      }
+    },
+    "criteria": {
+      "addAttribute": "Ajouter un attribut…",
+      "selectConceptSet": "Sélectionner un jeu de concepts",
+      "editorNotImplemented": "Éditeur pas encore disponible."
+    },
+    "workbench": {
+      "hideAnalysisDesign": "Masquer le devis de l'analyse",
+      "showAnalysisDesign": "Afficher le devis de l'analyse",
+      "hideDesignPanel": "Masquer le panneau du devis",
+      "showDesignPanel": "Afficher le panneau du devis"
+    },
+    "conceptSetDelete": {
+      "title": "Supprimer le jeu de concepts?",
+      "usageOne": "1 critère l'utilise encore",
+      "usageMany": "{count} critères l'utilisent encore",
+      "warning": "Supprimer « {name} » le retirera de ces critères, et un critère sans jeu de concepts correspond à tout son domaine. {usage}."
+    },
+    "characterizationWorkbench": {
+      "personCount": "{count} personnes"
+    },
+    "languageSelector": {
+      "selectLanguage": "Choisir la langue"
+    },
+    "endStrategy": {
+      "censoring": {
+        "title": "Événements de censure",
+        "lede": "Les membres de la cohorte en sortent plus tôt si l'un de ces événements survient.",
+        "add": "Ajouter un événement de censure",
+        "empty": "Aucun événement de censure défini. La sortie de la cohorte est déterminée uniquement par la stratégie de fin ci-dessus."
+      },
+      "customEra": {
+        "hint": "Indiquez un jeu de concepts contenant un ou plusieurs médicaments. Une période d'exposition est dérivée de tous les événements d'exposition à l'un de ces médicaments, en utilisant la fenêtre de persistance comme écart maximal permis entre deux expositions successives et en ajoutant la fenêtre de surveillance à la dernière exposition. La date de fin de cohorte ne dépassera pas la date de fin de cette période.",
+        "selectConceptSet": "Sélectionner un jeu de concepts de médicaments",
+        "persistenceWindow": "Fenêtre de persistance (jours)",
+        "persistenceWindowHint": "Écart maximal permis, en jours, entre deux enregistrements d'exposition.",
+        "surveillanceWindow": "Fenêtre de surveillance (jours)",
+        "surveillanceWindowHint": "Jours ajoutés à la fin de la période d'exposition persistante avant la sortie de la cohorte.",
+        "overrideDaysSupply": "Remplacer le nombre de jours d'approvisionnement",
+        "removeDaysSupplyOverride": "Retirer le remplacement du nombre de jours d'approvisionnement",
+        "daysSupplyOverride": "Forcer le nombre de jours d'approvisionnement à (jours)",
+        "daysSupplyHint": "Si aucune date de fin d'exposition n'est fournie, la fin est déduite comme date de début + nombre de jours d'approvisionnement, ou date de début + 1 jour si ce nombre n'est pas disponible."
+      },
+      "dateOffset": {
+        "hint": "La sortie de la cohorte survient un nombre fixe de jours après une date tirée de l'événement admissible.",
+        "dateField": "Champ de date"
+      },
+      "selector": {
+        "label": "Stratégie",
+        "observation": "Observation continue",
+        "dateOffset": "Durée fixe",
+        "customEra": "Exposition médicamenteuse continue"
+      },
+      "observation": {
+        "hint": "Les membres de la cohorte en sortent à la fin de leur période d'observation continue. Aucune autre configuration n'est nécessaire."
+      }
+    },
+    "chartExport": {
+      "pngFailed": "Échec de l'exportation en PNG",
+      "svgFailed": "Échec de l'exportation en SVG",
+      "csvFailed": "Échec de l'exportation en CSV",
+      "clipboardFailed": "Impossible de copier dans le presse-papiers"
+    },
+    "charts": {
+      "distribution": "Distribution",
+      "value": "Valeur",
+      "percentage": "Pourcentage",
+      "genderDistribution": "Distribution selon le sexe",
+      "years": "Années",
+      "observations": "Observations",
+      "metric": "Mesure",
+      "ageGroupGender": "Groupe d'âge / sexe",
+      "year": "Année",
+      "prevalencePer1000": "Prévalence pour 1 000 personnes"
+    },
+    "analysisDataTable": {
+      "empty": "Aucun élément pour l'instant."
+    }
+  },
+  "characterizations": {
+    "editor": {
+      "strata": {
+        "eventCount": "1 événement",
+        "eventsCount": "{n} événements",
+        "noCriteria": "Aucun critère",
+        "discardChanges": "Vos modifications aux critères de ce sous-groupe seront perdues."
+      },
+      "conceptSetsTab": {
+        "placeholder": "Les jeux de concepts dérivés des strates apparaîtront ici quand le constructeur de critères sera disponible."
+      },
+      "saveSuccess": "Caractérisation enregistrée",
+      "versionsTodo": "Intégration des versions à venir : elle sera branchée sur characterization-versions.service plus tard.",
+      "executions": {
+        "runDisabledNoId": "Enregistrez la caractérisation avant de l'exécuter."
+      },
+      "validation": {
+        "headers": {
+          "errors": "Erreurs"
+        },
+        "rules": {
+          "nameRequired": "Le nom est obligatoire.",
+          "cohortsRequired": "Au moins une cohorte doit être liée.",
+          "featureAnalysesRequired": "Au moins une analyse de caractéristiques doit être liée.",
+          "strataNameMissing": "La strate {n} n'a pas de nom.",
+          "strataNameDuplicate": "Plusieurs strates portent le nom « {name} ».",
+          "strataCriteriaInvalid": "La strate « {name} » a un JSON de critères invalide.",
+          "strataOnlyButNoStrata": "L'option « strates uniquement » est activée, mais aucune strate n'est définie.",
+          "tooManyFeatureAnalyses": "{count} analyses de caractéristiques peuvent ralentir la génération."
+        }
+      },
+      "utilities": {
+        "export": {
+          "exportError": "Échec de l'exportation."
+        },
+        "import": {
+          "parseError": "Impossible d'analyser le JSON du devis.",
+          "importError": "Échec de l'importation.",
+          "importSuccess": "Importation réussie."
+        }
+      }
+    },
+    "results": {
+      "table": {
+        "stdDiff": "Diff. std",
+        "min": "Min.",
+        "distribution": "Distribution",
+        "prevalence": "Prévalence",
+        "filterPlaceholder": "Filtrer par covariable ou par ID de concept…",
+        "avgSd": "Moy. (ÉT)"
+      },
+      "pagination": {
+        "rowsPerPage": "Lignes par page",
+        "range": "{start}-{end} sur {total}"
+      },
+      "loadFailed": "Impossible de charger les résultats"
+    }
+  },
+  "featureAnalyses": {
+    "list": {
+      "deleteConfirm": "Supprimer l'analyse de caractéristiques « {name} »?",
+      "empty": "Aucune analyse de caractéristiques pour l'instant."
+    },
+    "create": {
+      "prevalence": "Critères de prévalence",
+      "distribution": "Critères de distribution",
+      "custom": "SQL personnalisé"
+    },
+    "editor": {
+      "saveAndAdd": "Enregistrer et ajouter",
+      "title": {
+        "edit": "Modifier l'analyse de caractéristiques"
+      },
+      "prevalence": {
+        "addCriteria": "Ajouter une caractéristique à critères",
+        "empty": "Aucune caractéristique à critères pour l'instant."
+      },
+      "distribution": {
+        "addCriteria": "Ajouter une caractéristique à critères",
+        "empty": "Aucune caractéristique à critères pour l'instant.",
+        "demographicSubtitle": "Les critères démographiques ne sont pas fenêtrés"
+      },
+      "deleteConfirm": "Supprimer l'analyse de caractéristiques « {name} »?",
+      "aggregatesUnavailable": "Impossible de charger l'agrégat par défaut"
+    },
+    "aggregateDomain": {
+      "condition": "Condition",
+      "conditionEra": "Période de condition",
+      "demographics": "Démographie",
+      "device": "Dispositif",
+      "drug": "Médicament",
+      "drugEra": "Période d'exposition médicamenteuse",
+      "measurement": "Mesure",
+      "observation": "Observation",
+      "procedure": "Procédure",
+      "visit": "Visite"
+    }
+  },
+  "facets": {
+    "caption": {
+      "author": "Auteur",
+      "created": "Création",
+      "targetCohorts": "Cohortes cibles",
+      "vocabulary": "Vocabulaire",
+      "relationship": "Relation"
+    },
+    "values": {
+      "warning": "Avertissement",
+      "info": "Information"
+    }
+  },
+  "columns": {
+    "action": "Action",
+    "actions": "Actions",
+    "analysis": "Analyse",
+    "author": "Auteur",
+    "checkConnection": "Vérifier la connexion",
+    "class": "Classe",
+    "code": "Code",
+    "comparator": "Comparateur",
+    "conceptCode": "Code du concept",
+    "conceptId": "ID du concept",
+    "conceptName": "Nom du concept",
+    "count": "Nombre",
+    "covariate": "Covariable",
+    "created": "Créé",
+    "date": "Date",
+    "descendants": "Descendants",
+    "description": "Description",
+    "dialect": "Dialecte",
+    "domain": "Domaine",
+    "drc": "DRC",
+    "duration": "Durée",
+    "enabled": "Activé",
+    "endDay": "Jour de fin",
+    "evidence": "Données probantes",
+    "exclude": "Exclure",
+    "executionId": "ID d'exécution",
+    "explore": "Explorer",
+    "finished": "Terminé",
+    "id": "ID",
+    "login": "Identifiant",
+    "mapped": "Associés",
+    "max": "Max.",
+    "median": "Médiane",
+    "message": "Message",
+    "modified": "Modifié",
+    "name": "Nom",
+    "p25": "P25",
+    "p75": "P75",
+    "patients": "Patients",
+    "records": "Enregistrements",
+    "pct": "%",
+    "diff": "Diff.",
+    "remain": "Restants",
+    "personCount": "Nombre de personnes",
+    "personsCount": "Personnes",
+    "rc": "RC",
+    "refreshCache": "Actualiser le cache",
+    "remove": "Retirer",
+    "results": "Résultats",
+    "schema": "Schéma",
+    "severity": "Gravité",
+    "sourceName": "Nom de la source",
+    "startDate": "Date de début",
+    "startDay": "Jour de début",
+    "started": "Commencé",
+    "status": "Statut",
+    "standard": "Standard",
+    "target": "Cible",
+    "type": "Type",
+    "updated": "Mis à jour",
+    "validity": "Validité",
+    "vocabulary": "Vocabulaire",
+    "eventCohort": "Cohorte d'événements",
+    "distinctEventCohorts": "Cohortes d'événements distinctes",
+    "sampleName": "Nom de l'échantillon",
+    "selectionCriteria": "Critères de sélection",
+    "personId": "ID de la personne",
+    "gender": "Sexe",
+    "ageAtIndex": "Âge à la date index",
+    "version": "Version",
+    "comment": "Commentaire",
+    "rcTooltip": "Nombre d'enregistrements",
+    "drcTooltip": "Nombre d'enregistrements (descendants inclus)",
+    "pcTooltip": "Nombre de personnes",
+    "dpcTooltip": "Nombre de personnes (descendants inclus)",
+    "age": "Âge",
+    "lastRun": "Dernière exécution",
+    "outcome": "Issue",
+    "createdBy": "Créé par",
+    "role": "Rôle",
+    "source": "Source",
+    "totalRows": "Nombre total de lignes"
+  },
+  "dataSources": {
+    "dashboardReport": {
+      "ageAtFirstObservation": "Âge à la première observation",
+      "cdmSummary": "Résumé du CDM",
+      "cumulativeObservation": "Observation cumulée",
+      "personsWithContinuousObservationByMonth": "Personnes en observation continue par mois",
+      "populationByGender": "Population selon le sexe"
+    },
+    "datadensityReport": {
+      "conceptsPerPerson": "Concepts par personne",
+      "recordsPerPerson": "Enregistrements par personne",
+      "totalRows": "Nombre total de lignes"
+    },
+    "deathReport": {
+      "ageAtDeath": "Âge au décès",
+      "date": "Date",
+      "deathByType": "Décès par type",
+      "deathPrevalenceByAgeGenderYear": "Prévalence des décès par âge, sexe et année",
+      "deathPrevalenceByMonth": "Prévalence des décès par mois",
+      "prevalencePer1000People": "Prévalence pour 1 000 personnes",
+      "noDataTitle": "Aucune donnée de décès disponible",
+      "noDataSubtitle": "Cette source de données ne contient aucun enregistrement de décès."
+    },
+    "drilldown": {
+      "ageAtFirstOccurrence": "Âge à la première occurrence",
+      "chartFormat": {
+        "prevalencePer1000People": "Prévalence pour 1 000 personnes"
+      },
+      "frequencyDistribution": "Distribution des fréquences",
+      "prevalenceByMonth": "Prévalence par mois"
+    },
+    "headingTitle": "Sources de données",
+    "numberOfPeople": "Nombre de personnes",
+    "observationPeriodReport": {
+      "ageAtFirstObservation": "Âge à la première observation",
+      "ageByGender": "Âge selon le sexe",
+      "observationLength": "Durée d'observation",
+      "durationByGender": "Durée selon le sexe",
+      "cumulativeObservation": "Observation cumulée",
+      "durationByAgeDecile": "Durée par décile d'âge",
+      "personsWithContinuousObservationByYear": "Personnes en observation continue par année",
+      "observationPeriodsPerPerson": "Périodes d'observation par personne",
+      "personsWithContinuousObservationByMonth": "Personnes en observation continue par mois",
+      "people": "Personnes",
+      "days": "Jours",
+      "percentOfPopulation": "Pourcentage de la population",
+      "years": "Années",
+      "date": "Date",
+      "noDataTitle": "Aucune donnée de période d'observation disponible",
+      "noDataSubtitle": "Cette source de données ne contient aucune période d'observation."
+    },
+    "personReport": {
+      "ethnicity": "Ethnicité",
+      "gender": "Sexe",
+      "race": "Race",
+      "yearOfBirth": "Année de naissance"
+    },
+    "table": {
+      "tableTab": "Tableau"
+    },
+    "treemap": {
+      "treemapTab": "Carte proportionnelle"
+    },
+    "sidebar": {
+      "overview": "Vue d'ensemble",
+      "demographics": "Démographie",
+      "clinicalDomains": "Domaines cliniques"
+    },
+    "reportTypes": {
+      "dashboard": "Tableau de bord",
+      "datadensity": "Densité des données",
+      "person": "Personne",
+      "observationPeriod": "Période d'observation",
+      "death": "Décès",
+      "visit": "Visite",
+      "conditionOccurrence": "Occurrence de condition",
+      "conditionEra": "Période de condition",
+      "procedure": "Procédure",
+      "drugExposure": "Exposition médicamenteuse",
+      "drugEra": "Période d'exposition médicamenteuse",
+      "measurement": "Mesure",
+      "observation": "Observation"
+    },
+    "pageSubtitle": "Parcourir les sources de données CDM et y lancer des rapports prédéfinis.",
+    "loadFailed": "Impossible de charger les sources de données",
+    "reportLoadFailed": "Impossible de charger le rapport",
+    "reportFetchFailed": "Impossible de récupérer le rapport {reportType} : {detail}",
+    "charts": {
+      "percentOfPersons": "Pourcentage des personnes",
+      "month": "Mois",
+      "observationCount": "Nombre d'observations",
+      "total": "Total",
+      "records": "Enregistrements",
+      "unknown": "Inconnu",
+      "cumulativePercent": "% cumulé",
+      "persons": "Personnes",
+      "prevalencePer1000": "Prévalence pour 1 000"
+    }
+  },
+  "search": {
+    "addedCountToSet": "{count} concepts ajoutés → {set}",
+    "addedToSet": "« {concept} » ajouté → {set}",
+    "classification": "Classification",
+    "filterResults": "Filtrer les résultats",
+    "clearAllSelections": "Effacer toutes les sélections",
+    "domains": "Domaines",
+    "headingTitle": "Recherche",
+    "noResultsFoundFor": "Aucun résultat pour « {query} »",
+    "nonStandard": "Non standard",
+    "placeholder": "Saisissez votre recherche ici",
+    "standard": "Standard",
+    "tabs": {
+      "search": "Recherche"
+    },
+    "viewCountMessage": "Afficher le nombre d'enregistrements pour :",
+    "vocabulariesInfo": "Saisissez au moins 3 caractères, puis appuyez sur Entrée pour chercher dans SNOMED, CIM, RxNorm, LOINC et d'autres vocabulaires.",
+    "minLengthHint": "Veuillez saisir au moins {min} caractères",
+    "errors": {
+      "recordCountsFailed": "Impossible de charger le nombre d'enregistrements pour la source sélectionnée."
+    }
+  },
+  "cs": {
+    "browser": {
+      "caption": "Jeux de concepts",
+      "compare": {
+        "compareConceptSets": "Comparer des jeux de concepts",
+        "conceptSet1": "Jeu de concepts 1 :",
+        "conceptSet2": "Jeu de concepts 2 :",
+        "modeGroupLabel": "Niveau de comparaison",
+        "modeExpression": "Concepts de l'expression",
+        "modeIncluded": "Concepts inclus",
+        "modeSource": "Concepts sources",
+        "sourceCode": "Code source",
+        "sourceVocabulary": "Vocabulaire source",
+        "headingMessage": "Cet outil compare le contenu de deux jeux de concepts pour voir quels concepts ils ont en commun",
+        "modalTitle": "Choisir un jeu de concepts",
+        "vennDiagram": "Diagramme de Venn",
+        "vennDiagramTotalAmountConcepts": "Nombre total de concepts : {count}",
+        "compare": "Comparer",
+        "noMatches": "Aucun jeu de concepts ne correspond"
+      },
+      "subtitle": "Parcourir le vocabulaire OMOP et constituer des jeux de concepts réutilisables.",
+      "pageTitle": "Concepts"
+    },
+    "conceptAddBox": {
+      "addToConceptSet": "Ajouter au jeu de concepts",
+      "descendants": "Descendants",
+      "exclude": "Exclure",
+      "mapped": "Associés",
+      "addWith": "Ajouter avec"
+    },
+    "manager": {
+      "attemptingToFindMessage": "Recherche d'une définition optimale pour ce jeu de concepts…",
+      "conceptsRemovedHeading": "Concepts retirés",
+      "conceptsRemovedMessage": "Les concepts suivants ont été retirés, car la version optimisée les inclut déjà.",
+      "createOption": "Créer un jeu de concepts",
+      "fullyOptimizedMessage": "La définition actuelle du jeu de concepts est entièrement optimisée.",
+      "includedEmptyNoManual": "Ajoutez des concepts dans l'onglet Sélectionnés pour les voir ici.",
+      "includedEmptyNoResolve": "Aucun concept résolu à partir de cette expression.",
+      "sourceCodesEmpty": "Aucun code source n'est associé aux concepts inclus.",
+      "sourceCodesEmptyNoIncluded": "Ajoutez des concepts pour voir ici les codes sources associés.",
+      "pasteIds": "Coller des ID",
+      "pasteIdsMenuSubtitle": "Importer une liste d'ID de concepts",
+      "pasteIdsTitle": "Coller des ID de concepts",
+      "pasteIdsHint": "Séparez les ID par des espaces, des virgules, des points-virgules ou des retours à la ligne. Chaque ID est résolu dans le vocabulaire avant d'être ajouté.",
+      "pasteIdsResolved": "Résolus",
+      "pasteIdsUnresolved": "Introuvables",
+      "pasteIdsResolveBtn": "Résoudre",
+      "pasteIdsAddBtn": "Ajouter",
+      "importSourceCodes": "Importer des codes",
+      "importSourceCodesButton": "Importer par code source",
+      "importSourceCodesMenuSubtitle": "Importer des codes des vocabulaires indiqués",
+      "importSourceCodesTitle": "Importer par code source",
+      "importSourceCodesHint": "Séparez les codes sources par des virgules, des points-virgules ou des retours à la ligne. Chaque code est résolu dans le vocabulaire avant d'être ajouté.",
+      "importJson": "Importer un JSON",
+      "importJsonMenuSubtitle": "Ajouter ou remplacer à partir d'un JSON",
+      "importFromRepository": "Importer depuis le référentiel",
+      "importFromRepositoryMenuSubtitle": "Ajouter ou remplacer à partir d'un jeu de concepts du référentiel",
+      "importFromRepositoryConfirmTitle": "Importer un jeu de concepts depuis le référentiel?",
+      "importFromRepositoryConfirmMessage": "« {source} » contient {sourceCount} élément(s). Les ajouter à « {target} » ({targetCount} élément(s)), ou remplacer ses éléments actuels?",
+      "importFromRepositoryAppend": "Ajouter",
+      "importFromRepositoryOverwrite": "Remplacer",
+      "importFromRepositoryFailed": "Impossible de charger le jeu de concepts « {name} » depuis le référentiel",
+      "conceptMissingFromVocabulary": "Absent du vocabulaire sélectionné",
+      "missingConceptsTitle": "Certains concepts sont absents du vocabulaire sélectionné",
+      "missingConceptsMessage": "Le vocabulaire de la source {sourceKey} ne contient pas {count} des concepts de ce jeu : {ids}. Ils restent dans le jeu, mais leurs détails ne peuvent pas être affichés. Choisissez une autre source de vocabulaire dans Configuration pour les voir.",
+      "importJsonTitle": "Importer le JSON d'un jeu de concepts",
+      "importJsonHint": "Collez le JSON d'une expression de jeu de concepts ({ \"items\": [ ... ] }). Le concept de chaque élément et ses options s'affichent après l'analyse; vous pouvez ensuite les ajouter au jeu ou remplacer le jeu par ceux-ci.",
+      "importJsonParseBtn": "Analyser",
+      "optimize": "Optimiser",
+      "optimizeNeedsTwoItems": "Ajoutez au moins deux concepts pour optimiser le jeu de concepts.",
+      "optimizeMissingConcepts": "Certains concepts sont absents du vocabulaire sélectionné : le jeu de concepts ne peut donc pas être optimisé.",
+      "optimizeCreateFailed": "Impossible de créer le jeu de concepts optimisé",
+      "optimizeCreated": "Jeu de concepts « {name} » créé",
+      "optimizedConceptSetHeading": "Jeu de concepts optimisé",
+      "overwriteOption": "Remplacer le jeu de concepts actuel",
+      "pleaseProvideNameMessage": "Veuillez nommer votre nouveau jeu de concepts :",
+      "pleaseReviewMessage": "Veuillez vérifier la définition optimisée et les options d'enregistrement.",
+      "tabs": {
+        "included": "Inclus",
+        "sourceCodes": "Codes sources",
+        "selected": "Sélectionnés",
+        "recommend": "Recommandations"
+      },
+      "concept": {
+        "standard": "Standard",
+        "nonStandard": "Non standard",
+        "classification": "Classification",
+        "tabs": {
+          "details": {
+            "conceptCode": "Code du concept",
+            "invalidReason": "Motif d'invalidité",
+            "standardConcept": "Concept standard"
+          },
+          "relatedConcepts": {
+            "caption": "Concepts apparentés"
+          },
+          "hierarchy": {
+            "caption": "Hiérarchie",
+            "noHierarchyFoundMessage": "Aucune hiérarchie pour les concepts non standards.",
+            "view": "Vue :"
+          },
+          "recordCounts": {
+            "failedToLoadData": "Impossible de charger les données"
+          }
+        }
+      },
+      "conceptSetOptimization": "Optimisation du jeu de concepts",
+      "emptyFilterMessage": "Aucun jeu de concepts ne correspond à votre recherche.",
+      "emptyStateMessage": "Aucun jeu de concepts pour l'instant : créez-en un pour commencer à sélectionner des concepts.",
+      "filters": "Filtrer",
+      "emptyFilteredMessage": "Aucun concept ne correspond aux filtres actifs.",
+      "emptyConceptsMessage": "Aucun concept dans ce jeu pour l'instant : recherchez des concepts ou collez des ID pour en ajouter.",
+      "editorRailLabel": "Éditeur de jeu de concepts",
+      "untitledPlaceholder": "Jeu de concepts sans titre",
+      "deleteConfirmation": "Voulez-vous vraiment supprimer"
+    },
+    "conceptSet": {
+      "recommend": {
+        "notAvailable": "Recommandations non disponibles. Les tables de vocabulaire PHOEBE 2.0 sont nécessaires pour les produire.",
+        "setupLink": "Comment installer les tables PHOEBE 2.0",
+        "noSeed": "Ajoutez d'abord des concepts au jeu : les recommandations reposent sur ce qu'il contient déjà.",
+        "recommendations": "recommandations"
+      },
+      "loadingRecommendedConcepts": "Chargement des concepts recommandés"
+    },
+    "searchPlaceholder": "Rechercher des jeux de concepts…"
+  },
+  "cc": {
+    "title": "Caractérisations de cohortes",
+    "modals": {
+      "selectFeatureAnalyses": "Sélectionner les analyses de caractéristiques à lier"
+    },
+    "tabs": {
+      "featureAnalyses": {
+        "title": "Analyses de caractéristiques",
+        "createLabel": "Nouvelle analyse de caractéristiques"
+      }
+    },
+    "viewEdit": {
+      "deleteConfirmation": "Supprimer la caractérisation de cohortes? Attention : cette suppression est irréversible!",
+      "design": {
+        "fa": {
+          "added": "{name} a été ajoutée. Enregistrez la caractérisation pour la conserver.",
+          "addFailed": "La nouvelle analyse de caractéristiques n'a pas pu être ajoutée. Ajoutez-la depuis le sélecteur.",
+          "createNew": "Créer une analyse de caractéristiques",
+          "createNewHint": "Rien ne correspond exactement? Créez votre propre caractéristique à partir de critères ou de SQL.",
+          "edit": "Modifier l'analyse de caractéristiques",
+          "includeAnnual": "Inclure la distribution annuelle de la prévalence",
+          "includeTemporal": "Inclure la distribution temporelle",
+          "noCreatePermission": "Vous n'avez pas la permission de créer des analyses de caractéristiques.",
+          "supportsAnnual": "Prend en charge la distribution annuelle",
+          "supportsTemporal": "Prend en charge la distribution temporelle",
+          "title": "Analyses de caractéristiques",
+          "updated": "{name} a été mise à jour."
+        },
+        "subgroups": {
+          "messages": {
+            "nameIsEmpty": "Le nom du sous-groupe est vide.",
+            "nameIsNotUnique": "Ce nom de sous-groupe est déjà utilisé."
+          },
+          "namePlaceholder": "Nom de la strate",
+          "newSubgroup": "Nouveau sous-groupe",
+          "noSubgroups": "Aucun sous-groupe défini",
+          "subgroupOnly": "Calculer uniquement les analyses par sous-groupe",
+          "title": "Analyses par sous-groupe"
+        }
+      },
+      "results": {
+        "detail": {
+          "designHash": "Empreinte du devis"
+        },
+        "exportAll": "Tout exporter",
+        "filters": {
+          "cohorts": "Cohortes"
+        },
+        "threshold": {
+          "showAtLeast": "Afficher les covariables de prévalence ≥ {n} %"
+        },
+        "thresholdLabel": "Seuil ≥"
+      },
+      "tabs": {
+        "versions": "Versions",
+        "messages": "Messages"
+      },
+      "workbench": {
+        "modePerAnalysis": "Par analyse",
+        "modeTable1": "Tableau initial",
+        "modeDashboard": "Vue d'ensemble",
+        "configure": "Configurer",
+        "empty": {
+          "noIdTitle": "Enregistrez le devis pour pouvoir lancer des exécutions",
+          "noRunsTitle": "Aucune exécution pour l'instant",
+          "runPendingTitle": "Exécution en cours",
+          "runFailedTitle": "Échec de l'exécution",
+          "resultsErrorTitle": "Exécution terminée, mais ses résultats n'ont pas pu être chargés",
+          "noDataTitle": "Aucune ligne ne correspond au filtre actuel",
+          "runPendingHint": "En attente de la fin de l'exécution…",
+          "noRunsHint": "Générez sur une source de données pour voir les caractéristiques initiales."
+        },
+        "table1": {
+          "eyebrow": "Résumé de l'exécution",
+          "title": "Caractéristiques initiales"
+        },
+        "configurator": {
+          "title": "Configurer le tableau initial",
+          "rows": "Lignes",
+          "groupByAnalysis": "Regrouper par analyse",
+          "pinTopK": "Épingler les K premiers par diff. std",
+          "pinTopKCount": "K",
+          "cells": "Cellules",
+          "binaryFormat": "Format binaire",
+          "continuousFormat": "Format continu",
+          "columns": "Colonnes",
+          "showCounts": "Afficher les effectifs",
+          "showPercent": "Afficher les pourcentages",
+          "showStdDiff": "Diff. std",
+          "showStdDiffCI": "IC à 95 % de la diff. std",
+          "strataAsCols": "Strates en colonnes"
+        },
+        "binaryFormat": {
+          "countPct": "N (%)",
+          "pct": "%",
+          "count": "N",
+          "countOfTotal": "N / total"
+        },
+        "continuousFormat": {
+          "meanSd": "moyenne (ÉT)",
+          "medianIqr": "médiane [EIQ]"
+        }
+      },
+      "descriptionPlaceholder": "Ajouter une courte description",
+      "namePlaceholder": "Nommer cette caractérisation",
+      "messages": {
+        "noIssues": "Aucun problème. Le devis est valide."
+      },
+      "saveError": "Impossible d'enregistrer la caractérisation",
+      "conceptSets": {
+        "empty": "Aucun jeu de concepts."
+      },
+      "cohorts": {
+        "emptyLinked": "Aucune cohorte liée."
+      },
+      "featureAnalyses": {
+        "emptyLinked": "Aucune analyse de caractéristiques liée."
+      }
+    },
+    "fa": {
+      "tabs": {
+        "conceptSets": "Jeux de concepts"
+      },
+      "availableVariables": "Variables disponibles :",
+      "availableVariablesNote": "toutes les variables définies dans les paramètres de la caractérisation de cohortes",
+      "aggregate": "Agrégat",
+      "populateSampleSql": "Insérer un exemple de SQL",
+      "copiedToClipboard": "Copié dans le presse-papiers!",
+      "copySqlToClipboard": "Copier le modèle SQL de l'analyse dans le presse-papiers",
+      "criteriaName": "Nom du critère",
+      "custom": "Personnalisée",
+      "domain": "Domaine :",
+      "featureExtractionPresetName": "Nom du préréglage FeatureExtraction :",
+      "preset": "Préréglage",
+      "saveError": "Une erreur s'est produite lors de l'enregistrement de l'analyse de caractéristiques.",
+      "runError": "Impossible de lancer la génération",
+      "cancelError": "Impossible d'annuler la génération",
+      "statType": "Type de statistique",
+      "customSqlTitle": "SQL personnalisé",
+      "copySqlTemplateFailed": "Impossible de copier le modèle SQL"
+    },
+    "newCharacterization": "Nouvelle caractérisation",
+    "list": {
+      "empty": "Aucune caractérisation pour l'instant."
+    }
+  },
+  "home": {
+    "description": "ATLAS est une application libre développée dans le cadre d'<a href='http://www.ohdsi.org' target='_new'>OHDSI</a> pour offrir une interface unifiée d'accès et d'analyse des données au niveau du patient.",
+    "documentation": {
+      "title": "Documentation"
+    },
+    "features": {
+      "characterization": "Décrire les caractéristiques initiales et les issues d'une population.",
+      "docs": "Consulter le guide de l'utilisateur d'ATLAS v3.0 sans quitter l'application.",
+      "pathway": "Visualiser l'enchaînement des interventions dans le temps.",
+      "incidenceRate": "Estimer les taux d'événements dans le temps et entre populations."
+    },
+    "gettingStarted": {
+      "newCohort": {
+        "button": "Définir une nouvelle cohorte"
+      },
+      "vocabulary": {
+        "button": "Rechercher dans le vocabulaire"
+      }
+    },
+    "newEntityNames": {
+      "incidenceRate": "Nouveau taux d'incidence",
+      "pathway": "Nouveau parcours",
+      "characterization": "Nouvelle caractérisation",
+      "featureAnalysis": "Nouvelle analyse de caractéristiques"
+    },
+    "heroTitle": "Analyses au niveau du patient, réunies."
+  },
+  "ir": {
+    "deleteConfirmation": "Supprimer l'analyse de taux d'incidence? Attention : cette suppression est irréversible!",
+    "editor": {
+      "chooseACohort": "Choisir une cohorte",
+      "stratifyCriteria": "Critères de stratification",
+      "timeAtRiskCohortStart": "Début de la cohorte",
+      "timeAtRiskCohortEnd": "Fin de la cohorte",
+      "outcomes": "Issues",
+      "noConceptSets": "Aucun jeu de concepts n'est rattaché à ce taux d'incidence.",
+      "timeAtRiskEndBeforeStart": "La fin de la période à risque doit suivre son début lorsque les deux renvoient à la même date",
+      "analysisTitle": "Analyse de taux d'incidence",
+      "outcomeCohorts": "Cohortes d'issue",
+      "loading": "Chargement du taux d'incidence…"
+    },
+    "results": {
+      "cases": "Cas",
+      "failed": "ÉCHEC",
+      "persons": "Personnes",
+      "proportion": "Proportion",
+      "rate": "Taux",
+      "running": "En cours",
+      "started": "Commencé",
+      "stratifyRule": "Règle de stratification",
+      "timeAtRiskYears": "Personnes-années",
+      "summaryRow": "Résumé",
+      "reportLoadFailed": "Impossible de récupérer le rapport"
+    },
+    "tabs": {
+      "conceptSets": "Jeux de concepts",
+      "versions": "Versions"
+    },
+    "workbench": {
+      "noRunsHint": "Générez sur une source de données pour voir le taux.",
+      "noRunsTitle": "Aucune exécution pour l'instant",
+      "noRunsYet": "Aucune exécution pour l'instant",
+      "rateSummary": "Résumé du taux",
+      "runFailedHint": "Consultez l'erreur ci-dessous ou réessayez.",
+      "runFailedTitle": "Échec de la génération",
+      "runPendingHint": "Cela peut prendre plusieurs minutes : vous pouvez quitter la page.",
+      "runPendingTitle": "Génération en cours",
+      "saveFirstHint": "Une fois l'analyse enregistrée, vous pourrez la générer sur une source de données.",
+      "saveFirstTitle": "Enregistrez d'abord l'analyse",
+      "selectToHint": "Utilisez les pastilles cible/issue de la barre d'outils pour afficher un taux.",
+      "selectToTitle": "Choisissez une cible et une issue",
+      "treemap": "Carte proportionnelle",
+      "table": "Tableau"
+    },
+    "list": {
+      "empty": "Aucun taux d'incidence pour l'instant."
+    }
+  },
+  "profiles": {
+    "personId": "ID de la personne",
+    "searchConceptsToHighlight": "Rechercher des concepts à surligner",
+    "highlightNone": "Aucun",
+    "setHighlightColor": "Choisir la couleur de surlignage",
+    "conceptSetHighlightingComingSoon": "Surlignage par jeu de concepts bientôt disponible",
+    "highlightEyebrow": "SURLIGNAGE",
+    "highlightTabConcepts": "concepts",
+    "highlightTabSets": "jeux",
+    "clearAllHighlights": "Effacer tous les surlignages",
+    "gender": "Sexe",
+    "birthYear": "Année de naissance",
+    "age": "Âge",
+    "events": "Événements",
+    "ageAtIndexTooltip": "Âge à la date index de la cohorte",
+    "ageAtObservationStartTooltip": "Âge au début de l'observation",
+    "searchEvents": "Rechercher des événements",
+    "findAPerson": "Trouver une personne",
+    "chooseSourceAndPerson": "Choisissez une source de données et saisissez un ID de personne",
+    "dataSource": "Source de données",
+    "emptyHint": "Utilisez le sélecteur de source et l'ID de personne ci-dessus pour charger un profil.",
+    "noCohortSelected": "Aucune cohorte sélectionnée",
+    "loadFailed": "Impossible de charger le profil"
+  },
+  "ple": {
+    "spec": {
+      "analysisSettings": "Paramètres de l'analyse"
+    }
+  },
+  "tagging": {
+    "multiAssign": {
+      "selectedTags": "Étiquettes sélectionnées"
+    }
+  },
+  "jobs": {
+    "refreshJobs": "Actualiser les tâches",
+    "title": "Tâches",
+    "close": "Fermer le panneau des tâches",
+    "openPanel": "Ouvrir le panneau des tâches",
+    "loadFailed": "Impossible de récupérer les tâches"
+  },
+  "configuration": {
+    "alerts": {
+      "clearLocalCache": "Le stockage local a été vidé. Veuillez actualiser la page pour recharger la configuration.",
+      "clearServerCache": "Le cache du serveur a été vidé.",
+      "failUpdatePrioritySourceDaimon": "Impossible de mettre à jour la priorité de la source. Veuillez réessayer."
+    },
+    "buttons": {
+      "clearConfigurationCache": "Vider le cache de configuration",
+      "clearServerCache": "Vider le cache du serveur",
+      "tagManagement": "Gestion des étiquettes"
+    },
+    "changeSourcePriorities": "Modifier les priorités des sources pour :",
+    "confirms": {
+      "clearServerCache": "Voulez-vous vraiment vider le cache du serveur?"
+    },
+    "jobs": {
+      "actions": {
+        "startPolling": "Activer l'actualisation automatique",
+        "stopPolling": "Arrêter l'actualisation automatique"
+      },
+      "empty": {
+        "title": "Aucune tâche trouvée"
+      },
+      "lastUpdated": "Dernière mise à jour",
+      "autoRefreshOn": "Actualisation automatique activée",
+      "myJobs": "Mes tâches"
+    },
+    "newSource": "Nouvelle source",
+    "priorityOptions": {
+      "application": "Toute l'application",
+      "session": "Session en cours"
+    },
+    "roles": {
+      "tabs": {
+        "permissions": "Permissions",
+        "users": "Utilisateurs",
+        "utilities": "Utilitaires"
+      },
+      "title": "Rôles",
+      "errors": {
+        "loadListFailed": "Impossible de récupérer les rôles",
+        "loadFailed": "Impossible de récupérer le rôle",
+        "createFailed": "Impossible de créer le rôle",
+        "updateFailed": "Impossible de mettre à jour le rôle",
+        "deleteFailed": "Impossible de supprimer le rôle",
+        "loadPermissionsFailed": "Impossible de récupérer les permissions",
+        "loadRolePermissionsFailed": "Impossible de récupérer les permissions du rôle",
+        "loadUsersFailed": "Impossible de récupérer les utilisateurs",
+        "loadRoleUsersFailed": "Impossible de récupérer les utilisateurs du rôle"
+      }
+    },
+    "title": "Configuration",
+    "userImport": {
+      "wizard": {
+        "buttons": {
+          "next": "Suivant"
+        },
+        "provider": {
+          "connection": {
+            "failed": "Échec de la connexion. Consultez les journaux du serveur pour plus de détails."
+          }
+        }
+      }
+    },
+    "viewEdit": {
+      "bigQuery": {
+        "password": {
+          "label": "Fichier de clé du compte de service (OAuthPvtKeyPath)"
+        }
+      },
+      "connectionString": {
+        "label": "Chaîne de connexion :",
+        "title": "Chaîne de connexion"
+      },
+      "dialect": {
+        "label": "Dialecte de la source :"
+      },
+      "krb": {
+        "adminServer": {
+          "label": "KrbAdminServer :"
+        },
+        "authenticationMethod": {
+          "label": "Méthode d'authentification Kerberos :"
+        },
+        "keytab": {
+          "label": "Keytab"
+        },
+        "sourceDaimons": {
+          "label": "Daimons de la source"
+        },
+        "userPassword": {
+          "label": "Nom d'utilisateur et mot de passe"
+        }
+      },
+      "password": {
+        "label": "Mot de passe :"
+      },
+      "source": {
+        "confirms": {
+          "delete": "Supprimer la source? Attention : cette suppression est irréversible!"
+        },
+        "label": "Clé de la source :",
+        "validation": {
+          "empty": "Le nom de la source est vide"
+        }
+      },
+      "username": {
+        "label": "Nom d'utilisateur :"
+      }
+    },
+    "tagManagement": {
+      "createTag": "Créer une étiquette",
+      "editTag": "Modifier l'étiquette",
+      "protected": "Protégée"
+    }
+  },
+  "licenseAgreement": {
+    "accept": "Accepter",
+    "description": "Pour utiliser le navigateur SNOMED CT de SNOMED International et HemOnc, veuillez accepter le contrat de licence suivant :",
+    "reject": "Refuser",
+    "title": "Contrat de licence"
+  },
+  "inclusionRail": {
+    "add": "Ajouter une règle",
+    "selectRule": "Sélectionnez une règle à gauche pour la modifier.",
+    "addCriteriaGroup": "Ajouter un groupe de critères",
+    "title": "Règles d'inclusion",
+    "entryEvents": "Événements d'entrée",
+    "of": "sur",
+    "datasetPatients": "patients du jeu de données",
+    "qualifyingCohort": "Cohorte admissible",
+    "ofEntry": "des entrées",
+    "unnamedRule": "Règle sans nom",
+    "statsLoadFailed": "Impossible de récupérer les statistiques d'inclusion"
+  },
+  "cohortDefinitions": {
+    "cohort": {
+      "modals": {
+        "cohortDefinition": {
+          "title": "Définition de cohorte"
+        },
+        "configureReportsToRun": {
+          "run": "Exécuter"
+        }
+      }
+    },
+    "cohortDefinitionManager": {
+      "confirms": {
+        "delete": "Supprimer la définition de cohorte? Attention : cette suppression est irréversible!"
+      },
+      "panels": {
+        "json": "JSON",
+        "reload": "Recharger",
+        "viewReports": "Voir les rapports"
+      },
+      "tabs": {
+        "conceptSets": "Jeux de concepts",
+        "versions": "Versions"
+      }
+    },
+    "generation": {
+      "section": {
+        "title": "Génération",
+        "statusSaveFirst": "Enregistrez la cohorte pour la générer",
+        "statusNoRuns": "Aucune génération pour l'instant",
+        "statusCount": "{done} / {total} générées",
+        "lastRunMeta": "Dernière exécution · {time} sur {source}",
+        "onlyGenerated": "Générées seulement"
+      },
+      "row": {
+        "inclusionReport": "Rapport d'inclusion",
+        "samples": "Échantillons"
+      },
+      "drawer": {
+        "inclusionTitle": "Rapport des règles d'inclusion",
+        "samplesTitle": "Échantillons de la cohorte"
+      },
+      "failed": "Échec de la génération"
+    },
+    "cohortreports": {
+      "tabs": {
+        "byEvent": "Par événement",
+        "byPerson": "Par personne"
+      }
+    },
+    "costUtilization": {
+      "visualization": "Visualisation"
+    },
+    "newDefinition": "Nouvelle cohorte",
+    "newDefinitionTitle": "Créer une définition de cohorte",
+    "noConceptSets": "Aucun jeu de concepts à exporter",
+    "designTab": {
+      "countingOptions": {
+        "distinctConcept": "Concepts distincts",
+        "distinctDate": "Dates distinctes",
+        "distinctVisit": "Visites distinctes"
+      }
+    },
+    "unused": "Inutilisé",
+    "ruleName": "Nom de la règle",
+    "appearance": {
+      "timeAtRisk": "Période à risque"
+    },
+    "descriptionPlaceholder": "Ajouter une description (facultatif) : objectif, portée, références…",
+    "cohortsLower": "cohortes",
+    "importHint": "Collez le JSON d'une cohorte Atlas ou téléversez un fichier .json. L'expression est validée avant l'enregistrement.",
+    "uploadJsonLabel": "Téléverser un fichier JSON",
+    "expressionJsonLabel": "JSON de l'expression",
+    "cohortDefinitions": "Définitions de cohortes",
+    "pageSubtitle": "Parcourir, filtrer et gérer les définitions de cohortes.",
+    "importFileReadError": "Impossible de lire le fichier sélectionné.",
+    "importInvalidJson": "Le JSON de l'expression n'est pas un JSON valide.",
+    "importInvalidShape": "L'expression doit être un objet JSON.",
+    "importInvalidExpression": "Le JSON n'est pas une expression de cohorte valide : {errors}",
+    "importFailed": "Échec de l'importation. Vérifiez le JSON et réessayez.",
+    "copyLoadError": "Impossible de charger la cohorte à copier.",
+    "copyLoadForbidden": "Vous n'avez pas la permission de lire cette cohorte.",
+    "copyError": "Impossible de copier la cohorte.",
+    "deleteError": "Impossible de supprimer la cohorte.",
+    "noRuleDescription": "Aucune description",
+    "ruleDescription": "Description",
+    "saveBeforeGenerate": "Veuillez enregistrer la cohorte avant de la générer.",
+    "conceptSetPicker": {
+      "empty": "Aucun jeu de concepts pour l'instant : créez-en un pour commencer."
+    },
+    "conceptSetsDialog": {
+      "title": "Jeux de concepts",
+      "empty": "Aucun jeu de concepts dans cette cohorte"
+    },
+    "importValidation": {
+      "notAnObject": "L'expression doit être un objet JSON.",
+      "unrecognizedField": "champ non reconnu",
+      "didYouMean": "(vouliez-vous dire « {suggestion} »?)"
+    },
+    "nameRequired": "Le nom de la cohorte est obligatoire",
+    "editName": "Modifier le nom de la cohorte",
+    "searchPlaceholder": "Rechercher des cohortes…",
+    "inclusionRules": {
+      "deleteRule": "Supprimer la règle",
+      "editRule": "Modifier le nom et la description de la règle"
+    },
+    "cohortName": "Nom de la cohorte",
+    "importFromJson": "Importer une cohorte depuis un JSON"
+  },
+  "const": {
+    "entityName": {
+      "characterization": "caractérisation",
+      "cohort": "cohorte",
+      "conceptSet": "jeu de concepts",
+      "featureAnalysis": "analyse de caractéristiques",
+      "incidenceRate": "analyse de taux d'incidence",
+      "pathway": "analyse de parcours"
+    },
+    "disabledReason": {
+      "previewingVersion": "Vous consultez une version antérieure. Revenez à la version actuelle pour enregistrer.",
+      "noCreatePermission": "Vous n'avez pas la permission de créer cet élément ({entity}).",
+      "noWriteAccess": "Vous n'êtes pas propriétaire de cet élément ({entity}) et n'y avez pas reçu l'accès en écriture.",
+      "needsName": "Donnez un nom à l'élément ({entity}) avant de l'enregistrer.",
+      "hasErrors": "Corrigez les erreurs de validation avant d'enregistrer.",
+      "dirty": "Enregistrez les modifications avant de générer",
+      "invalidDesign": "Le devis n'est pas valide"
+    },
+    "eventsList": {
+      "addRace": {
+        "title_demographic": "Ajouter un critère de race",
+        "desc_demographic": "Filtrer les événements selon la race."
+      },
+      "addEthnicity": {
+        "title_demographic": "Ajouter un critère d'ethnicité",
+        "desc_demographic": "Filtrer les événements selon l'ethnicité."
+      },
+      "addLength": {
+        "title_observationperiod": "Ajouter un critère de durée de la période",
+        "desc_observationperiod": "Filtrer les périodes d'observation selon leur durée.",
+        "title_payerplan": "Ajouter un critère de durée de la période",
+        "desc_payerplan": "Filtrer les périodes de couverture selon leur durée.",
+        "title_visit": "Ajouter un critère de durée de la visite",
+        "desc_visit": "Filtrer les visites selon leur durée.",
+        "title_visitDetail": "Ajouter un critère de durée du détail de visite",
+        "desc_visitDetail": "Filtrer les détails de visite selon leur durée."
+      },
+      "addType": {
+        "title_death": "Ajouter un critère de type de décès",
+        "desc_death": "Filtrer selon le type de décès.",
+        "title_deviceexposure": "Ajouter un critère de type de dispositif",
+        "desc_deviceexposure": "Filtrer les expositions à un dispositif selon le type d'exposition.",
+        "title_observationperiod": "Ajouter un critère de type de période",
+        "desc_observationperiod": "Filtrer les périodes d'observation selon leur type.",
+        "title_specimen": "Ajouter un critère de type de spécimen",
+        "desc_specimen": "Filtrer les spécimens selon leur type.",
+        "title_visitDetail": "Ajouter un critère de type de détail de visite",
+        "desc_visitDetail": "Filtrer les détails de visite selon leur type."
+      },
+      "addPayerConcept": {
+        "title_payerplan": "Ajouter un critère de concept du payeur",
+        "desc_payerplan": "Filtrer les périodes de couverture selon le concept du payeur."
+      },
+      "addPlanConcept": {
+        "title_payerplan": "Ajouter un critère de concept du régime",
+        "desc_payerplan": "Filtrer les périodes de couverture selon le concept du régime."
+      },
+      "addSponsorConcept": {
+        "title_payerplan": "Ajouter un critère de concept du commanditaire",
+        "desc_payerplan": "Filtrer les périodes de couverture selon le concept du commanditaire."
+      },
+      "addStopReasonConcept": {
+        "title_payerplan": "Ajouter un critère de concept du motif de fin",
+        "desc_payerplan": "Filtrer les périodes de couverture selon le concept du motif de fin."
+      },
+      "addPayerSourceConcept": {
+        "title_payerplan": "Ajouter un critère de concept source du payeur",
+        "desc_payerplan": "Filtrer les périodes de couverture selon le concept source du payeur."
+      },
+      "addPlanSourceConcept": {
+        "title_payerplan": "Ajouter un critère de concept source du régime",
+        "desc_payerplan": "Filtrer les périodes de couverture selon le concept source du régime."
+      },
+      "addSponsorSourceConcept": {
+        "title_payerplan": "Ajouter un critère de concept source du commanditaire",
+        "desc_payerplan": "Filtrer les périodes de couverture selon le concept source du commanditaire."
+      },
+      "addStopReasonSourceConcept": {
+        "title_payerplan": "Ajouter un critère de concept source du motif de fin",
+        "desc_payerplan": "Filtrer les périodes de couverture selon le concept source du motif de fin."
+      },
+      "addSourceConcept": {
+        "title_occurrence": "Ajouter un concept source de la condition",
+        "desc_occurrence": "Filtrer les occurrences de condition selon le concept source de la condition.",
+        "title_death": "Ajouter un critère de concept source de la cause du décès",
+        "desc_death": "Filtrer les décès selon le concept source du décès.",
+        "title_deviceexposure": "Ajouter un critère de concept source du dispositif",
+        "desc_deviceexposure": "Filtrer les expositions à un dispositif selon le concept source du dispositif.",
+        "title_measurement": "Ajouter un critère de concept source de la mesure",
+        "desc_measurement": "Filtrer les mesures selon le concept source de la mesure.",
+        "title_observation": "Ajouter un critère de concept source de l'observation",
+        "desc_observation": "Filtrer les observations selon le concept source.",
+        "title_procedureoccurrence": "Ajouter un critère de concept source de la procédure",
+        "desc_procedureoccurrence": "Filtrer les procédures selon le concept source de la procédure.",
+        "title_specimen": "Ajouter un critère de concept source du spécimen",
+        "desc_specimen": "Filtrer les spécimens selon le concept source du spécimen.",
+        "title_visit": "Ajouter un critère de concept source de la visite",
+        "desc_visit": "Filtrer les visites selon le concept source de la visite.",
+        "title_visitDetail": "Ajouter un critère de concept source du détail de visite",
+        "desc_visitDetail": "Filtrer les détails de visite selon le concept source du détail de visite."
+      },
+      "addDate": {
+        "title_procedureoccurrence": "Ajouter un critère de date de début",
+        "desc_procedureoccurrence": "Filtrer les procédures selon leur date de début."
+      },
+      "addUniqueId": {
+        "title_deviceexposure": "Ajouter un critère d'identifiant unique",
+        "desc_deviceexposure": "Filtrer les expositions à un dispositif selon l'identifiant unique du dispositif."
+      },
+      "addLotNumber": {
+        "title_drugexposure": "Ajouter un critère de numéro de lot",
+        "desc_drugexposure": "Filtrer les expositions médicamenteuses selon le numéro de lot."
+      },
+      "addQualifier": {
+        "title_observation": "Ajouter un critère de qualificatif",
+        "desc_observation": "Filtrer les observations selon le qualificatif."
+      },
+      "addUserDefined": {
+        "title_observationperiod": "Indiquer les dates de début et de fin",
+        "desc_observationperiod": "Indiquer les dates de début et de fin à utiliser pour la période d'observation.",
+        "title_payerplan": "Indiquer les dates de début et de fin",
+        "desc_payerplan": "Indiquer les dates de début et de fin à utiliser pour la période de couverture."
+      },
+      "addModifier": {
+        "title_procedureoccurrence": "Ajouter un critère de modificateur",
+        "desc_procedureoccurrence": "Filtrer les procédures selon le modificateur."
+      },
+      "addAnatomicSite": {
+        "title_specimen": "Ajouter un critère de site anatomique",
+        "desc_specimen": "Filtrer les spécimens selon le site anatomique."
+      },
+      "addDiseaseStatus": {
+        "title_specimen": "Ajouter un critère d'état de la maladie",
+        "desc_specimen": "Filtrer les spécimens selon l'état de la maladie."
+      },
+      "addSourceId": {
+        "title_specimen": "Ajouter un critère d'ID source",
+        "desc_specimen": "Filtrer les spécimens selon l'ID source."
+      },
+      "addPlaceService": {
+        "title_visit": "Ajouter un critère de lieu de service",
+        "desc_visit": "Filtrer les visites selon le lieu de service.",
+        "title_visitDetail": "Ajouter un critère de lieu de service",
+        "desc_visitDetail": "Filtrer les détails de visite selon le lieu de service."
+      },
+      "addPlaceServiceLocation": {
+        "title_visit": "Ajouter un critère d'emplacement du lieu de service",
+        "desc_visit": "Filtrer les visites selon l'emplacement du lieu de service.",
+        "title_visitDetail": "Ajouter un critère d'emplacement du lieu de service",
+        "desc_visitDetail": "Filtrer les détails de visite selon l'emplacement du lieu de service."
+      },
+      "addPlaceServiceDistance": {
+        "title_visitDetail": "Ajouter un critère de distance du lieu de service",
+        "desc_visitDetail": "Filtrer les détails de visite selon la distance entre le lieu de service et le patient."
+      }
+    }
+  },
+  "notifications": {
+    "duration": "Durée",
+    "endTime": "Heure de fin",
+    "jobName": "Nom de la tâche",
+    "status": "Statut"
+  },
+  "auth": {
+    "sessionExpiringSoon": "Session bientôt expirée",
+    "sessionActive": "Session active",
+    "extendSession": "Prolonger la session",
+    "tokenInfoNotAvailable": "Informations sur le jeton non disponibles",
+    "sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+    "sessionExpiringMinutes": "Votre session expirera dans {minutes} minute(s). Cliquez sur « Prolonger la session » pour continuer.",
+    "sessionExpiringInMinutes": "Votre session expirera dans {minutes} minutes.",
+    "sessionActiveHours": "Session active depuis {hours} heure(s)",
+    "sessionActiveMinutes": "Session active depuis {minutes} minutes",
+    "currentlyRunningAs": "Exécution en tant que :",
+    "originalUser": "Utilisateur d'origine : {username}",
+    "endRunAs": "Reprendre mon identité",
+    "targetUsername": "Utilisateur cible",
+    "enterUsernameToImpersonate": "Saisir le nom de l'utilisateur à incarner",
+    "runAsWarning": "Agir en tant qu'un autre utilisateur vous donne ses permissions et son identité. Toutes les actions seront effectuées en son nom.",
+    "failedToRunAsUser": "Impossible d'agir en tant que cet utilisateur",
+    "failedToExitRunAs": "Impossible de reprendre votre identité",
+    "iap": {
+      "sessionRefreshFrame": "Renouvellement de session du proxy d'identité (IAP)"
+    },
+    "oauthNoToken": "Échec de l'authentification : aucun jeton reçu",
+    "authenticationFailed": "Échec de l'authentification",
+    "noTokenReceived": "Aucun jeton reçu du serveur",
+    "credentials": {
+      "usernamePlaceholder": "Saisir le nom d'utilisateur",
+      "username": "Nom d'utilisateur"
+    }
+  },
+  "conceptSets": {
+    "conceptCount": "{count} concept(s)",
+    "concepts": "Concepts :",
+    "defaultName": "Jeu de concepts {number}",
+    "tagUpdateFailed": "Impossible de mettre à jour les étiquettes",
+    "pluginEditLoadFailed": "Impossible d'ouvrir le jeu de concepts {id}",
+    "loadListFailed": "Impossible de récupérer les jeux de concepts",
+    "notFound": "Jeu de concepts introuvable",
+    "loadFailed": "Impossible de récupérer le jeu de concepts",
+    "createFailed": "Impossible de créer le jeu de concepts",
+    "updateFailed": "Impossible de mettre à jour le jeu de concepts",
+    "copyFailed": "Impossible de copier le jeu de concepts",
+    "tagAssignFailed": "Impossible d'attribuer l'étiquette « {name} »",
+    "tagUnassignFailed": "Impossible de retirer l'étiquette « {name} »",
+    "deleteFailed": "Impossible de supprimer le jeu de concepts",
+    "noneSelected": "Aucun jeu de concepts sélectionné",
+    "duplicateItem": "Ce concept est déjà dans le jeu avec les mêmes options",
+    "duplicateItemOptions": "Une autre entrée pour ce concept utilise déjà ces options",
+    "versionLoadFailed": "Impossible de charger la version {version}",
+    "saveVersionFailed": "Impossible d'enregistrer l'aperçu comme version actuelle",
+    "compare": {
+      "noneLoaded": "Aucun jeu de concepts chargé",
+      "sameSet": "Impossible de comparer un jeu de concepts avec lui-même",
+      "otherNotFound": "L'autre jeu de concepts est introuvable"
+    },
+    "noVocabularySource": "Aucune source de vocabulaire disponible",
+    "resolveFailed": "Impossible de résoudre le jeu de concepts",
+    "resolveSourceCodesFailed": "Impossible de résoudre les codes sources"
+  },
+  "conceptSearch": {
+    "instructions": "Saisissez un terme pour rechercher des concepts dans le vocabulaire OHDSI"
+  },
+  "criteria": {
+    "conditionEra": {
+      "name": "Période de condition"
+    },
+    "conditionOccurrence": {
+      "name": "Occurrence de condition",
+      "description": {
+        "initial": "Trouver les patients ayant des diagnostics précis."
+      }
+    },
+    "death": {
+      "name": "Décès"
+    },
+    "deviceExposure": {
+      "name": "Exposition à un dispositif"
+    },
+    "doseEra": {
+      "name": "Période de dose"
+    },
+    "drugEra": {
+      "name": "Période d'exposition médicamenteuse"
+    },
+    "drugExposure": {
+      "name": "Exposition médicamenteuse"
+    },
+    "measurement": {
+      "name": "Mesure"
+    },
+    "observation": {
+      "name": "Observation"
+    },
+    "observationPeriod": {
+      "name": "Période d'observation"
+    },
+    "payerPlanPeriod": {
+      "name": "Période de couverture"
+    },
+    "procedureOccurrence": {
+      "name": "Procédure"
+    },
+    "specimen": {
+      "name": "Spécimen"
+    },
+    "visitOccurrence": {
+      "name": "Visite"
+    },
+    "visitDetail": {
+      "name": "Détail de visite"
+    },
+    "locationRegion": {
+      "name": "Région du lieu"
+    }
+  },
+  "attributes": {
+    "age": {
+      "name": "Âge",
+      "description": "Filtrer selon l'âge au moment de l'événement"
+    }
+  },
+  "config": {
+    "title": "Configuration",
+    "cache": {
+      "title": "Gestion du cache",
+      "clearButton": "Vider le cache de configuration",
+      "success": "Cache de configuration vidé"
+    },
+    "vocabulary": {
+      "title": "Schéma du vocabulaire",
+      "undo": "Annuler"
+    },
+    "tags": {
+      "title": "Gestion des étiquettes",
+      "createButton": "Créer un groupe d'étiquettes",
+      "table": {
+        "headers": {
+          "color": "Couleur",
+          "icon": "Icône",
+          "mandatory": "Obligatoire",
+          "showColumn": "Afficher en colonne",
+          "multiple": "Multiple",
+          "freeForm": "Libre"
+        },
+        "empty": "Aucun groupe d'étiquettes trouvé"
+      },
+      "dialog": {
+        "createTitle": "Créer un groupe d'étiquettes",
+        "editTitle": "Modifier le groupe d'étiquettes",
+        "fields": {
+          "name": {
+            "label": "Nom"
+          },
+          "color": {
+            "label": "Couleur"
+          },
+          "icon": {
+            "label": "Icône"
+          },
+          "description": {
+            "label": "Description"
+          },
+          "mandatory": {
+            "label": "Obligatoire",
+            "hint": "Une étiquette de ce groupe est exigée sur tous les éléments"
+          },
+          "showColumn": {
+            "label": "Afficher en colonne",
+            "hint": "Afficher comme colonne dans les tableaux d'éléments"
+          },
+          "multiple": {
+            "label": "Permettre plusieurs",
+            "hint": "Permettre plusieurs étiquettes de ce groupe par élément"
+          },
+          "freeForm": {
+            "label": "Libre",
+            "hint": "Permettre aux utilisateurs de créer des étiquettes personnalisées dans ce groupe"
+          }
+        }
+      },
+      "delete": {
+        "confirmTitle": "Supprimer le groupe d'étiquettes",
+        "error": "Impossible de supprimer le groupe d'étiquettes"
+      },
+      "validation": {
+        "nameTooLong": "Le nom doit compter moins de 255 caractères",
+        "invalidColor": "Format de couleur invalide (hexadécimal attendu : #RRGGBB)",
+        "iconTooLong": "Nom d'icône trop long",
+        "descriptionTooLong": "Description trop longue"
+      }
+    },
+    "accessibility": {
+      "openPanel": "Ouvrir le panneau de configuration"
+    }
+  },
+  "versions": {
+    "current": "Actuelle",
+    "previewingVersion": "Vous consultez la version {version}",
+    "copySuccess": "Copie créée",
+    "copyError": "Impossible de créer la copie. Veuillez réessayer.",
+    "commentSaved": "Commentaire enregistré",
+    "saveSuccess": "Version enregistrée comme version actuelle",
+    "saveError": "Impossible d'enregistrer la version comme version actuelle. Veuillez réessayer.",
+    "filterClear": "Effacer les filtres",
+    "loadError": "Impossible de charger l'historique des versions"
+  },
+  "incidenceRate": {
+    "editor": {
+      "loadError": "Impossible de charger le taux d'incidence"
+    },
+    "studyWindow": "Période d'étude",
+    "studyWindowStart": "Date de début",
+    "studyWindowEnd": "Date de fin",
+    "stratifyName": "Nom de la règle",
+    "noStratifyRules": "Aucune règle de stratification pour l'instant.",
+    "untitled": "Règle sans titre",
+    "discardStratifyChanges": "Vos modifications à cette règle de stratification seront perdues.",
+    "studyWindowEmpty": "Aucune période d'étude",
+    "validation": {
+      "designIncomplete": "Le devis de l'analyse est incomplet",
+      "targetRequired": "Au moins une cohorte cible est obligatoire",
+      "outcomeRequired": "Au moins une cohorte d'issue est obligatoire",
+      "timeAtRiskOrder": "La fin de la période à risque doit suivre son début lorsque les deux renvoient à la même date",
+      "studyWindowOrder": "Le début de la période d'étude doit précéder sa fin"
+    }
+  },
+  "views": {
+    "cohorts": {
+      "eyebrowMain": "OHDSI · Cohortes",
+      "eyebrowImport": "IMPORTER",
+      "eyebrowConfirm": "CONFIRMER",
+      "eyebrowNew": "NOUVELLE",
+      "eyebrowCohort": "COHORTE",
+      "countSingular": "1 cohorte",
+      "countPlural": "{count} cohortes"
+    },
+    "characterizationBuilder": {
+      "importInputAria": "Importer un devis de caractérisation"
+    },
+    "featureAnalysisEditor": {
+      "deleteEyebrow": "CONFIRMER"
+    },
+    "dataSources": {
+      "reportNotImplemented": "Le type de rapport « {type} » n'est pas encore disponible.",
+      "noSources": "Aucune source de données disponible.",
+      "selectSourceHint": "Sélectionnez une source de données pour voir ses rapports."
+    },
+    "profile": {
+      "eyebrow": "PROFIL"
+    },
+    "incidenceRates": {
+      "copied": "Taux d'incidence copié",
+      "deleted": "Taux d'incidence supprimé"
+    },
+    "pathways": {
+      "copied": "Parcours copié",
+      "deleted": "Parcours supprimé"
+    },
+    "roleDetails": {
+      "roleNotFound": "Rôle introuvable"
+    },
+    "roleManagement": {
+      "title": "Gestion des rôles et des permissions",
+      "subtitle": "Gérer les rôles des utilisateurs, attribuer des permissions et contrôler l'accès aux fonctions du système."
+    }
+  },
+  "trexsql": {
+    "cacheReady": "Prêt",
+    "cacheStale": "Périmé",
+    "cacheBuilding": "Construction en cours",
+    "cacheError": "Erreur",
+    "cacheNotBuilt": "Non construit",
+    "built": "Construit",
+    "update": "Mettre à jour",
+    "cacheFileOrphaned": "Aucun jeu de données",
+    "cacheFileDeleteTitle": "Supprimer le cache?",
+    "cacheFileDeleteOrphan": "Aucun jeu de données n'utilise ce cache. Le supprimer libère l'espace; cette action est irréversible.",
+    "cacheFileDeleteActive": "Ce cache appartient à un jeu de données encore inscrit. Il devra être reconstruit avant que ce jeu de données puisse être interrogé de nouveau.",
+    "cacheTitle": "Cache des patients",
+    "cacheDescription": "Construire et gérer les caches de patients pour compter rapidement les cohortes. Chaque source de données peut avoir son propre cache.",
+    "build": "Construire le cache",
+    "building": "Construction…",
+    "noDataSources": "Aucune source de données disponible",
+    "statusReady": "Prêt",
+    "statusBuilding": "Construction en cours",
+    "statusStale": "Périmé",
+    "statusError": "Erreur",
+    "statusNotBuilt": "Non construit",
+    "statusMessage": {
+      "noSource": "Aucune source de données sélectionnée",
+      "ready": "Cache prêt",
+      "building": "Construction du cache en cours…",
+      "notBuilt": "Cache non construit. Construisez le cache pour permettre le dénombrement des patients.",
+      "stale": "Le cache est périmé. Reconstruisez-le pour obtenir des effectifs exacts.",
+      "error": "Erreur de cache",
+      "unknown": "État du cache inconnu"
+    },
+    "patientCountFailed": "Impossible d'obtenir le nombre de patients",
+    "errors": {
+      "sourceNotFound": "Source de données « {sourceKey} » introuvable",
+      "buildInProgress": "Construction du cache déjà en cours",
+      "extensionUnavailable": "Extension TrexSQL non disponible",
+      "buildFailed": "Échec de la construction : {detail}",
+      "statusFailed": "Impossible d'obtenir l'état du cache : {detail}",
+      "invalidExpression": "Expression de cohorte invalide",
+      "cacheUnavailable": "Cache non disponible. Veuillez d'abord construire le cache.",
+      "incompleteExpression": "L'expression de la cohorte est incomplète ou invalide.",
+      "countFailed": "Échec du dénombrement : {detail}",
+      "listFilesFailed": "Impossible de lister les fichiers du cache : {status} {detail}",
+      "deleteFailed": "Impossible de supprimer le cache : {status} {detail}",
+      "inclusionStatsFailed": "Échec des statistiques d'inclusion : {detail}"
+    }
+  },
+  "pathway": {
+    "results": {
+      "tabular": "Tableau",
+      "allPathways": "Tous les parcours",
+      "countsByRank": "Effectifs par rang",
+      "eventCohortCounts": "Effectifs des cohortes d'événements",
+      "title": "Résultats du parcours",
+      "loadFailed": "Impossible de charger les résultats",
+      "distinctEventCohortCounts": "Effectifs des cohortes d'événements distinctes",
+      "filterColumn": "Filtrer {column}",
+      "noMatchingRows": "Aucune ligne ne correspond aux filtres",
+      "loading": "Chargement des résultats…"
+    },
+    "workbench": {
+      "noRunsYet": "Aucune exécution pour l'instant",
+      "emptyChartTitle": "Votre diagramme en rayons de soleil apparaîtra ici",
+      "emptyChartHint": "Choisissez au moins une cohorte cible et quelques cohortes d'événements à gauche, puis lancez une génération sur une source de données.",
+      "noRunYetTitle": "Aucune exécution pour l'instant",
+      "noRunYetHint": "Générez sur une source de données pour voir le diagramme en rayons de soleil.",
+      "legend": "Légende",
+      "selectedPath": "Parcours sélectionné",
+      "selectPathHint": "Cliquez sur une portion pour examiner un parcours de traitement",
+      "insightsEmptyHint": "Les constats apparaissent après la première exécution.",
+      "runDisabledReason": "Enregistrez le devis avant de générer",
+      "coverage": "Couverture de la cohorte",
+      "persons": "personnes",
+      "ofCohort": "de la cohorte",
+      "ofPathways": "des parcours",
+      "stepBreakdown": "Détail par étape",
+      "pathStats": "Statistiques du parcours",
+      "coverageSummary": "{count} personnes sur {total} avec un parcours"
+    },
+    "combinationWindow": "Fenêtre de regroupement (jours)",
+    "minCellCount": "Effectif minimal par cellule",
+    "maxDepth": "Longueur maximale du parcours",
+    "allowRepeats": "Permettre les répétitions",
+    "validation": {
+      "targetRequired": "Au moins une cohorte cible est obligatoire",
+      "eventRequired": "Au moins une cohorte d'événements est obligatoire",
+      "maxDepthMin": "La profondeur maximale doit être d'au moins {min}",
+      "minCellCountMin": "L'effectif minimal par cellule doit être d'au moins {min}"
+    }
+  },
+  "analysis": {
+    "characterizationViews": "Vues de caractérisation",
+    "characterizationsHint": "Comparer des cohortes sur des analyses de caractéristiques communes.",
+    "featureAnalysesHint": "Définitions de caractéristiques réutilisables à ajouter à une caractérisation.",
+    "subtitle": "Caractériser des cohortes, suivre des parcours et calculer des taux d'incidence."
+  },
+  "pathwayDefinitions": {
+    "deleteConfirm": "Supprimer ce parcours? Cette action est irréversible."
+  },
+  "theme": {
+    "label": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  },
+  "inclusionPanel": {
+    "limitRemainingEvents": "Limiter les événements restants à"
+  },
+  "apiKeys": {
+    "list": {
+      "title": "Clés d'API",
+      "subtitle": "Gérer vos clés d'API personnelles pour un accès programmatique à WebAPI.",
+      "newButton": "Nouvelle clé",
+      "empty": "Vous n'avez encore créé aucune clé d'API.",
+      "columns": {
+        "identifier": "Identifiant de la clé",
+        "expires": "Expiration",
+        "lastUsed": "Dernière utilisation"
+      },
+      "status": {
+        "active": "Active",
+        "disabled": "Désactivée",
+        "expired": "Expirée"
+      },
+      "never": "Jamais",
+      "neverUsed": "Jamais utilisée",
+      "revoke": "Révoquer",
+      "revokeConfirmTitle": "Révoquer la clé d'API",
+      "revokeConfirm": "Révoquer la clé « {name} » ? Elle cessera de fonctionner immédiatement, mais restera dans cette liste.",
+      "deleteConfirmTitle": "Supprimer la clé d'API",
+      "deleteConfirm": "Supprimer définitivement la clé « {name} » ? Cette action est irréversible.",
+      "revoked": "Clé d'API révoquée",
+      "deleted": "Clé d'API supprimée",
+      "revokeError": "Impossible de révoquer la clé d'API",
+      "deleteError": "Impossible de supprimer la clé d'API"
+    },
+    "create": {
+      "eyebrow": "NOUVELLE CLÉ",
+      "title": "Nouvelle clé d'API",
+      "subtitle": "Générer une clé d'API personnelle pour un accès programmatique.",
+      "name": "Nom",
+      "namePlaceholder": "p. ex. Mon portable",
+      "description": "Description",
+      "expiration": "Expiration",
+      "expirationNever": "N'expire jamais",
+      "expirationDays": "{days} jours",
+      "expirationCustom": "Personnalisée…",
+      "customDays": "Nombre de jours",
+      "customDaysPlaceholder": "Vide = n'expire jamais",
+      "generate": "Générer",
+      "resultTitle": "Clé d'API créée",
+      "resultWarning": "Copiez cette clé maintenant : vous ne pourrez plus la revoir.",
+      "rawKeyLabel": "Clé d'API",
+      "copied": "Copiée dans le presse-papiers",
+      "copyFailed": "Impossible de copier dans le presse-papiers",
+      "done": "Terminé"
+    }
+  },
+  "censorWindow": {
+    "validation": {
+      "startAfterEnd": "La date de début doit être antérieure ou égale à la date de fin"
+    }
+  },
+  "pathways": {
+    "editor": {
+      "previewBanner": "Aperçu d'une version : l'enregistrer créera un nouveau parcours",
+      "noPathwayLoaded": "Aucun parcours chargé"
+    },
+    "cohortList": {
+      "displayName": "Nom affiché"
+    },
+    "list": {
+      "empty": "Aucun parcours pour l'instant."
+    }
+  },
+  "criteriaAttributes": {
+    "first": {
+      "label": "Premier diagnostic",
+      "description": "Limiter au premier diagnostic de l'historique"
+    },
+    "ageAtStart": {
+      "label": "Âge au début",
+      "description": "Filtrer selon l'âge au début de la période"
+    },
+    "ageAtEnd": {
+      "label": "Âge à la fin",
+      "description": "Filtrer selon l'âge à la fin de la période"
+    },
+    "gender": {
+      "label": "Sexe",
+      "description": "Filtrer selon le sexe du patient"
+    },
+    "genderCS": {
+      "label": "Jeu de concepts du sexe",
+      "description": "Filtrer le sexe avec un jeu de concepts"
+    },
+    "eraStartDate": {
+      "label": "Date de début",
+      "description": "Filtrer selon la date de début"
+    },
+    "eraEndDate": {
+      "label": "Date de fin",
+      "description": "Filtrer selon la date de fin"
+    },
+    "dateAdjustment": {
+      "label": "Ajustement des dates",
+      "description": "Ajuster les dates de l'événement"
+    },
+    "occurrenceCount": {
+      "label": "Nombre de conditions",
+      "description": "Filtrer selon le nombre de conditions"
+    },
+    "eraLength": {
+      "label": "Durée de la période",
+      "description": "Filtrer selon la durée de la période"
+    },
+    "correlatedCriteria": {
+      "label": "Critères imbriqués",
+      "description": "Ajouter un groupe de critères imbriqués"
+    },
+    "age": {
+      "label": "Âge",
+      "description": "Filtrer selon l'âge au moment de l'événement"
+    },
+    "conditionStatus": {
+      "label": "Statut de la condition",
+      "description": "Filtrer selon le statut de la condition"
+    },
+    "conditionStatusCS": {
+      "label": "Jeu de concepts du statut de la condition",
+      "description": "Filtrer le statut de la condition avec un jeu de concepts"
+    },
+    "occurrenceStartDate": {
+      "description": "Filtrer selon la date de début",
+      "label": "Date de début"
+    },
+    "occurrenceEndDate": {
+      "description": "Filtrer selon la date de fin",
+      "label": "Date de fin"
+    },
+    "conditionType": {
+      "label": "Type de condition",
+      "description": "Filtrer selon le type de condition"
+    },
+    "conditionTypeCS": {
+      "label": "Jeu de concepts du type de condition",
+      "description": "Filtrer le type de condition avec un jeu de concepts"
+    },
+    "visitTypeCS": {
+      "label": "Jeu de concepts du type de visite",
+      "description": "Filtrer le type de visite avec un jeu de concepts"
+    },
+    "stopReason": {
+      "label": "Motif d'arrêt",
+      "description": "Filtrer selon le texte du motif d'arrêt"
+    },
+    "providerSpecialty": {
+      "label": "Spécialité du prestataire",
+      "description": "Filtrer selon la spécialité du prestataire"
+    },
+    "providerSpecialtyCS": {
+      "label": "Jeu de concepts de la spécialité du prestataire",
+      "description": "Filtrer la spécialité du prestataire avec un jeu de concepts"
+    },
+    "conditionSourceConcept": {
+      "label": "Concept source de la condition",
+      "description": "Filtrer selon le concept source de la condition"
+    },
+    "startDate": {
+      "label": "Date de début",
+      "description": "Filtrer selon la date de début de la période personnalisée"
+    },
+    "endDate": {
+      "label": "Date de fin",
+      "description": "Filtrer selon la date de fin de la période personnalisée"
+    },
+    "duration": {
+      "label": "Durée",
+      "description": "Filtrer selon la durée de la période"
+    },
+    "deathType": {
+      "label": "Type de décès",
+      "description": "Filtrer selon le type de décès"
+    },
+    "deathTypeCS": {
+      "label": "Jeu de concepts du type de décès",
+      "description": "Filtrer le type de décès avec un jeu de concepts"
+    },
+    "deathSourceConcept": {
+      "label": "Concept source du décès",
+      "description": "Filtrer selon le concept source du décès"
+    },
+    "race": {
+      "label": "Race",
+      "description": "Filtrer selon la race"
+    },
+    "raceCS": {
+      "label": "Jeu de concepts de la race",
+      "description": "Filtrer la race avec un jeu de concepts"
+    },
+    "ethnicity": {
+      "label": "Ethnicité",
+      "description": "Filtrer selon l'ethnicité"
+    },
+    "ethnicityCS": {
+      "label": "Jeu de concepts de l'ethnicité",
+      "description": "Filtrer l'ethnicité avec un jeu de concepts"
+    },
+    "deviceType": {
+      "label": "Type de dispositif",
+      "description": "Filtrer selon le type de dispositif"
+    },
+    "deviceTypeCS": {
+      "label": "Jeu de concepts du type de dispositif",
+      "description": "Filtrer le type de dispositif avec un jeu de concepts"
+    },
+    "uniqueDeviceId": {
+      "label": "ID unique du dispositif",
+      "description": "Filtrer selon l'identifiant unique du dispositif"
+    },
+    "quantity": {
+      "label": "Quantité",
+      "description": "Filtrer selon la quantité"
+    },
+    "deviceSourceConcept": {
+      "label": "Concept source du dispositif",
+      "description": "Filtrer selon le concept source du dispositif"
+    },
+    "doseValue": {
+      "label": "Valeur de la dose",
+      "description": "Filtrer selon la quantité de la dose"
+    },
+    "unit": {
+      "label": "Unité",
+      "description": "Filtrer selon l'unité"
+    },
+    "unitCS": {
+      "label": "Jeu de concepts de l'unité",
+      "description": "Filtrer l'unité avec un jeu de concepts"
+    },
+    "gapDays": {
+      "label": "Jours d'écart",
+      "description": "Filtrer selon l'écart entre les périodes"
+    },
+    "drugType": {
+      "label": "Type de médicament",
+      "description": "Filtrer selon le type de médicament"
+    },
+    "drugTypeCS": {
+      "label": "Jeu de concepts du type de médicament",
+      "description": "Filtrer le type de médicament avec un jeu de concepts"
+    },
+    "refills": {
+      "label": "Renouvellements",
+      "description": "Filtrer selon le nombre de renouvellements"
+    },
+    "daysSupply": {
+      "label": "Jours d'approvisionnement",
+      "description": "Filtrer selon le nombre de jours d'approvisionnement"
+    },
+    "routeConcept": {
+      "label": "Voie d'administration",
+      "description": "Filtrer selon la voie d'administration"
+    },
+    "routeConceptCS": {
+      "label": "Jeu de concepts de la voie d'administration",
+      "description": "Filtrer la voie d'administration avec un jeu de concepts"
+    },
+    "effectiveDrugDose": {
+      "label": "Dose effective du médicament",
+      "description": "Filtrer selon la dose effective du médicament"
+    },
+    "doseUnit": {
+      "label": "Unité de dose",
+      "description": "Filtrer selon l'unité de dose"
+    },
+    "doseUnitCS": {
+      "label": "Jeu de concepts de l'unité de dose",
+      "description": "Filtrer l'unité de dose avec un jeu de concepts"
+    },
+    "lotNumber": {
+      "label": "Numéro de lot",
+      "description": "Filtrer selon le numéro de lot"
+    },
+    "drugSourceConcept": {
+      "label": "Concept source du médicament",
+      "description": "Filtrer selon le concept source du médicament"
+    },
+    "episodeStartDate": {
+      "label": "Date de début",
+      "description": "Filtrer selon la date de début de l'épisode"
+    },
+    "episodeEndDate": {
+      "label": "Date de fin",
+      "description": "Filtrer selon la date de fin de l'épisode"
+    },
+    "episodeNumber": {
+      "label": "Numéro de l'épisode",
+      "description": "Filtrer selon le numéro de l'épisode"
+    },
+    "episodeObjectConceptCS": {
+      "label": "Jeu de concepts de l'objet de l'épisode",
+      "description": "Filtrer le concept objet de l'épisode avec un jeu de concepts"
+    },
+    "episodeTypeCS": {
+      "label": "Jeu de concepts du type d'épisode",
+      "description": "Filtrer le type d'épisode avec un jeu de concepts"
+    },
+    "measurementType": {
+      "label": "Type de mesure",
+      "description": "Filtrer selon le type de mesure"
+    },
+    "measurementTypeCS": {
+      "label": "Jeu de concepts du type de mesure",
+      "description": "Filtrer le type de mesure avec un jeu de concepts"
+    },
+    "operator": {
+      "label": "Opérateur",
+      "description": "Filtrer selon l'opérateur de la mesure"
+    },
+    "operatorCS": {
+      "label": "Jeu de concepts de l'opérateur",
+      "description": "Filtrer l'opérateur avec un jeu de concepts"
+    },
+    "valueAsNumber": {
+      "label": "Valeur (nombre)",
+      "description": "Filtrer selon la valeur numérique"
+    },
+    "valueAsConcept": {
+      "label": "Valeur (concept)",
+      "description": "Filtrer selon la valeur sous forme de concept"
+    },
+    "valueAsConceptCS": {
+      "label": "Valeur (jeu de concepts)",
+      "description": "Filtrer la valeur sous forme de concept avec un jeu de concepts"
+    },
+    "rangeLow": {
+      "label": "Borne inférieure",
+      "description": "Filtrer selon la borne inférieure de l'intervalle de référence"
+    },
+    "rangeHigh": {
+      "label": "Borne supérieure",
+      "description": "Filtrer selon la borne supérieure de l'intervalle de référence"
+    },
+    "rangeLowRatio": {
+      "label": "Rapport à la borne inférieure",
+      "description": "Filtrer selon le rapport à la borne inférieure"
+    },
+    "rangeHighRatio": {
+      "label": "Rapport à la borne supérieure",
+      "description": "Filtrer selon le rapport à la borne supérieure"
+    },
+    "abnormal": {
+      "label": "Anormale",
+      "description": "Limiter aux mesures anormales"
+    },
+    "measurementSourceConcept": {
+      "label": "Concept source de la mesure",
+      "description": "Filtrer selon le concept source de la mesure"
+    },
+    "visitType": {
+      "label": "Type de visite",
+      "description": "Filtrer selon le type de visite"
+    },
+    "observationType": {
+      "label": "Type d'observation",
+      "description": "Filtrer selon le type d'observation"
+    },
+    "observationTypeCS": {
+      "label": "Jeu de concepts du type d'observation",
+      "description": "Filtrer le type d'observation avec un jeu de concepts"
+    },
+    "valueAsString": {
+      "label": "Valeur (texte)",
+      "description": "Filtrer selon la valeur textuelle"
+    },
+    "qualifier": {
+      "label": "Qualificatif",
+      "description": "Filtrer selon le qualificatif"
+    },
+    "qualifierCS": {
+      "label": "Jeu de concepts du qualificatif",
+      "description": "Filtrer le qualificatif avec un jeu de concepts"
+    },
+    "observationSourceConcept": {
+      "label": "Concept source de l'observation",
+      "description": "Filtrer selon le concept source de l'observation"
+    },
+    "periodStartDate": {
+      "label": "Date de début de la période",
+      "description": "Filtrer selon la date de début de la période"
+    },
+    "periodEndDate": {
+      "label": "Date de fin de la période",
+      "description": "Filtrer selon la date de fin de la période"
+    },
+    "userDefinedPeriod": {
+      "label": "Période définie par l'utilisateur",
+      "description": "Définir les bornes de la période personnalisée"
+    },
+    "periodType": {
+      "label": "Type de période",
+      "description": "Filtrer selon le type de période"
+    },
+    "periodTypeCS": {
+      "label": "Jeu de concepts du type de période",
+      "description": "Filtrer le type de période avec un jeu de concepts"
+    },
+    "periodLength": {
+      "label": "Durée de la période",
+      "description": "Filtrer selon la durée de la période"
+    },
+    "payerConcept": {
+      "label": "Concept du payeur",
+      "description": "Filtrer selon le jeu de concepts du payeur"
+    },
+    "planConcept": {
+      "label": "Concept du régime",
+      "description": "Filtrer selon le jeu de concepts du régime"
+    },
+    "sponsorConcept": {
+      "label": "Concept du commanditaire",
+      "description": "Filtrer selon le jeu de concepts du commanditaire"
+    },
+    "stopReasonConcept": {
+      "label": "Concept du motif d'arrêt",
+      "description": "Filtrer selon le jeu de concepts du motif d'arrêt"
+    },
+    "payerSourceConcept": {
+      "label": "Concept source du payeur",
+      "description": "Filtrer selon le jeu de concepts source du payeur"
+    },
+    "planSourceConcept": {
+      "label": "Concept source du régime",
+      "description": "Filtrer selon le jeu de concepts source du régime"
+    },
+    "sponsorSourceConcept": {
+      "label": "Concept source du commanditaire",
+      "description": "Filtrer selon le jeu de concepts source du commanditaire"
+    },
+    "stopReasonSourceConcept": {
+      "label": "Concept source du motif d'arrêt",
+      "description": "Filtrer selon le jeu de concepts source du motif d'arrêt"
+    },
+    "procedureType": {
+      "label": "Type de procédure",
+      "description": "Filtrer selon le type de procédure"
+    },
+    "procedureTypeCS": {
+      "label": "Jeu de concepts du type de procédure",
+      "description": "Filtrer le type de procédure avec un jeu de concepts"
+    },
+    "modifier": {
+      "label": "Modificateur",
+      "description": "Filtrer selon le modificateur"
+    },
+    "modifierCS": {
+      "label": "Jeu de concepts du modificateur",
+      "description": "Filtrer le modificateur avec un jeu de concepts"
+    },
+    "procedureSourceConcept": {
+      "label": "Concept source de la procédure",
+      "description": "Filtrer selon le concept source de la procédure"
+    },
+    "specimenType": {
+      "label": "Type de spécimen",
+      "description": "Filtrer selon le type de spécimen"
+    },
+    "specimenTypeCS": {
+      "label": "Jeu de concepts du type de spécimen",
+      "description": "Filtrer le type de spécimen avec un jeu de concepts"
+    },
+    "anatomicSite": {
+      "label": "Site anatomique",
+      "description": "Filtrer selon le site anatomique"
+    },
+    "anatomicSiteCS": {
+      "label": "Jeu de concepts du site anatomique",
+      "description": "Filtrer le site anatomique avec un jeu de concepts"
+    },
+    "diseaseStatus": {
+      "label": "État de la maladie",
+      "description": "Filtrer selon l'état de la maladie"
+    },
+    "diseaseStatusCS": {
+      "label": "Jeu de concepts de l'état de la maladie",
+      "description": "Filtrer l'état de la maladie avec un jeu de concepts"
+    },
+    "sourceId": {
+      "label": "ID source",
+      "description": "Filtrer selon l'ID source du spécimen"
+    },
+    "specimenSourceConcept": {
+      "label": "Concept source du spécimen",
+      "description": "Filtrer selon le concept source du spécimen"
+    },
+    "visitDetailStartDate": {
+      "label": "Date de début du détail de visite",
+      "description": "Filtrer selon la date de début"
+    },
+    "visitDetailEndDate": {
+      "label": "Date de fin du détail de visite",
+      "description": "Filtrer selon la date de fin"
+    },
+    "visitDetailTypeCS": {
+      "label": "Jeu de concepts du type de détail de visite",
+      "description": "Filtrer le type de détail de visite avec un jeu de concepts"
+    },
+    "visitDetailSourceConcept": {
+      "label": "Concept source du détail de visite",
+      "description": "Filtrer selon le concept source du détail de visite"
+    },
+    "visitDetailLength": {
+      "label": "Durée du détail de visite",
+      "description": "Filtrer selon la durée du détail de visite"
+    },
+    "placeOfServiceCS": {
+      "label": "Jeu de concepts du lieu de service",
+      "description": "Filtrer le lieu de service avec un jeu de concepts"
+    },
+    "placeOfServiceLocation": {
+      "label": "Emplacement du lieu de service",
+      "description": "Filtrer selon l'emplacement du lieu de service"
+    },
+    "visitSourceConcept": {
+      "label": "Concept source de la visite",
+      "description": "Filtrer selon le concept source de la visite"
+    },
+    "visitLength": {
+      "label": "Durée de la visite",
+      "description": "Filtrer selon la durée de la visite"
+    },
+    "placeOfService": {
+      "label": "Lieu de service",
+      "description": "Filtrer selon le lieu de service"
+    }
+  },
+  "plugins": {
+    "overlay": {
+      "close": "Fermer le module"
+    },
+    "error": {
+      "title": "Échec du chargement du module",
+      "unknown": "Une erreur inconnue s'est produite",
+      "pluginId": "ID du module :",
+      "timestamp": "Horodatage :",
+      "hideDetails": "Masquer les détails",
+      "showDetails": "Afficher les détails"
+    },
+    "loading": "Chargement du module…"
+  },
+  "conceptDetail": {
+    "errors": {
+      "loadFailed": "Impossible de charger le concept",
+      "notFound": "Concept introuvable"
+    }
+  }
+}
