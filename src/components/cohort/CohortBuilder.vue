@@ -1276,7 +1276,7 @@ function handleConceptSetApplied(set: { id?: number | string; name: string; item
 async function handleSave(): Promise<{ id?: number; name?: string; error?: string }> {
   if (!canSave.value) return { error: saveDisabledReason.value || 'The cohort cannot be saved yet.' }
 
-  const { saveCohortDefinition } = await import(
+  const { saveCohortDefinition, isCohortNameTaken } = await import(
     '@/services/cohort-definition.service'
   )
 
@@ -1313,10 +1313,12 @@ async function handleSave(): Promise<{ id?: number; name?: string; error?: strin
     const savedCohortResult = await saveCohortDefinition(atlasDefinition)
 
     if (!savedCohortResult.success) {
-      errorMessage.value =
-        savedCohortResult.error.status === 409
-          ? tv('cohortDefinitions.nameExists')
-          : tv('components.cohortBuilder.saveToServerError')
+      const nameTaken =
+        savedCohortResult.error.status === 409 ||
+        (await isCohortNameTaken(atlasDefinition.name, atlasDefinition.id))
+      errorMessage.value = nameTaken
+        ? tv('cohortDefinitions.nameExists')
+        : tv('components.cohortBuilder.saveToServerError')
       showError.value = true
       return { error: errorMessage.value }
     }
