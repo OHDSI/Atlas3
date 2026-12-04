@@ -269,7 +269,8 @@ function applyDocumentTitle(route: RouteLocationNormalized): void {
   document.title = `${label} | ${APP_TITLE}`
 }
 
-router.afterEach((to: RouteLocationNormalized) => {
+router.afterEach((to: RouteLocationNormalized, _from, failure) => {
+  if (failure) return
   applyDocumentTitle(to)
 })
 
