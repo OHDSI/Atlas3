@@ -353,7 +353,8 @@ watch(
   localFilters,
   newFilters => {
     if (isInternalUpdate) return
-    emit('update:filters', { ...newFilters })
+    // clearing the author field sets it to null; the stores expect a string
+    emit('update:filters', { ...newFilters, author: newFilters.author ?? '' })
   },
   { deep: true }
 )

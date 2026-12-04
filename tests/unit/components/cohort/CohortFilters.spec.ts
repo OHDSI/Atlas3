@@ -228,6 +228,26 @@ describe('CohortFilters', () => {
     })
   })
 
+  describe('author field', () => {
+    it('emits an empty author, not null, when the field is cleared', async () => {
+      const wrapper = mountComponent({ filters: { ...defaultFilters, author: 'John Doe' } })
+      ;(wrapper.vm as unknown as { filtersMenuOpen: boolean }).filtersMenuOpen = true
+      await wrapper.vm.$nextTick()
+
+      const author = wrapper
+        .findAllComponents({ name: 'VAutocomplete' })
+        .find(c => (c.props('items') as string[]).includes('John Doe'))
+      expect(author).toBeTruthy()
+      author!.vm.$emit('update:modelValue', null)
+      await wrapper.vm.$nextTick()
+
+      const events = wrapper.emitted('update:filters')
+      expect(events).toBeTruthy()
+      const last = events![events!.length - 1][0] as FilterState
+      expect(last.author).toBe('')
+    })
+  })
+
   describe('Filter State', () => {
     it('should handle filters with search query', () => {
       const filtersWithSearch: FilterState = {
