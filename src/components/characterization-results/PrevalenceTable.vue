@@ -72,6 +72,7 @@
           v-for="table in tables"
           :key="table.key"
           class="prevalence-table__wrap"
+          :style="table.minWidth ? { '--prevalence-table-min-width': `${table.minWidth}px` } : undefined"
           :data-testid="`char-results-prevalence-table-${analysisId}-${table.key}`"
         >
           <h4
@@ -140,6 +141,7 @@ import { matchesTerms } from '@/utils/list-filters'
 import { TIME_SERIES_ICONS } from '@/constants/characterization-time-series'
 import ResultsDataTable, { type ResultsHeader, type ResultsSortItem } from './ResultsDataTable.vue'
 import { compareNatural } from '@/utils/natural-sort'
+import { cohortLayout, minTableWidth, showsCohortsAsColumns } from '@/utils/characterization-cohort-layout'
 
 interface Props {
   analysisId: number
@@ -179,6 +181,7 @@ interface RenderTable {
   partitionKey: string
   headers: ResultsHeader[]
   cells: Cell[]
+  minWidth?: number
 }
 
 const effectiveCohorts = computed(() => {
@@ -186,7 +189,8 @@ const effectiveCohorts = computed(() => {
   return props.cohorts.filter(cohort => props.selectedCohortIds?.includes(cohort.id))
 })
 
-const comparisonMode = computed(() => effectiveCohorts.value.length === 2)
+const layout = computed(() => cohortLayout(effectiveCohorts.value.length))
+const comparisonMode = computed(() => layout.value === 'comparison')
 
 function isOverall(key: string): boolean {
   return key === DEFAULT_STRATA_KEY || key === '0'
@@ -229,6 +233,9 @@ function metricCells(partitionKey: string, cohortId: number) {
   }))
 }
 
+const CONCEPT_WIDTH = 112
+const ACTION_WIDTH = 44
+
 function buildTable(key: string, label: string, partitionKey: string, groups: { title: string; cells: ReturnType<typeof metricCells> }[]): RenderTable {
   return {
     key,
@@ -239,7 +246,7 @@ function buildTable(key: string, label: string, partitionKey: string, groups: { 
       {
         key: 'conceptId',
         title: tv('columns.conceptId'),
-        width: 112,
+        width: CONCEPT_WIDTH,
         headerProps: { class: 'prevalence-table__concept' },
         cellProps: { class: 'prevalence-table__concept' },
       },
@@ -258,17 +265,26 @@ function buildTable(key: string, label: string, partitionKey: string, groups: { 
         key: 'actions',
         title: '',
         sortable: false,
-        width: 44,
+        width: ACTION_WIDTH,
         headerProps: { class: 'prevalence-table__action' },
         cellProps: { class: 'prevalence-table__action' },
       },
     ],
     cells: groups.flatMap(group => group.cells),
+    ...(layout.value === 'columns'
+      ? {
+          minWidth: minTableWidth([
+            CONCEPT_WIDTH,
+            ACTION_WIDTH,
+            ...groups.flatMap(group => group.cells.map(cell => cell.width)),
+          ]),
+        }
+      : {}),
   }
 }
 
 const tables = computed<RenderTable[]>(() => {
-  if (comparisonMode.value) {
+  if (showsCohortsAsColumns(layout.value)) {
     return partitions.value.map(partition => buildTable(
       `comparison-${partition.key}`,
       partition.label,
@@ -410,7 +426,7 @@ const timeSeriesKinds = computed<TimeSeriesKind[]>(() => {
 .prevalence-table__count { font-size: 0.85rem; color: rgba(var(--v-theme-on-surface), 0.6); font-weight: 400; }
 .prevalence-table__wrap { overflow-x: auto; padding: 0 20px 20px; }
 .prevalence-table__partition-title { font-size: 13px; margin: 0 0 8px; }
-.prevalence-table__table :deep(table) { table-layout: fixed; width: 100%; }
+.prevalence-table__table :deep(table) { table-layout: fixed; width: 100%; min-width: var(--prevalence-table-min-width, 0); }
 .prevalence-table__table :deep(.prevalence-table__action) { padding-left: 0 !important; padding-right: 0 !important; text-align: center !important; }
 .prevalence-table :deep(.prevalence-table__explore-button) { height: 24px; min-width: 24px; padding: 0; width: 24px; }
 .prevalence-table :deep(.prevalence-table__explore-button .v-icon) { font-size: 16px; }
