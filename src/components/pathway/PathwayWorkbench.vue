@@ -267,7 +267,7 @@ const colorMap = computed(() => buildColorMap({
 }))
 const colors = (key: string): string => colorMap.value.get(key) ?? '#ccc'
 
-const activeRunSummary = computed(() => resolveActiveRunSummary(props.selectedExecutionId))
+const activeRunSummary = computed(() => resolveActiveRunSummary(props.selectedExecutionId, executions.value))
 
 const coverageProps = computed(() => buildCoverageProps(results.value?.pathwayGroups[0] ?? null))
 
