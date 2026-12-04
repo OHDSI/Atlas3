@@ -55,60 +55,6 @@
         </div>
       </div>
 
-      <!-- Role Description Display/Edit -->
-      <div class="role-details__section">
-        <div class="role-details__field">
-          <div class="role-details__label">
-            {{ t('common.description').value }}
-          </div>
-          <div
-            v-if="!isEditingDescription"
-            class="role-details__value"
-          >
-            <span class="role-details__description">
-              {{ role.description || t('components.config.permissions.noDescriptionProvided').value }}
-            </span>
-            <AtlasIconButton
-              icon="mdi-pencil"
-              v-bind="{ ariaLabel: tv('components.config.permissions.editDescriptionAria') }"
-              size="sm"
-              variant="text"
-              :title="tv('components.config.permissions.editDescriptionAria')"
-              @click="startEditDescription"
-            />
-          </div>
-          <div
-            v-else
-            class="role-details__edit"
-          >
-            <AtlasTextField
-              v-model="editedDescription"
-              variant="outlined"
-              :rows="3"
-              multiline
-              hide-details="auto"
-            />
-            <div class="role-details__edit-actions">
-              <AtlasButton
-                size="sm"
-                :loading="isSaving"
-                @click="saveDescription"
-              >
-                {{ t('common.save').value }}
-              </AtlasButton>
-              <AtlasButton
-                variant="ghost"
-                size="sm"
-                :disabled="isSaving"
-                @click="cancelEditDescription"
-              >
-                {{ t('common.cancel').value }}
-              </AtlasButton>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- Role Metadata -->
       <div class="role-details__section">
         <div class="role-details__metadata">
@@ -175,9 +121,7 @@ const { updateRole, roles } = useRoles()
 
 // Edit state
 const isEditingName = ref(false)
-const isEditingDescription = ref(false)
 const editedName = ref('')
-const editedDescription = ref('')
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
 
@@ -275,52 +219,6 @@ async function saveName() {
     isSaving.value = false
   }
 }
-
-/**
- * Start editing description
- */
-function startEditDescription() {
-  editedDescription.value = props.role.description || ''
-  isEditingDescription.value = true
-  errorMessage.value = null
-}
-
-/**
- * Cancel editing description
- */
-function cancelEditDescription() {
-  isEditingDescription.value = false
-  editedDescription.value = ''
-  errorMessage.value = null
-}
-
-/**
- * Save description
- */
-async function saveDescription() {
-  isSaving.value = true
-  errorMessage.value = null
-
-  try {
-    const success = await updateRole(props.role.id, {
-      description: editedDescription.value.trim() || undefined,
-    })
-
-    if (success) {
-      isEditingDescription.value = false
-      editedDescription.value = ''
-    } else {
-      errorMessage.value = tv('components.config.permissions.updateDescriptionError')
-    }
-  } catch (error) {
-    errorMessage.value =
-      error instanceof Error
-        ? error.message
-        : tv('components.config.permissions.unexpectedError')
-  } finally {
-    isSaving.value = false
-  }
-}
 </script>
 
 <style scoped>
@@ -359,9 +257,6 @@ async function saveDescription() {
   font-weight: 500;
 }
 
-.role-details__description {
-  color: var(--atlas-color-on-surface);
-}
 
 .role-details__edit {
   display: flex;

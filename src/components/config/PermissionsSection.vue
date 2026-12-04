@@ -70,7 +70,6 @@
           v-for="role in filteredRoles"
           :key="role.id"
           :title="role.name"
-          :subtitle="role.description || tv('components.config.permissions.noDescription')"
           @click="selectRole(role.id)"
         >
           <template #prepend>
@@ -108,9 +107,6 @@
           <h3 class="text-h6">
             {{ currentRole?.name }}
           </h3>
-          <p class="text-body-2 text-medium-emphasis">
-            {{ currentRole?.description || t('components.config.permissions.noDescription').value }}
-          </p>
         </div>
         <div class="permissions-section__role-actions">
           <AtlasIconButton
@@ -208,7 +204,7 @@ const editingRole = ref<Role | null>(null)
 const filteredRoles = computed(() => {
   if (!searchQuery.value) return roles.value
   return roles.value.filter(role =>
-    matchesTerms([role.name, role.description], searchQuery.value)
+    matchesTerms([role.name], searchQuery.value)
   )
 })
 

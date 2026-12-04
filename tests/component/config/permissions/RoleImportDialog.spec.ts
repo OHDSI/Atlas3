@@ -41,7 +41,6 @@ interface Vm {
   fileError: string | null
   errorMessage: string | null
   parsedRoleName: string
-  parsedDescription: string
   permissionCount: number
   userCount: number
   hasConflict: boolean
@@ -118,7 +117,6 @@ describe('RoleImportDialog', () => {
     expect(vm.validationComplete).toBe(true)
     expect(vm.hasConflict).toBe(false)
     expect(vm.parsedRoleName).toBe('Analyst')
-    expect(vm.parsedDescription).toBe('Reads data')
     expect(vm.permissionCount).toBe(3)
     expect(vm.userCount).toBe(2)
     expect(vm.validationWarnings).toEqual([])
@@ -127,7 +125,8 @@ describe('RoleImportDialog', () => {
     const text = wrapper.text()
     expect(text).toContain('Ready to Import')
     expect(text).toContain('Analyst')
-    expect(text).toContain('Reads data')
+    // WebAPI stores no role description, so the preview does not show the one in the file
+    expect(text).not.toContain('Reads data')
     expect(text).toContain('3')
     expect(text).toContain('2')
   })
@@ -152,8 +151,6 @@ describe('RoleImportDialog', () => {
     expect(vm.validationWarnings.join(' ')).toMatch(/no permissions/i)
     expect(vm.validationWarnings.join(' ')).toMatch(/no users/i)
     expect(wrapper.text()).toContain('Warnings')
-    // No description provided -> description preview line is hidden
-    expect(vm.parsedDescription).toBe('')
   })
 
   it('renders the conflict UI when a role with the same name exists', async () => {

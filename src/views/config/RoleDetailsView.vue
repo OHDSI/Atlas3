@@ -53,12 +53,6 @@
                   <h1 class="text-h4">
                     {{ currentRole.name }}
                   </h1>
-                  <p
-                    v-if="currentRole.description"
-                    class="text-body-1 text-medium-emphasis mt-2"
-                  >
-                    {{ currentRole.description }}
-                  </p>
                 </div>
               </div>
             </AtlasCol>

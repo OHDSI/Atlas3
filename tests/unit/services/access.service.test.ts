@@ -25,7 +25,6 @@ describe('access.service', () => {
   const role: Role = {
     id: 7,
     name: 'Source Managers',
-    description: 'Manage sources',
     createdDate: null,
     modifiedDate: null,
   }
