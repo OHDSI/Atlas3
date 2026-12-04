@@ -148,6 +148,19 @@ describe('Vue Router', () => {
       expect(document.title.endsWith(' | ATLAS')).toBe(true)
     })
 
+    it('keeps the current title when a guard cancels the navigation', async () => {
+      await router.push('/cohorts')
+      const before = document.title
+      const removeGuard = router.beforeEach(() => false)
+      try {
+        await router.push('/conceptsets')
+      } finally {
+        removeGuard()
+      }
+      expect(router.currentRoute.value.path).toBe('/cohorts')
+      expect(document.title).toBe(before)
+    })
+
     it('should attach a titleKey to the home route meta', () => {
       const homeRoute = router.getRoutes().find((r) => r.name === 'home')
       expect((homeRoute?.meta as { titleKey?: string })?.titleKey).toBe('route.home.title')
