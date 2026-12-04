@@ -26,8 +26,8 @@ export type PersonCohort = z.infer<typeof PersonCohortSchema>
 export const ObservationPeriodSchema = z.object({
   startDate: z.number().nullish(),
   endDate: z.number().nullish(),
-  startDays: z.number().nullish(),
-  endDays: z.number().nullish(),
+  x1: z.number().nullish(),
+  x2: z.number().nullish(),
 })
 export type ObservationPeriod = z.infer<typeof ObservationPeriodSchema>
 
