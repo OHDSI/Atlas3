@@ -113,6 +113,22 @@ describe('useRoles', () => {
       expect(rolesError.value).toBe('Error message')
     })
 
+    it('clears each error in the store when it is dismissed', () => {
+      const store = useRolesStore()
+      store.rolesError = 'r-err'
+      store.permissionsError = 'p-err'
+      store.usersError = 'u-err'
+
+      const { rolesError, permissionsError, usersError } = useRoles()
+      rolesError.value = null
+      permissionsError.value = null
+      usersError.value = null
+
+      expect(store.rolesError).toBeNull()
+      expect(store.permissionsError).toBeNull()
+      expect(store.usersError).toBeNull()
+    })
+
     it('should expose helper computed properties', () => {
       const store = useRolesStore()
       store.roles = mockRoles
