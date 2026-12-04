@@ -157,6 +157,9 @@
     "dataSources": {
       "title": "データソース"
     },
+    "docs": {
+      "title": "ドキュメント"
+    },
     "roleManagement": {
       "title": "ロール管理"
     }

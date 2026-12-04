@@ -224,6 +224,9 @@
     "dataSources": {
       "title": "Data Sources"
     },
+    "docs": {
+      "title": "Documentation"
+    },
     "roleManagement": {
       "title": "Role Management"
     }
