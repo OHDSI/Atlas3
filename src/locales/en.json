@@ -901,7 +901,7 @@
       "permissions": {
         "editRole": "Edit Role",
         "createNewRole": "Create New Role",
-        "roleNameRequiredLabel": "Role Name *",
+        "roleNameRequiredLabel": "Role Name",
         "roleNameRequired": "Role name is required",
         "roleNameEmpty": "Role name cannot be empty",
         "roleNameTooLong": "Role name must be less than 255 characters",

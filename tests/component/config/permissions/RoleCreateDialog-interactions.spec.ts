@@ -145,7 +145,7 @@ describe('RoleCreateDialog interactions', () => {
   it('shows "Create New Role" title in create mode and resets form fields', async () => {
     const wrapper = await mountIt({ role: null })
     expect(wrapper.find('.stub-dialog-title').text()).toBe('Create New Role')
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     expect(nameInput).toBeTruthy()
     expect((nameInput!.element as HTMLInputElement).value).toBe('')
   })
@@ -155,7 +155,7 @@ describe('RoleCreateDialog interactions', () => {
       role: { id: 7, name: 'admin' },
     })
     expect(wrapper.find('.stub-dialog-title').text()).toBe('Edit Role')
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     expect((nameInput!.element as HTMLInputElement).value).toBe('admin')
   })
 
@@ -165,7 +165,7 @@ describe('RoleCreateDialog interactions', () => {
     })
     await wrapper.setProps({ role: null })
     await wrapper.vm.$nextTick()
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     expect((nameInput!.element as HTMLInputElement).value).toBe('')
   })
 
@@ -173,7 +173,7 @@ describe('RoleCreateDialog interactions', () => {
     const newRole = { id: 99, name: 'Editor' }
     createRole.mockResolvedValueOnce(newRole)
     const wrapper = await mountIt({ role: null })
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     await nameInput!.setValue('Editor')
 
     const submitBtn = findActionByText(wrapper, 'Create')
@@ -190,7 +190,7 @@ describe('RoleCreateDialog interactions', () => {
   it('handleSubmit shows server error when createRole returns null', async () => {
     createRole.mockResolvedValueOnce(null)
     const wrapper = await mountIt({ role: null })
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     await nameInput!.setValue('Editor')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
@@ -200,7 +200,7 @@ describe('RoleCreateDialog interactions', () => {
   it('handleSubmit catches an error thrown by createRole', async () => {
     createRole.mockRejectedValueOnce(new Error('Network boom'))
     const wrapper = await mountIt({ role: null })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('Editor')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('Editor')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toMatch(/Network boom/)
@@ -211,7 +211,7 @@ describe('RoleCreateDialog interactions', () => {
     const wrapper = await mountIt({
       role: { id: 7, name: 'admin' },
     })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('superadmin')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('superadmin')
     await findActionByText(wrapper, 'Save')!.trigger('click')
     await flushPromises()
     expect(updateRole).toHaveBeenCalledWith(7, { name: 'superadmin' })
@@ -239,7 +239,7 @@ describe('RoleCreateDialog interactions', () => {
     const wrapper = await mountIt({
       role: { id: 7, name: 'admin' },
     })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('renamed')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('renamed')
     await findActionByText(wrapper, 'Save')!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toMatch(/Failed to update role/)
@@ -260,7 +260,7 @@ describe('RoleCreateDialog interactions', () => {
   it('dismisses the server error alert when its close fires', async () => {
     createRole.mockResolvedValueOnce(null)
     const wrapper = await mountIt({ role: null })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('Editor')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('Editor')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
     const alert = wrapper.find('.stub-alert')
@@ -297,7 +297,7 @@ describe('RoleCreateDialog interactions', () => {
       },
     })
     await flushPromises()
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('whatever')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('whatever')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
     expect(createRole).not.toHaveBeenCalled()
@@ -306,7 +306,7 @@ describe('RoleCreateDialog interactions', () => {
   it('catches a non-Error throw with the fallback message', async () => {
     createRole.mockRejectedValueOnce('plain string failure')
     const wrapper = await mountIt({ role: null })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('Editor')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('Editor')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toMatch(/An unexpected error occurred/)

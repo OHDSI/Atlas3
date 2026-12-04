@@ -623,7 +623,7 @@
       "permissions": {
         "editRole": "ロールを編集",
         "createNewRole": "新しいロールを作成",
-        "roleNameRequiredLabel": "ロール名 *",
+        "roleNameRequiredLabel": "ロール名",
         "roleNameRequired": "ロール名は必須です",
         "roleNameEmpty": "ロール名を空にすることはできません",
         "roleNameTooLong": "ロール名は 255 文字未満である必要があります",
