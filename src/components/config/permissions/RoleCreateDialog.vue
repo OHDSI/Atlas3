@@ -27,17 +27,6 @@
         class="mb-2"
         :disabled="saving"
       />
-
-      <AtlasTextField
-        v-model="form.description"
-        :label="tv('common.description')"
-        :rows="3"
-        multiline
-        :error="errors.description"
-        variant="outlined"
-        class="mt-2"
-        :disabled="saving"
-      />
     </v-form>
 
     <AtlasAlert
@@ -99,13 +88,7 @@ const formValid = ref(false)
 const saving = ref(false)
 const serverError = ref<string | null>(null)
 
-const form = ref<{
-  name: string
-  description?: string
-}>({
-  name: '',
-  description: '',
-})
+const form = ref<{ name: string }>({ name: '' })
 
 const isEditMode = computed(() => !!props.role?.id)
 
@@ -145,16 +128,10 @@ watch(
 
     if (role) {
       // Edit mode: populate form with role data
-      form.value = {
-        name: role.name,
-        description: role.description || '',
-      }
+      form.value = { name: role.name }
     } else {
       // Create mode: reset form
-      form.value = {
-        name: '',
-        description: '',
-      }
+      form.value = { name: '' }
     }
   },
   { immediate: true }
@@ -174,38 +151,22 @@ async function handleSubmit() {
     let result: Role | null = null
 
     if (isEditMode.value && props.role) {
-      // Build payload with only changed fields
-      const payload: { name?: string; description?: string } = {}
       const trimmedName = form.value.name.trim()
-      const trimmedDescription = form.value.description?.trim() || ''
-      const originalDescription = props.role.description || ''
-
-      if (trimmedName !== props.role.name) {
-        payload.name = trimmedName
-      }
-
-      if (trimmedDescription !== originalDescription) {
-        payload.description = trimmedDescription || undefined
-      }
 
       // No changes - close dialog
-      if (Object.keys(payload).length === 0) {
+      if (trimmedName === props.role.name) {
         emit('update:modelValue', false)
         return
       }
 
-      const success = await updateRole(props.role.id, payload)
+      const success = await updateRole(props.role.id, { name: trimmedName })
 
       if (success) {
-        // Get the updated role from the store
-        result = { ...props.role, ...form.value }
+        result = { ...props.role, name: trimmedName }
       }
     } else {
       // Create new role
-      result = await createRole({
-        name: form.value.name.trim(),
-        description: form.value.description?.trim() || undefined,
-      })
+      result = await createRole({ name: form.value.name.trim() })
     }
 
     if (result) {

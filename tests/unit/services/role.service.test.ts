@@ -26,7 +26,6 @@ describe('role.service', () => {
   const mockRole: Role = {
     id: 1,
     name: 'Admin',
-    description: 'Administrator role',
     createdDate: '2024-01-01T10:00:00Z',
     modifiedDate: '2024-01-01T10:00:00Z',
   }
@@ -36,7 +35,6 @@ describe('role.service', () => {
     {
       id: 2,
       name: 'User',
-      description: 'Regular user role',
       createdDate: '2024-01-02T10:00:00Z',
       modifiedDate: '2024-01-02T10:00:00Z',
     },
@@ -163,13 +161,11 @@ describe('role.service', () => {
     it('should create role successfully', async () => {
       const createPayload: RoleCreate = {
         name: 'Editor',
-        description: 'Editor role',
       }
 
       const createdRole: Role = {
         id: 3,
         name: 'Editor',
-        description: 'Editor role',
         createdDate: '2024-01-03T10:00:00Z',
         modifiedDate: '2024-01-03T10:00:00Z',
       }
@@ -189,7 +185,6 @@ describe('role.service', () => {
     it('should handle validation error', async () => {
       const createPayload: RoleCreate = {
         name: 'Editor',
-        description: 'Editor role',
       }
 
       vi.mocked(httpPost).mockResolvedValue({ invalid: 'data' })
@@ -206,7 +201,6 @@ describe('role.service', () => {
     it('should handle creation error', async () => {
       const createPayload: RoleCreate = {
         name: 'Editor',
-        description: 'Editor role',
       }
 
       vi.mocked(httpPost).mockRejectedValue(new Error('Duplicate role name'))
@@ -225,13 +219,11 @@ describe('role.service', () => {
     it('should update role successfully', async () => {
       const updatePayload: RoleUpdate = {
         name: 'Admin Updated',
-        description: 'Updated description',
       }
 
       const updatedRole: Role = {
         ...mockRole,
         name: 'Admin Updated',
-        description: 'Updated description',
       }
 
       vi.mocked(httpPut).mockResolvedValue(updatedRole)
@@ -518,7 +510,6 @@ describe('role.service', () => {
       const createdRole: Role = {
         id: 10,
         name: 'Imported Role',
-        description: 'Imported description',
         createdDate: '2024-01-10T10:00:00Z',
         modifiedDate: '2024-01-10T10:00:00Z',
       }
@@ -537,6 +528,8 @@ describe('role.service', () => {
         expect.fail(`expected success but got error: ${result.error.message}`)
       }
       expect(httpPost).toHaveBeenCalledTimes(1)
+      // WebAPI stores no role description, so a description in the file is not sent
+      expect(httpPost).toHaveBeenCalledWith('/role/', { name: 'Imported Role' })
       expect(httpPut).toHaveBeenCalledTimes(3)
     })
 
@@ -610,7 +603,7 @@ describe('role.service', () => {
 
     it('createRole stringifies a non-Error rejection', async () => {
       vi.mocked(httpPost).mockRejectedValue('failure')
-      const result = await roleService.createRole({ name: 'X', description: '' })
+      const result = await roleService.createRole({ name: 'X' })
       if (!result.success) {
         expect(result.error.message).toBe('failure')
       } else {
@@ -777,7 +770,6 @@ describe('role.service', () => {
       const createdRole: Role = {
         id: 99,
         name: 'Skip Role',
-        description: 'Test',
         createdDate: '2024-01-01T00:00:00Z',
         modifiedDate: '2024-01-01T00:00:00Z',
       }
@@ -801,7 +793,6 @@ describe('role.service', () => {
       const createdRole: Role = {
         id: 100,
         name: 'Plain Role',
-        description: 'Just metadata',
         createdDate: '2024-01-01T00:00:00Z',
         modifiedDate: '2024-01-01T00:00:00Z',
       }
@@ -824,7 +815,6 @@ describe('role.service', () => {
       const createdRole: Role = {
         id: 101,
         name: 'Bad Types Role',
-        description: undefined,
         createdDate: '2024-01-01T00:00:00Z',
         modifiedDate: '2024-01-01T00:00:00Z',
       }

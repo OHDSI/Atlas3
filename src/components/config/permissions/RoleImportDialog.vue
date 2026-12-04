@@ -102,12 +102,6 @@
           <div class="import-preview__item">
             <strong>{{ t('components.config.permissions.roleNameLabel').value }}</strong> {{ displayRoleName }}
           </div>
-          <div
-            v-if="parsedDescription"
-            class="import-preview__item"
-          >
-            <strong>{{ t('components.config.permissions.descriptionLabel').value }}</strong> {{ parsedDescription }}
-          </div>
           <div class="import-preview__item">
             <strong>{{ t('components.config.permissions.permissionsLabel').value }}</strong> {{ permissionCount }}
           </div>
@@ -206,7 +200,6 @@ const errorMessage = ref<string | null>(null)
 
 // Parsed data
 const parsedRoleName = ref('')
-const parsedDescription = ref('')
 const permissionCount = ref(0)
 const userCount = ref(0)
 
@@ -312,7 +305,6 @@ async function validateImportData(data: string) {
 
     // Extract data
     parsedRoleName.value = parsed.role.name
-    parsedDescription.value = parsed.role.description || ''
     permissionCount.value = parsed.role.permissions?.length || 0
     userCount.value = parsed.role.users?.length || 0
 
@@ -422,7 +414,6 @@ function handleClose() {
     fileError.value = null
     errorMessage.value = null
     parsedRoleName.value = ''
-    parsedDescription.value = ''
     permissionCount.value = 0
     userCount.value = 0
     hasConflict.value = false
