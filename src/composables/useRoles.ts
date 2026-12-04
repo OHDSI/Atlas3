@@ -34,10 +34,19 @@ export function useRoles() {
     isDeleting: computed(() => rolesStore.isDeleting),
     isLoading: computed(() => rolesStore.isLoading),
 
-    // Error states
-    rolesError: computed(() => rolesStore.rolesError),
-    permissionsError: computed(() => rolesStore.permissionsError),
-    usersError: computed(() => rolesStore.usersError),
+    // Error states, writable so an alert can dismiss its error
+    rolesError: computed({
+      get: () => rolesStore.rolesError,
+      set: value => { rolesStore.rolesError = value },
+    }),
+    permissionsError: computed({
+      get: () => rolesStore.permissionsError,
+      set: value => { rolesStore.permissionsError = value },
+    }),
+    usersError: computed({
+      get: () => rolesStore.usersError,
+      set: value => { rolesStore.usersError = value },
+    }),
     hasError: computed(() => rolesStore.hasError),
 
     // Helper computed

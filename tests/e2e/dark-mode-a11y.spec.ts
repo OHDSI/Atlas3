@@ -31,11 +31,12 @@ async function enableDarkMode(page: Page) {
 
 // axe reports several "incomplete" (indeterminate, not failed) color-contrast nodes on
 // every route. Verified by manual inspection (see final-fix-report.md) that all of them
-// fall into three known axe-core limitations with Vuetify's compiled DOM, none of which
+// fall into four known axe-core limitations with Vuetify's compiled DOM, none of which
 // indicate an actual contrast problem: (1) button/chip/list-item content spans sit under
 // ripple/overlay/tooltip layers that defeat axe's background-color detection, (2) some
 // floating field labels sit over a gradient background axe can't resolve to a flat
-// colour, (3) a couple of `<dd>` text nodes are too short for axe's text heuristic. The
+// colour, (3) a couple of `<dd>` text nodes are too short for axe's text heuristic, (4)
+// axe-core 4.14+ leaves empty text inputs unmeasured until they hold a value. The
 // underlying element's actual rendered background is themed and already covered by the
 // 'violations' assertion above. Rather than silently discarding `results.incomplete`
 // (which would hide a genuinely new/unknown incomplete reason turning up later), every
@@ -45,6 +46,7 @@ const KNOWN_INCOMPLETE_REASONS = [
   /background color could not be determined because it is overlapped by another element/,
   /background color could not be determined due to a background gradient/,
   /content is too short to determine if it is actual text content/,
+  /Element has no value; test color contrast with a value entered/,
 ]
 
 function describeIncomplete(results: { incomplete: Array<{ nodes: Array<{ target: string[]; failureSummary?: string | null }> }> }) {
