@@ -224,6 +224,9 @@
     "dataSources": {
       "title": "Источники данных"
     },
+    "docs": {
+      "title": "Документация"
+    },
     "roleManagement": {
       "title": "Управление ролями"
     }

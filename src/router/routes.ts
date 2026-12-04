@@ -490,7 +490,7 @@ export const routes: RouteRecordRaw[] = [
     // Lazy-imported so neither the viewer chunk nor the bundled
     // PDF (~2 MB) is fetched until a user navigates here.
     component: () => import('@/views/DocsView.vue'),
-    meta: { requiresAuth: false, agentVisible: true, agentLabel: 'Documentation' },
+    meta: { requiresAuth: false, titleKey: 'route.docs.title', agentVisible: true, agentLabel: 'Documentation' },
   },
   // Role and Permissions Management routes
   {
