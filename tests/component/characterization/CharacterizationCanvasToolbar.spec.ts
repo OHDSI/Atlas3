@@ -64,9 +64,11 @@ describe('CharacterizationCanvasToolbar', () => {
     const w = mount(CharacterizationCanvasToolbar, {
       global: { plugins: [vuetify] },
       props: { ...baseProps(),
-        activeRun: { id: 7, sourceKey: 'CCAE', personCount: 2275 } },
+        activeRun: { id: 7, sourceKey: 'CCAE', resultCount: 2275 } },
     })
     expect(w.text()).toContain('#7')
     expect(w.text()).toContain('CCAE')
+    expect(w.text()).toContain('2,275 results')
+    expect(w.text()).not.toContain('persons')
   })
 })

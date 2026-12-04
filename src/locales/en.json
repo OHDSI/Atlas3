@@ -1300,7 +1300,7 @@
       "warning": "Deleting \"{name}\" will clear it from those criteria, and a criterion with no concept set matches its entire domain. {usage}."
     },
     "characterizationWorkbench": {
-      "personCount": "{count} persons"
+      "resultCount": "{count} results"
     },
     "languageSelector": {
       "selectLanguage": "Select language"
