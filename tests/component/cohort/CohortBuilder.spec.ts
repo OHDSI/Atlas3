@@ -45,6 +45,7 @@ const {
 // (load existing cohort, save) need predictable return values.
 vi.mock('@/services/cohort-definition.service', () => ({
   availableCohortName: vi.fn(async (name: string) => name),
+  isCohortNameTaken: vi.fn().mockResolvedValue(false),
   fetchCDMSources: vi.fn().mockResolvedValue({ success: true, data: [] }),
   getAllConceptSets: vi.fn().mockResolvedValue({ success: true, data: [] }),
   getCohortDefinition: vi.fn().mockResolvedValue({
@@ -2136,6 +2137,29 @@ describe('CohortBuilder', () => {
       'A cohort definition with this name already exists. Choose a different name.'
     )
     expect(setup.showError).toBe(true)
+  })
+
+  it('handleSave says the name is taken when the server fails without a 409 on a taken name', async () => {
+    const wrapper = createWrapper()
+    await wrapper.vm.$nextTick()
+    const setup = getSetup(wrapper)
+    setup.cohortName = 'Taken'
+    Object.assign(setup.expression, { PrimaryCriteria: { CriteriaList: [{ ConditionOccurrence: {} }] } })
+
+    const webapi = await import('@/services/cohort-definition.service')
+    vi.mocked(webapi.saveCohortDefinition).mockResolvedValueOnce({
+      success: false,
+      error: new ApiError('HTTP 500: ConstraintViolationException', 500, null),
+    })
+    vi.mocked(webapi.isCohortNameTaken).mockResolvedValueOnce(true)
+
+    const result = await setup.handleSave()
+
+    expect(webapi.isCohortNameTaken).toHaveBeenCalledWith('Taken', undefined)
+    expect(result).toEqual({ error: setup.errorMessage })
+    expect(setup.errorMessage).toBe(
+      'A cohort definition with this name already exists. Choose a different name.'
+    )
   })
 
   it('handleSave surfaces the thrown Error message when saving rejects', async () => {

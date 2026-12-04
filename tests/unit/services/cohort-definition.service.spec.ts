@@ -26,6 +26,7 @@ import {
   validateCohortDefinition,
   getCohortPrintFriendly,
   availableCohortName,
+  isCohortNameTaken,
 } from '@/services/cohort-definition.service'
 
 describe('services/cohort-definition.service', () => {
@@ -698,6 +699,34 @@ describe('services/cohort-definition.service', () => {
     it('keeps the name when the check itself fails', async () => {
       mockFetch.mockRejectedValueOnce(new Error('offline'))
       expect(await availableCohortName('Lisinopril users')).toBe('Lisinopril users')
+    })
+  })
+
+  describe('isCohortNameTaken', () => {
+    function count(v: number) {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => v,
+        text: async () => String(v),
+      })
+    }
+
+    it('asks WebAPI about the name, leaving out the cohort itself', async () => {
+      count(1)
+      expect(await isCohortNameTaken('Lisinopril users', 7)).toBe(true)
+      expect(String(mockFetch.mock.calls[0][0])).toContain('/cohortdefinition/7/exists?name=Lisinopril%20users')
+    })
+
+    it('is false when no other cohort has the name', async () => {
+      count(0)
+      expect(await isCohortNameTaken('Lisinopril users', 7)).toBe(false)
+    })
+
+    it('is false when the check itself fails', async () => {
+      mockFetch.mockRejectedValueOnce(new Error('offline'))
+      expect(await isCohortNameTaken('Lisinopril users', 7)).toBe(false)
     })
   })
 })

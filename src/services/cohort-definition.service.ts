@@ -64,6 +64,20 @@ export async function availableCohortName(name: string, id = 0): Promise<string>
   return `${name} (${Date.now()})`
 }
 
+// WebAPI answers a rename onto a taken name with a 500 rather than the 409 a
+// create gets, so a failed save asks whether the name is the cause.
+export async function isCohortNameTaken(name: string, id = 0): Promise<boolean> {
+  try {
+    const count = await httpGet<number>(
+      `/cohortdefinition/${id}/exists?name=${encodeURIComponent(name)}`
+    )
+    return count > 0
+  } catch (error) {
+    logger.warn(CONTEXT, 'Could not check whether the cohort name is taken', error)
+    return false
+  }
+}
+
 /**
  * WebAPI save payload format
  */

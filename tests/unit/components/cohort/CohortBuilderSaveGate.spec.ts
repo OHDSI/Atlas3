@@ -29,6 +29,7 @@ vi.mock('@/composables/useI18n', async () => {
 
 vi.mock('@/services/cohort-definition.service', () => ({
   availableCohortName: vi.fn(async (name: string) => name),
+  isCohortNameTaken: vi.fn().mockResolvedValue(false),
   getCohortDefinition: vi.fn().mockResolvedValue({ success: false, error: { status: 404 } }),
   saveCohortDefinition: vi
     .fn()
