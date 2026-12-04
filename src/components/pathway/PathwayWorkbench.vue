@@ -290,7 +290,7 @@ const historySourceName = computed(() => resolveHistorySourceName({
   sources: dsStore.sources,
 }))
 
-async function refreshExecutions() {
+async function refreshExecutions(followNewest = false) {
   await refreshPathwayExecutions({
     pathwayId: props.pathwayId,
     selectedExecutionId: props.selectedExecutionId,
@@ -299,6 +299,7 @@ async function refreshExecutions() {
     onLoading: value => { executionsLoading.value = value },
     onSelectExecution: id => emit('execution:select', id),
     logError: (message, error) => logger.error('PathwayWorkbench', message, error),
+    followNewest,
   })
 }
 
@@ -340,12 +341,12 @@ watch(
   { immediate: true }
 )
 
-watch(() => props.pathwayId, refreshExecutions, { immediate: true })
+watch(() => props.pathwayId, () => refreshExecutions(), { immediate: true })
 
 watch(
   () => generation.value?.polling.value,
   (now, prev) => {
-    if (prev && !now) refreshExecutions()
+    if (prev && !now) refreshExecutions(true)
   }
 )
 
@@ -376,6 +377,7 @@ watch(
       const latest = executions.value?.[0]
       const terminal = latest && ['COMPLETED', 'FAILED', 'CANCELED'].includes(latest.status)
       if (terminal || ticks >= AGENT_POLL_MAX) stopAgentPolling()
+      if (terminal) await refreshExecutions(true)
     }, AGENT_POLL_MS)
   }
 )

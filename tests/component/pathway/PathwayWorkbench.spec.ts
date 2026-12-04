@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 import PathwayWorkbench from '@/components/pathway/PathwayWorkbench.vue'
 import { usePathwayStore } from '@/stores/pathway'
 import { listPathwayExecutions } from '@/services/pathway.service'
@@ -177,6 +177,61 @@ describe('PathwayWorkbench', () => {
 
     w.unmount()
     vi.useRealTimers()
+  })
+
+  it('shows the new run once a run started here finishes', async () => {
+    composableMocks.generation.polling = ref(true)
+    const store = usePathwayStore()
+    store.createNewPathway()
+    if (store.currentPathway) store.currentPathway.id = 1
+    vi.mocked(listPathwayExecutions).mockResolvedValue({
+      success: true,
+      data: [{ id: 11, status: 'RUNNING' }, { id: 9, status: 'COMPLETED' }],
+    } as never)
+
+    const w = mount(PathwayWorkbench, {
+      props: { pathwayId: 1, selectedExecutionId: 9 },
+      global: { plugins: [vuetify], stubs: stubChildren },
+    })
+    await flushPromises()
+    expect(w.emitted('execution:select')).toBeUndefined()
+
+    vi.mocked(listPathwayExecutions).mockResolvedValue({
+      success: true,
+      data: [{ id: 11, status: 'COMPLETED' }, { id: 9, status: 'COMPLETED' }],
+    } as never)
+    composableMocks.generation.polling.value = false
+    await flushPromises()
+
+    expect(w.emitted('execution:select')?.at(-1)).toEqual([11])
+    w.unmount()
+  })
+
+  it('stays on the shown run when the run started here fails', async () => {
+    composableMocks.generation.polling = ref(true)
+    const store = usePathwayStore()
+    store.createNewPathway()
+    if (store.currentPathway) store.currentPathway.id = 1
+    vi.mocked(listPathwayExecutions).mockResolvedValue({
+      success: true,
+      data: [{ id: 11, status: 'RUNNING' }, { id: 9, status: 'COMPLETED' }, { id: 7, status: 'COMPLETED' }],
+    } as never)
+
+    const w = mount(PathwayWorkbench, {
+      props: { pathwayId: 1, selectedExecutionId: 7 },
+      global: { plugins: [vuetify], stubs: stubChildren },
+    })
+    await flushPromises()
+
+    vi.mocked(listPathwayExecutions).mockResolvedValue({
+      success: true,
+      data: [{ id: 11, status: 'FAILED' }, { id: 9, status: 'COMPLETED' }, { id: 7, status: 'COMPLETED' }],
+    } as never)
+    composableMocks.generation.polling.value = false
+    await flushPromises()
+
+    expect(w.emitted('execution:select')).toBeUndefined()
+    w.unmount()
   })
 
   it('renders one results row per target cohort group, labelled by cohort name', async () => {
