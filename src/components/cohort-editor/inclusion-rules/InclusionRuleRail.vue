@@ -38,14 +38,28 @@
         {{ t('inclusionRail.entryEvents').value }}
       </div>
       <div class="inclusion-rail__entry-meta">
-        <strong>{{ formatCount(entryEventCount) }}</strong>
+        <strong>{{ formatEstimate(entryEventCount) }}</strong>
         {{ t('inclusionRail.of').value }}
-        <strong>{{ formatCount(totalDatasetCount) }}</strong>
+        <strong>{{ formatEstimate(totalDatasetCount) }}</strong>
         {{ t('inclusionRail.datasetPatients').value }}
         <span
           v-if="datasetPercentage !== null"
           class="inclusion-rail__entry-pct"
         >· {{ datasetPercentage }}%</span>
+      </div>
+      <div
+        v-if="formatRange(entryEventCountRange)"
+        class="inclusion-rail__range"
+        data-testid="inclusion-rail-entry-range"
+      >
+        {{ formatRange(entryEventCountRange) }}
+      </div>
+      <div
+        v-if="sampleNote"
+        class="inclusion-rail__sample-note"
+        data-testid="inclusion-rail-sample-note"
+      >
+        {{ sampleNote }}
       </div>
     </div>
 
@@ -91,7 +105,7 @@
           <span
             v-if="hasFunnel"
             class="inclusion-rail__rule-count"
-          >{{ formatCount(countForIndex(index)) }}</span>
+          >{{ formatEstimate(countForIndex(index)) }}</span>
         </span>
         <span class="inclusion-rail__rule-bottom">
           <span class="inclusion-rail__rule-meta">
@@ -102,6 +116,11 @@
             class="inclusion-rail__rule-pct"
           >{{ pctForIndex(index) }}%</span>
         </span>
+        <span
+          v-if="hasFunnel && formatRange(rangeForIndex(index))"
+          class="inclusion-rail__range"
+          data-testid="inclusion-rail-rule-range"
+        >{{ formatRange(rangeForIndex(index)) }}</span>
       </span>
     </button>
 
@@ -115,11 +134,18 @@
         {{ t('inclusionRail.qualifyingCohort').value }}
       </div>
       <div class="inclusion-rail__final-row">
-        <span class="inclusion-rail__final-count">{{ formatCount(finalCount) }}</span>
+        <span class="inclusion-rail__final-count">{{ formatEstimate(finalCount) }}</span>
         <span
           v-if="finalPct !== null"
           class="inclusion-rail__final-pct"
         >{{ finalPct }}% {{ t('inclusionRail.ofEntry').value }}</span>
+      </div>
+      <div
+        v-if="formatRange(finalCountRange)"
+        class="inclusion-rail__range"
+        data-testid="inclusion-rail-final-range"
+      >
+        {{ formatRange(finalCountRange) }}
       </div>
     </div>
   </div>
@@ -130,7 +156,7 @@ import { computed, ref } from 'vue'
 import { AtlasButton } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import type { CriteriaGroup, InclusionRule } from '@/models/circe-types'
-import type { InclusionRuleStatsRow } from '@/models/trexsql.types'
+import type { EstimateRange, InclusionRuleStatsRow } from '@/models/trexsql.types'
 import CachePreviewSelector from '@/components/cohort-editor/CachePreviewSelector.vue'
 
 const { t } = useI18n()
@@ -144,6 +170,11 @@ interface Props {
   ruleCounts?: InclusionRuleStatsRow[] | null
   finalCount?: number | null
   isComputing?: boolean
+  /** Counts come from a patient sample of the dataset */
+  approximate?: boolean
+  sampleRate?: number | null
+  entryEventCountRange?: EstimateRange | null
+  finalCountRange?: EstimateRange | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -153,6 +184,10 @@ const props = withDefaults(defineProps<Props>(), {
   ruleCounts: null,
   finalCount: null,
   isComputing: false,
+  approximate: false,
+  sampleRate: null,
+  entryEventCountRange: null,
+  finalCountRange: null,
 })
 
 const emit = defineEmits<{
@@ -254,6 +289,32 @@ function formatCount(n: number | null): string {
   return n.toLocaleString()
 }
 
+// A sampled cache gives estimates; a full cache gives exact counts and keeps
+// the plain number.
+function formatEstimate(n: number | null): string {
+  const text = formatCount(n)
+  return props.approximate && n !== null && n !== undefined ? `≈ ${text}` : text
+}
+
+function rangeForIndex(index: number): EstimateRange | null {
+  return props.ruleCounts?.find(r => r.ruleIndex === index)?.cumulativeCountRange ?? null
+}
+
+// Nothing to show for an exact count: no range, or one of zero width.
+function formatRange(range: EstimateRange | null | undefined): string | null {
+  if (!props.approximate || !range || range[0] === range[1]) return null
+  return t('inclusionRail.range', {
+    low: range[0].toLocaleString(),
+    high: range[1].toLocaleString(),
+  }).value
+}
+
+const sampleNote = computed(() => {
+  if (!props.approximate || !props.sampleRate) return null
+  const rate = Math.round(props.sampleRate * 1000) / 10
+  return t('inclusionRail.sampleNote', { rate: rate.toLocaleString() }).value
+})
+
 // Tone reflects how aggressively THIS rule cuts the cohort relative to the
 // previous step (entry events for the first rule): >= 80% retained reads
 // green, >= 40% amber, below that red.
@@ -316,6 +377,19 @@ function countExpression(group: CriteriaGroup | null | undefined): { groups: num
 .inclusion-rail__count {
   margin-left: 4px;
   opacity: 0.7;
+}
+
+.inclusion-rail__range,
+.inclusion-rail__sample-note {
+  display: block;
+  font-size: 11px;
+  color: rgb(var(--v-theme-on-surface-variant));
+  font-variant-numeric: tabular-nums;
+}
+
+.inclusion-rail__sample-note {
+  margin-top: 2px;
+  font-style: italic;
 }
 
 .inclusion-rail__rule {

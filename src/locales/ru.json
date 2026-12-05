@@ -2155,7 +2155,9 @@
     "qualifyingCohort": "Квалифицирующая когорта",
     "ofEntry": "от событий входа",
     "unnamedRule": "Правило без названия",
-    "statsLoadFailed": "Не удалось загрузить статистику включения"
+    "statsLoadFailed": "Не удалось загрузить статистику включения",
+    "range": "95% диапазон: {low}–{high}",
+    "sampleNote": "Оценка по выборке {rate}% пациентов"
   },
   "cohortDefinitions": {
     "cohort": {
@@ -2739,7 +2741,14 @@
       "listFilesFailed": "Не удалось получить список файлов кэша: {status} {detail}",
       "deleteFailed": "Не удалось удалить кэш: {status} {detail}",
       "inclusionStatsFailed": "Не удалось получить статистику включения: {detail}"
-    }
+    },
+    "buildDialogTitle": "Построение кэша для {name}",
+    "buildModeLabel": "Что копировать",
+    "buildModeFull": "Полная копия: все пациенты, точные числа",
+    "buildModeSample": "Выборка пациентов: меньше и быстрее, числа являются оценками с 95% диапазонами",
+    "samplePercentLabel": "Размер выборки (% пациентов)",
+    "samplePercentHint": "При каждом перестроении сохраняются те же пациенты",
+    "samplePercentInvalid": "Введите число от {min} до {max}"
   },
   "pathway": {
     "results": {

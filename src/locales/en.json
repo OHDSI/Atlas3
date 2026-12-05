@@ -2227,7 +2227,9 @@
     "qualifyingCohort": "Qualifying cohort",
     "ofEntry": "of entry",
     "unnamedRule": "Unnamed Rule",
-    "statsLoadFailed": "Failed to fetch inclusion stats"
+    "statsLoadFailed": "Failed to fetch inclusion stats",
+    "range": "95% range: {low}–{high}",
+    "sampleNote": "Estimated from a {rate}% patient sample"
   },
   "cohortDefinitions": {
     "cohort": {
@@ -2816,7 +2818,14 @@
       "listFilesFailed": "Failed to list cache files: {status} {detail}",
       "deleteFailed": "Failed to delete cache: {status} {detail}",
       "inclusionStatsFailed": "Inclusion stats failed: {detail}"
-    }
+    },
+    "buildDialogTitle": "Build cache for {name}",
+    "buildModeLabel": "What to copy",
+    "buildModeFull": "Full copy: every patient, exact counts",
+    "buildModeSample": "Patient sample: smaller and faster, counts are estimates with 95% ranges",
+    "samplePercentLabel": "Sample size (% of patients)",
+    "samplePercentHint": "The same patients are kept on every rebuild",
+    "samplePercentInvalid": "Enter a number from {min} to {max}"
   },
   "pathway": {
     "results": {
