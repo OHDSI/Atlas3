@@ -56,9 +56,15 @@ async function getAuthHeader(): Promise<Record<string, string>> {
   return {}
 }
 
+export interface BuildCacheOptions {
+  /** Share of patients to keep, in (0, 1); omit for a full copy */
+  sampleRate?: number
+}
+
 export async function buildCache(
   sourceKey: string,
-  schemaName?: string
+  schemaName?: string,
+  options: BuildCacheOptions = {}
 ): Promise<BuildCacheResponse> {
   const url = `${getBaseUrl()}/trexsql/${sourceKey}/cache`
 
@@ -72,7 +78,10 @@ export async function buildCache(
         'Content-Type': 'application/json',
         ...authHeader,
       },
-      body: JSON.stringify({ schemaName: schemaName || sourceKey.toLowerCase() }),
+      body: JSON.stringify({
+        schemaName: schemaName || sourceKey.toLowerCase(),
+        ...(options.sampleRate !== undefined && { sampleRate: options.sampleRate }),
+      }),
     })
 
     if (!response.ok) {
