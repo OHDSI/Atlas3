@@ -2227,7 +2227,9 @@
     "qualifyingCohort": "Qualifying cohort",
     "ofEntry": "of entry",
     "unnamedRule": "Unnamed Rule",
-    "statsLoadFailed": "Failed to fetch inclusion stats"
+    "statsLoadFailed": "Failed to fetch inclusion stats",
+    "range": "95% range: {low}–{high}",
+    "sampleNote": "Estimated from a {rate}% patient sample"
   },
   "cohortDefinitions": {
     "cohort": {

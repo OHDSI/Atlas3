@@ -214,6 +214,23 @@ export async function getCacheStatus(
   }
 }
 
+function isRange(v: unknown): v is [number, number] {
+  return Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number')
+}
+
+// Keeps the sampled-cache fields when a response fails schema validation and
+// falls back to the lenient mapping.
+function sampledEstimate(
+  data: Record<string, unknown>,
+  rangeKeys: string[]
+): { approximate?: boolean; sampleRate?: number } & Record<string, unknown> {
+  if (data.approximate !== true) return {}
+  const out: Record<string, unknown> = { approximate: true }
+  if (typeof data.sampleRate === 'number') out.sampleRate = data.sampleRate
+  for (const k of rangeKeys) if (isRange(data[k])) out[k] = data[k]
+  return out
+}
+
 export async function getPatientCount(
   sourceKey: string,
   expression: Record<string, unknown>,
@@ -293,6 +310,7 @@ export async function getPatientCount(
         cohortPatientCount: data.cohortPatientCount ?? 0,
         totalPatientCount: data.totalPatientCount ?? 0,
         executionTimeMs: data.executionTimeMs ?? 0,
+        ...sampledEstimate(data, ['cohortPatientCountRange']),
       }
       return patientCount
     }
@@ -475,6 +493,7 @@ export async function getInclusionStats(
       finalCount: Number(data.finalCount ?? 0),
       ruleCounts: Array.isArray(data.ruleCounts) ? data.ruleCounts : [],
       executionTimeMs: Number(data.executionTimeMs ?? 0),
+      ...sampledEstimate(data, ['entryEventCountRange', 'finalCountRange']),
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error

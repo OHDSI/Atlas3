@@ -2155,7 +2155,9 @@
     "qualifyingCohort": "Квалифицирующая когорта",
     "ofEntry": "от событий входа",
     "unnamedRule": "Правило без названия",
-    "statsLoadFailed": "Не удалось загрузить статистику включения"
+    "statsLoadFailed": "Не удалось загрузить статистику включения",
+    "range": "95% диапазон: {low}–{high}",
+    "sampleNote": "Оценка по выборке {rate}% пациентов"
   },
   "cohortDefinitions": {
     "cohort": {
