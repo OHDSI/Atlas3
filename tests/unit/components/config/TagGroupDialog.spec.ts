@@ -5,13 +5,14 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import { createPinia, setActivePinia } from 'pinia'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import TagGroupDialog from '@/components/config/TagGroupDialog.vue'
 import type { TagGroup } from '@/models/config.types'
+import { tr } from '../../../helpers/i18n-mock'
 
 const vuetify = createVuetify({ components, directives })
 
@@ -557,6 +558,45 @@ describe('TagGroupDialog.vue', () => {
         expect(checkbox.props('hint')).toBeDefined()
         expect(checkbox.props('persistentHint')).toBe(true)
       })
+    })
+  })
+
+  describe('Submit validation', () => {
+    const mountWithGroup = (tagGroup: TagGroup) =>
+      mount(TagGroupDialog, {
+        props: { modelValue: true, tagGroup },
+        global: { plugins: [vuetify] },
+      })
+
+    const fieldError = (w: VueWrapper, labelKey: string) =>
+      w
+        .findAllComponents({ name: 'AtlasTextField' })
+        .find(field => field.props('label') === tr(labelKey))!
+        .props('error')
+
+    const submit = async (w: VueWrapper) => {
+      await w.findComponent({ name: 'VForm' }).trigger('submit')
+      await flushPromises()
+    }
+
+    it('maps each schema issue to its field and does not emit save', async () => {
+      wrapper = mountWithGroup({ ...mockTagGroup, name: '', color: 'blue' })
+
+      await submit(wrapper)
+
+      expect(fieldError(wrapper, 'config.tags.dialog.fields.name.label')).toBe(tr('commonErrors.nameRequired'))
+      expect(fieldError(wrapper, 'config.tags.dialog.fields.color.label')).toBe(tr('config.tags.validation.invalidColor'))
+      expect(fieldError(wrapper, 'config.tags.dialog.fields.icon.label')).toBeUndefined()
+      expect(wrapper.emitted('save')).toBeUndefined()
+    })
+
+    it('emits the parsed tag group when valid', async () => {
+      wrapper = mountWithGroup(mockTagGroup)
+
+      await submit(wrapper)
+
+      expect(wrapper.emitted('save')).toEqual([[mockTagGroup]])
+      expect(fieldError(wrapper, 'config.tags.dialog.fields.name.label')).toBeUndefined()
     })
   })
 })
