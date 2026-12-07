@@ -293,6 +293,54 @@ export function setChartTheme(mode: 'light' | 'dark'): void {
   applyPalettes()
 }
 
+export type ChartGender = 'male' | 'female'
+
+/**
+ * Recognise a male/female category label (Achilles concept names arrive as
+ * `MALE` / `FEMALE`; other surfaces use `Male`, `female`, ...). Female is
+ * tested first because "female" contains "male".
+ */
+export function chartGenderOf(name: unknown): ChartGender | null {
+  if (typeof name !== 'string') return null
+  const label = name.trim().toLowerCase()
+  if (/\bfemale\b/.test(label)) return 'female'
+  if (/\bmale\b/.test(label)) return 'male'
+  return null
+}
+
+/**
+ * The fixed colour for a gender, so male and female read the same on every
+ * chart regardless of the order the data arrives in. Drawn from the active
+ * palette (blue / orange in Tableau 10) so theme and deployment overrides apply.
+ */
+export function genderChartColor(gender: ChartGender): string {
+  return cyclePalette(CHART_COLORS, gender === 'male' ? 0 : 1)
+}
+
+// setChartPalette never leaves CHART_COLORS empty; the fallback only satisfies
+// noUncheckedIndexedAccess.
+function cyclePalette(palette: readonly string[], index: number): string {
+  return palette[index % palette.length] ?? DEFAULT_CHART_COLORS[0] ?? '#4e79a7'
+}
+
+/**
+ * Colours for a list of categorical names, in order. Without any male/female
+ * entry this is the plain palette cycle. With one, male/female take their
+ * fixed colours and every other entry cycles through the remaining palette,
+ * so e.g. an "Unknown" slice never borrows the male or female colour.
+ */
+export function categoricalChartColors(names: readonly unknown[]): string[] {
+  const genders = names.map(chartGenderOf)
+  if (!genders.some(Boolean)) {
+    return names.map((_, index) => cyclePalette(CHART_COLORS, index))
+  }
+  const reserved = new Set<string>([genderChartColor('male'), genderChartColor('female')])
+  const rest = CHART_COLORS.filter(color => !reserved.has(color))
+  const pool = rest.length > 0 ? rest : CHART_COLORS
+  let next = 0
+  return genders.map(gender => (gender ? genderChartColor(gender) : cyclePalette(pool, next++)))
+}
+
 /**
  * Root-level `textStyle` default for ECharts option objects. Text elements
  * that don't set their own colour (axis names, tooltip labels ECharts draws
@@ -395,6 +443,7 @@ export function defaultBarChartOptions(data: BarChartData): EChartsOption {
  */
 export function defaultPieChartOptions(data: PieChartData[], title?: string): EChartsOption {
   trackChartTheme()
+  const sliceColors = categoricalChartColors(data.map(item => item.name))
   return {
     ...chartRootTextStyle(),
     title: title
@@ -468,7 +517,7 @@ export function defaultPieChartOptions(data: PieChartData[], title?: string): EC
         data: data.map((item, index) => ({
           ...item,
           itemStyle: {
-            color: CHART_COLORS[index % CHART_COLORS.length],
+            color: sliceColors[index],
           },
         })),
       },
@@ -912,6 +961,7 @@ import { logger } from '@/utils/logger'
  */
 export function dashboardGenderPieOptions(data: DatasourcePieChartData[]): EChartsOption {
   trackChartTheme()
+  const sliceColors = categoricalChartColors(data.map(item => item.name))
   return {
     ...chartRootTextStyle(),
     tooltip: {
@@ -964,7 +1014,7 @@ export function dashboardGenderPieOptions(data: DatasourcePieChartData[]): EChar
         data: data.map((item, index) => ({
           ...item,
           itemStyle: {
-            color: CHART_COLORS[index % CHART_COLORS.length],
+            color: sliceColors[index],
           },
         })),
       },
@@ -1098,6 +1148,7 @@ export function dashboardAgeBarOptions(data: DatasourceHistogramChartData): ECha
  */
 export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): EChartsOption {
   trackChartTheme()
+  const seriesColors = categoricalChartColors(data.series.map(s => s.name))
   return {
     ...chartRootTextStyle(),
     tooltip: {
@@ -1141,7 +1192,7 @@ export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): E
       symbol: 'circle',
       symbolSize: 6,
       itemStyle: {
-        color: CHART_COLORS[index % CHART_COLORS.length],
+        color: seriesColors[index],
       },
       lineStyle: {
         width: 2.5,
@@ -1154,8 +1205,8 @@ export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): E
           x2: 0,
           y2: 1,
           colorStops: [
-            { offset: 0, color: CHART_COLORS[index % CHART_COLORS.length] + '50' },
-            { offset: 1, color: CHART_COLORS[index % CHART_COLORS.length] + '10' },
+            { offset: 0, color: seriesColors[index] + '50' },
+            { offset: 1, color: seriesColors[index] + '10' },
           ],
         },
       },
@@ -1175,6 +1226,7 @@ export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): E
  */
 export function dashboardObservationMonthLineOptions(data: DatasourceLineChartData): EChartsOption {
   trackChartTheme()
+  const seriesColors = categoricalChartColors(data.series.map(s => s.name))
   return {
     ...chartRootTextStyle(),
     tooltip: {
@@ -1234,7 +1286,7 @@ export function dashboardObservationMonthLineOptions(data: DatasourceLineChartDa
       ]),
       symbol: 'none',
       sampling: 'lttb',
-      itemStyle: { color: CHART_COLORS[index % CHART_COLORS.length] },
+      itemStyle: { color: seriesColors[index] },
       lineStyle: { width: 2 },
       emphasis: { focus: 'series', lineStyle: { width: 3 } },
     })),
@@ -1246,6 +1298,7 @@ export function dashboardObservationMonthLineOptions(data: DatasourceLineChartDa
  */
 export function multiLineChartOptions(data: UILineChartData | DatasourceMultiLineChartData): EChartsOption {
   trackChartTheme()
+  const seriesColors = categoricalChartColors(data.series.map(s => s.name))
   const isPercent = 'yAxisFormat' in data && data.yAxisFormat === 'percent'
   const formatValue = (value: number) =>
     isPercent ? `${(value * 100).toFixed(1)}%` : formatSINumber(value)
@@ -1310,7 +1363,7 @@ export function multiLineChartOptions(data: UILineChartData | DatasourceMultiLin
       symbol: 'circle',
       symbolSize: 4,
       itemStyle: {
-        color: CHART_COLORS[index % CHART_COLORS.length],
+        color: seriesColors[index],
       },
       lineStyle: {
         width: 2,
@@ -1480,6 +1533,12 @@ export function trellisChartOptions(
 
   // Calculate global Y-axis range for consistent scale across all plots
   const allYValues = data.series.flatMap(s => s.data.map(d => d.y))
+
+  // One colour per series name (male/female fixed), shared across every
+  // panel so a gender keeps its colour in each age group and in the legend.
+  const legendNames = Array.from(new Set(data.series.map(s => s.name)))
+  const legendColors = categoricalChartColors(legendNames)
+  const colorByName = new Map(legendNames.map((name, i) => [name, legendColors[i]]))
   const globalYMin = Math.floor(Math.min(...allYValues))
   const globalYMax = Math.ceil(Math.max(...allYValues))
 
@@ -1639,6 +1698,9 @@ export function trellisChartOptions(
         smooth: false,
         symbol: 'circle',
         symbolSize: 4,
+        itemStyle: {
+          color: colorByName.get(s.name),
+        },
         lineStyle: {
           width: 2,
         },
@@ -1681,7 +1743,7 @@ export function trellisChartOptions(
     series,
     legend: {
       top: 'bottom',
-      data: Array.from(new Set(data.series.map(s => s.name))),
+      data: legendNames,
     },
   }
 }
@@ -1783,7 +1845,10 @@ export function boxPlotChartOptions(
       {
         name: 'boxplot',
         type: 'boxplot',
-        data: boxData,
+        data: boxData.map((value, index) => {
+          const gender = chartGenderOf(categories[index])
+          return gender ? { value, itemStyle: { color: genderChartColor(gender) } } : value
+        }),
         itemStyle: {
           color: CHART_COLORS[0],
           borderColor: CHART_BOX_BORDER,

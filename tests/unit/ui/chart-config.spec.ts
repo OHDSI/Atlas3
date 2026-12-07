@@ -26,6 +26,9 @@ import {
   getExportConfig,
   trellisChartOptions,
   boxPlotChartOptions,
+  chartGenderOf,
+  genderChartColor,
+  categoricalChartColors,
 } from '@/ui/chart-config'
 import { contrastRatio } from '@/ui/contrast'
 import { tokens } from '@/ui/tokens'
@@ -531,5 +534,92 @@ describe('labels on coloured marks use CHART_LABEL_ON_MARK, not the root default
       series?: Array<{ label?: { color?: string } }>
     }
     expect(options.series?.[0]?.label?.color).toBe(CHART_LABEL_ON_MARK)
+  })
+})
+
+describe('consistent male/female colours', () => {
+  afterEach(() => {
+    setChartTheme('light')
+    setChartPalette({ chartColors: null, treemapGradient: null })
+  })
+
+  type ColouredItem = { name?: string; itemStyle?: { color?: string } }
+
+  it('recognises gender labels in any case, female before male', () => {
+    expect(chartGenderOf('MALE')).toBe('male')
+    expect(chartGenderOf(' Female ')).toBe('female')
+    expect(chartGenderOf('FEMALE')).toBe('female')
+    expect(chartGenderOf('UNKNOWN')).toBeNull()
+    expect(chartGenderOf('Malegaon')).toBeNull()
+    expect(chartGenderOf(undefined)).toBeNull()
+  })
+
+  it('draws male and female from the active palette', () => {
+    expect(genderChartColor('male')).toBe(CHART_COLORS[0])
+    expect(genderChartColor('female')).toBe(CHART_COLORS[1])
+    setChartTheme('dark')
+    expect(genderChartColor('male')).toBe('#7fb3e0')
+    setChartPalette({ chartColors: ['#111111', '#222222', '#333333'] })
+    expect(genderChartColor('female')).toBe('#222222')
+  })
+
+  it('leaves non-gender lists on the plain palette cycle', () => {
+    expect(categoricalChartColors(['a', 'b', 'c'])).toEqual([...CHART_COLORS.slice(0, 3)])
+  })
+
+  it('never hands another category the male or female colour', () => {
+    const colors = categoricalChartColors(['UNKNOWN', 'FEMALE', 'OTHER', 'MALE'])
+    expect(colors[1]).toBe(genderChartColor('female'))
+    expect(colors[3]).toBe(genderChartColor('male'))
+    for (const c of [colors[0], colors[2]]) {
+      expect([genderChartColor('male'), genderChartColor('female')]).not.toContain(c)
+    }
+    expect(colors[0]).not.toBe(colors[2])
+  })
+
+  it('colours the gender pies by name, not by data order', () => {
+    for (const build of [
+      (d: Array<{ name: string; value: number }>) => dashboardGenderPieOptions(d),
+      (d: Array<{ name: string; value: number }>) => defaultPieChartOptions(d),
+    ]) {
+      const opts = build([
+        { name: 'FEMALE', value: 60 },
+        { name: 'MALE', value: 40 },
+      ]) as { series: Array<{ data: ColouredItem[] }> }
+      const data = opts.series[0]!.data
+      expect(data[0]!.itemStyle?.color).toBe(genderChartColor('female'))
+      expect(data[1]!.itemStyle?.color).toBe(genderChartColor('male'))
+    }
+  })
+
+  it('gives each trellis series one gender colour across every panel', () => {
+    const data: TrellisChartData = {
+      categories: ['0-9', '10-19'],
+      series: [
+        { name: 'FEMALE', category: '0-9', data: [{ x: 2020, y: 1 }] },
+        { name: 'MALE', category: '0-9', data: [{ x: 2020, y: 2 }] },
+        { name: 'MALE', category: '10-19', data: [{ x: 2020, y: 3 }] },
+        { name: 'FEMALE', category: '10-19', data: [{ x: 2020, y: 4 }] },
+      ],
+    }
+    const opts = trellisChartOptions(data) as { series: ColouredItem[] }
+    expect(opts.series).toHaveLength(4)
+    for (const s of opts.series) {
+      expect(s.itemStyle?.color).toBe(genderChartColor(chartGenderOf(s.name)!))
+    }
+  })
+
+  it('colours gender boxes in a box plot by gender', () => {
+    const row = { min: 1, p10: 1, p25: 2, median: 3, p75: 4, p90: 5, max: 5 }
+    const data: BoxPlotData[] = [
+      { category: 'FEMALE', ...row },
+      { category: 'MALE', ...row },
+    ]
+    const opts = boxPlotChartOptions(data) as {
+      series: Array<{ data: Array<{ value: number[]; itemStyle: { color: string } }> }>
+    }
+    expect(opts.series[0]!.data[0]!.itemStyle.color).toBe(genderChartColor('female'))
+    expect(opts.series[0]!.data[1]!.itemStyle.color).toBe(genderChartColor('male'))
+    expect(opts.series[0]!.data[1]!.value).toEqual([1, 2, 3, 4, 5])
   })
 })
