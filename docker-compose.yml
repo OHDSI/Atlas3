@@ -33,7 +33,7 @@ services:
       retries: 10
 
   atlas3-webapi:
-    image: ohdsi/webapi:3.0.1
+    image: ohdsi/webapi:3.0.2
     container_name: atlas3-webapi
     platform: linux/amd64
     restart: unless-stopped
@@ -109,7 +109,7 @@ services:
     command: sh -c 'for f in /scripts/*.sql; do psql -f "$$f"; done'
 
   atlas3-frontend:
-    image: ghcr.io/ohdsi/atlas3:3.0.0
+    image: ghcr.io/ohdsi/atlas3:3.0.2
     container_name: atlas3-frontend
     platform: linux/amd64
     restart: unless-stopped

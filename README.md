@@ -56,14 +56,14 @@ A working ATLAS v3.0 deployment has three independent components:
 - **The WebAPI service** — a Java/Spring application that exposes the REST endpoints ATLAS talks to, executes cohort SQL against the configured CDM sources, and runs Flyway migrations against its own schema on first boot.
 - **The ATLAS v3.0 frontend** — a Vue 3 single-page application, served either by the Vite development server or as a static bundle behind a reverse proxy.
 
-> **ATLAS v3.0 requires WebAPI v3.0.** The 2.x line of WebAPI that earlier ATLAS releases use — and that ships with OHDSI Broadsea — is **not** compatible. WebAPI v3.0 is developed on the `master` branch; the older `webapi-3.0` branch is no longer updated. `docker-compose.yml` runs the released `ohdsi/webapi:3.0.0` image; the development `docker-compose.dev.yml` builds on `ghcr.io/ohdsi/webapi:dev`.
+> **ATLAS v3.0 requires WebAPI v3.0.** The 2.x line of WebAPI that earlier ATLAS releases use — and that ships with OHDSI Broadsea — is **not** compatible. WebAPI v3.0 is developed on the `master` branch; the older `webapi-3.0` branch is no longer updated. `docker-compose.yml` runs the released `ohdsi/webapi:3.0.2` image; the development `docker-compose.dev.yml` builds on `ghcr.io/ohdsi/webapi:dev`.
 
 ### Prerequisites
 
 - Docker and Docker Compose v2 (the fastest path), **or** for native installs: PostgreSQL 12+, JDK 21, Maven 3.9+, Node.js 20.19+ (or 22.12+) and `npm`, plus [Caddy](https://caddyserver.com/docs/install) to serve the prebuilt frontend.
 - Git.
 - Roughly 4 GB of free disk for container images and the WebAPI Flyway baseline.
-- A WebAPI build from the v3.0 line: the released image `ohdsi/webapi:3.0.0`, the development image `ghcr.io/ohdsi/webapi:dev`, or a local build of the `master` branch.
+- A WebAPI build from the v3.0 line: the released image `ohdsi/webapi:3.0.2`, the development image `ghcr.io/ohdsi/webapi:dev`, or a local build of the `master` branch.
 
 ### Quick start (Docker Compose, recommended for evaluation)
 
