@@ -3,7 +3,7 @@ name: Publish @ohdsi/atlas-ui
 on:
   push:
     branches: [develop]
-    tags: ['atlas-ui-v*']
+    tags: ['v*']
   workflow_dispatch:
 
 jobs:
@@ -18,6 +18,13 @@ jobs:
           registry-url: 'https://npm.pkg.github.com'
           scope: '@ohdsi'
           cache: 'npm'
+      - name: Check the tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION=$(node -p "require('./packages/atlas-ui/package.json').version")
+          if [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match @ohdsi/atlas-ui $VERSION"; exit 1
+          fi
       - run: npm ci
       - run: npm run lib:build
       - name: Stamp prerelease version on develop
@@ -36,7 +43,7 @@ jobs:
 
       # Published unscoped on npmjs as atlas3-ui; GitHub Packages only accepts the @ohdsi name.
       - name: Pack for npmjs
-        if: startsWith(github.ref, 'refs/tags/atlas-ui-v')
+        if: startsWith(github.ref, 'refs/tags/v')
         working-directory: packages/atlas-ui
         run: |
           npm pkg delete publishConfig
@@ -45,7 +52,7 @@ jobs:
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/npmjs"
 
       - name: Upload npmjs package
-        if: startsWith(github.ref, 'refs/tags/atlas-ui-v')
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
           name: npmjs-package
@@ -54,7 +61,7 @@ jobs:
 
   publish-npmjs:
     needs: publish
-    if: startsWith(github.ref, 'refs/tags/atlas-ui-v')
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: npmjs
     permissions:
@@ -72,4 +79,4 @@ jobs:
       - name: Publish to npmjs
         run: npm publish ./*.tgz --access public
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPMJS }}
