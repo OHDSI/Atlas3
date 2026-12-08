@@ -293,30 +293,6 @@ export function setChartTheme(mode: 'light' | 'dark'): void {
   applyPalettes()
 }
 
-export type ChartGender = 'male' | 'female'
-
-/**
- * Recognise a male/female category label (Achilles concept names arrive as
- * `MALE` / `FEMALE`; other surfaces use `Male`, `female`, ...). Female is
- * tested first because "female" contains "male".
- */
-export function chartGenderOf(name: unknown): ChartGender | null {
-  if (typeof name !== 'string') return null
-  const label = name.trim().toLowerCase()
-  if (/\bfemale\b/.test(label)) return 'female'
-  if (/\bmale\b/.test(label)) return 'male'
-  return null
-}
-
-/**
- * The fixed colour for a gender, so male and female read the same on every
- * chart regardless of the order the data arrives in. Drawn from the active
- * palette (blue / orange in Tableau 10) so theme and deployment overrides apply.
- */
-export function genderChartColor(gender: ChartGender): string {
-  return cyclePalette(CHART_COLORS, gender === 'male' ? 0 : 1)
-}
-
 // setChartPalette never leaves CHART_COLORS empty; the fallback only satisfies
 // noUncheckedIndexedAccess.
 function cyclePalette(palette: readonly string[], index: number): string {
@@ -324,21 +300,22 @@ function cyclePalette(palette: readonly string[], index: number): string {
 }
 
 /**
- * Colours for a list of categorical names, in order. Without any male/female
- * entry this is the plain palette cycle. With one, male/female take their
- * fixed colours and every other entry cycles through the remaining palette,
- * so e.g. an "Unknown" slice never borrows the male or female colour.
+ * Map each distinct category name to a palette colour, assigned in sorted name
+ * order. The same set of categories gets the same colours on every
+ * chart, whatever order WebAPI returns them in.
+ *
+ * Names are compared by code point, so a category's colour
+ * does not change with the browser's language.
  */
-export function categoricalChartColors(names: readonly unknown[]): string[] {
-  const genders = names.map(chartGenderOf)
-  if (!genders.some(Boolean)) {
-    return names.map((_, index) => cyclePalette(CHART_COLORS, index))
-  }
-  const reserved = new Set<string>([genderChartColor('male'), genderChartColor('female')])
-  const rest = CHART_COLORS.filter(color => !reserved.has(color))
-  const pool = rest.length > 0 ? rest : CHART_COLORS
-  let next = 0
-  return genders.map(gender => (gender ? genderChartColor(gender) : cyclePalette(pool, next++)))
+export function categoryColorMap(names: Iterable<string>): Map<string, string> {
+  const sorted = [...new Set(names)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+  return new Map(sorted.map((name, index) => [name, cyclePalette(CHART_COLORS, index)]))
+}
+
+/** One colour per entry of `names`, in order, from {@link categoryColorMap}. */
+export function categoryColors(names: readonly string[]): string[] {
+  const colors = categoryColorMap(names)
+  return names.map(name => colors.get(name) ?? cyclePalette(CHART_COLORS, 0))
 }
 
 /**
@@ -443,7 +420,7 @@ export function defaultBarChartOptions(data: BarChartData): EChartsOption {
  */
 export function defaultPieChartOptions(data: PieChartData[], title?: string): EChartsOption {
   trackChartTheme()
-  const sliceColors = categoricalChartColors(data.map(item => item.name))
+  const sliceColors = categoryColors(data.map(item => item.name))
   return {
     ...chartRootTextStyle(),
     title: title
@@ -961,7 +938,7 @@ import { logger } from '@/utils/logger'
  */
 export function dashboardGenderPieOptions(data: DatasourcePieChartData[]): EChartsOption {
   trackChartTheme()
-  const sliceColors = categoricalChartColors(data.map(item => item.name))
+  const sliceColors = categoryColors(data.map(item => item.name))
   return {
     ...chartRootTextStyle(),
     tooltip: {
@@ -1148,7 +1125,7 @@ export function dashboardAgeBarOptions(data: DatasourceHistogramChartData): ECha
  */
 export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): EChartsOption {
   trackChartTheme()
-  const seriesColors = categoricalChartColors(data.series.map(s => s.name))
+  const seriesColors = categoryColors(data.series.map(s => s.name))
   return {
     ...chartRootTextStyle(),
     tooltip: {
@@ -1226,7 +1203,7 @@ export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): E
  */
 export function dashboardObservationMonthLineOptions(data: DatasourceLineChartData): EChartsOption {
   trackChartTheme()
-  const seriesColors = categoricalChartColors(data.series.map(s => s.name))
+  const seriesColors = categoryColors(data.series.map(s => s.name))
   return {
     ...chartRootTextStyle(),
     tooltip: {
@@ -1298,7 +1275,7 @@ export function dashboardObservationMonthLineOptions(data: DatasourceLineChartDa
  */
 export function multiLineChartOptions(data: UILineChartData | DatasourceMultiLineChartData): EChartsOption {
   trackChartTheme()
-  const seriesColors = categoricalChartColors(data.series.map(s => s.name))
+  const seriesColors = categoryColors(data.series.map(s => s.name))
   const isPercent = 'yAxisFormat' in data && data.yAxisFormat === 'percent'
   const formatValue = (value: number) =>
     isPercent ? `${(value * 100).toFixed(1)}%` : formatSINumber(value)
@@ -1533,14 +1510,13 @@ export function trellisChartOptions(
 
   // Calculate global Y-axis range for consistent scale across all plots
   const allYValues = data.series.flatMap(s => s.data.map(d => d.y))
-
-  // One colour per series name (male/female fixed), shared across every
-  // panel so a gender keeps its colour in each age group and in the legend.
-  const legendNames = Array.from(new Set(data.series.map(s => s.name)))
-  const legendColors = categoricalChartColors(legendNames)
-  const colorByName = new Map(legendNames.map((name, i) => [name, legendColors[i]]))
   const globalYMin = Math.floor(Math.min(...allYValues))
   const globalYMax = Math.ceil(Math.max(...allYValues))
+
+  // One colour per series name, shared across every panel and the legend, so
+  // a series keeps its colour in each age group whatever order rows arrive in.
+  const legendNames = Array.from(new Set(data.series.map(s => s.name)))
+  const colorByName = categoryColorMap(legendNames)
 
   // Create grid configuration for small multiples
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1761,6 +1737,7 @@ export function boxPlotChartOptions(
 
   // Convert data to ECharts boxplot format: [min, Q1, median, Q3, max]
   const boxData = data.map(d => [d.min, d.p25, d.median, d.p75, d.max])
+  const boxColors = categoryColors(categories)
 
   // Outliers (p10 and p90 as whisker extensions)
   const outlierData: [number, number][] = []
@@ -1845,12 +1822,11 @@ export function boxPlotChartOptions(
       {
         name: 'boxplot',
         type: 'boxplot',
-        data: boxData.map((value, index) => {
-          const gender = chartGenderOf(categories[index])
-          return gender ? { value, itemStyle: { color: genderChartColor(gender) } } : value
-        }),
+        data: boxData.map((value, index) => ({
+          value,
+          itemStyle: { color: boxColors[index] },
+        })),
         itemStyle: {
-          color: CHART_COLORS[0],
           borderColor: CHART_BOX_BORDER,
         },
         tooltip: {
