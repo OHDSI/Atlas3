@@ -26,6 +26,8 @@ import {
   getExportConfig,
   trellisChartOptions,
   boxPlotChartOptions,
+  categoryColorMap,
+  categoryColors,
 } from '@/ui/chart-config'
 import { contrastRatio } from '@/ui/contrast'
 import { tokens } from '@/ui/tokens'
@@ -531,5 +533,106 @@ describe('labels on coloured marks use CHART_LABEL_ON_MARK, not the root default
       series?: Array<{ label?: { color?: string } }>
     }
     expect(options.series?.[0]?.label?.color).toBe(CHART_LABEL_ON_MARK)
+  })
+})
+
+describe('category colours follow sorted names, not row order', () => {
+  afterEach(() => {
+    setChartTheme('light')
+    setChartPalette({ chartColors: null, treemapGradient: null })
+  })
+
+  type ColouredItem = { name?: string; itemStyle?: { color?: string } }
+
+  it('assigns palette colours in sorted order of the distinct names', () => {
+    const colors = categoryColorMap(['MALE', 'UNKNOWN', 'FEMALE', 'MALE'])
+    expect([...colors.keys()]).toEqual(['FEMALE', 'MALE', 'UNKNOWN'])
+    expect([...colors.values()]).toEqual(CHART_COLORS.slice(0, 3))
+  })
+
+  it('gives the same set of names the same colours in any order', () => {
+    expect(categoryColors(['MALE', 'FEMALE'])).toEqual(categoryColors(['FEMALE', 'MALE']).reverse())
+  })
+
+  it('sorts by code point, independent of the browser locale', () => {
+    // localeCompare would put 'apple' first; code points put upper case first.
+    expect([...categoryColorMap(['apple', 'Banana']).keys()]).toEqual(['Banana', 'apple'])
+  })
+
+  it('cycles the palette when there are more names than colours', () => {
+    const names = Array.from({ length: CHART_COLORS.length + 1 }, (_, i) => `c${String(i).padStart(2, '0')}`)
+    const colors = categoryColors(names)
+    expect(colors[CHART_COLORS.length]).toBe(CHART_COLORS[0])
+  })
+
+  it('draws from the active palette', () => {
+    setChartPalette({ chartColors: ['#111111', '#222222'] })
+    expect(categoryColors(['b', 'a'])).toEqual(['#222222', '#111111'])
+    setChartPalette({ chartColors: null })
+    setChartTheme('dark')
+    expect(categoryColors(['a'])).toEqual(['#7fb3e0'])
+  })
+
+  it('colours pie slices by name, not by data order', () => {
+    for (const build of [
+      (d: Array<{ name: string; value: number }>) => dashboardGenderPieOptions(d),
+      (d: Array<{ name: string; value: number }>) => defaultPieChartOptions(d),
+    ]) {
+      const colorOf = (rows: Array<{ name: string; value: number }>) => {
+        const opts = build(rows) as { series: Array<{ data: ColouredItem[] }> }
+        return Object.fromEntries(opts.series[0]!.data.map(d => [d.name, d.itemStyle?.color]))
+      }
+      const a = colorOf([{ name: 'FEMALE', value: 60 }, { name: 'MALE', value: 40 }])
+      const b = colorOf([{ name: 'MALE', value: 40 }, { name: 'FEMALE', value: 60 }])
+      expect(a).toEqual(b)
+      expect(a.FEMALE).not.toBe(a.MALE)
+    }
+  })
+
+  it('colours line series by name, not by series order', () => {
+    const line = (names: string[]) =>
+      multiLineChartOptionsBuilder({
+        categories: ['x', 'y'],
+        series: names.map(name => ({ name, data: [1, 2] })),
+      }) as { series: ColouredItem[] }
+    const colorOf = (names: string[]) =>
+      Object.fromEntries(line(names).series.map(s => [s.name, s.itemStyle?.color]))
+    expect(colorOf(['b', 'a'])).toEqual(colorOf(['a', 'b']))
+  })
+
+  it('gives each trellis series one colour across every panel', () => {
+    const data: TrellisChartData = {
+      categories: ['0-9', '10-19'],
+      series: [
+        { name: 'MALE', category: '0-9', data: [{ x: 2020, y: 1 }] },
+        { name: 'FEMALE', category: '0-9', data: [{ x: 2020, y: 2 }] },
+        { name: 'FEMALE', category: '10-19', data: [{ x: 2020, y: 3 }] },
+        { name: 'MALE', category: '10-19', data: [{ x: 2020, y: 4 }] },
+      ],
+    }
+    const opts = trellisChartOptions(data) as { series: ColouredItem[] }
+    const expected = categoryColorMap(['MALE', 'FEMALE'])
+    expect(opts.series).toHaveLength(4)
+    for (const s of opts.series) {
+      expect(s.itemStyle?.color).toBe(expected.get(s.name!))
+    }
+    expect(expected.get('MALE')).not.toBe(expected.get('FEMALE'))
+  })
+
+  it('colours each box plot box by its category', () => {
+    const row = { min: 1, p10: 1, p25: 2, median: 3, p75: 4, p90: 5, max: 5 }
+    const data: BoxPlotData[] = [
+      { category: 'MALE', ...row },
+      { category: 'FEMALE', ...row },
+    ]
+    const opts = boxPlotChartOptions(data) as {
+      series: Array<{ data: Array<{ value: number[]; itemStyle: { color: string } }> }>
+    }
+    const expected = categoryColorMap(['MALE', 'FEMALE'])
+    const boxes = opts.series[0]!.data
+    expect(boxes[0]!.itemStyle.color).toBe(expected.get('MALE'))
+    expect(boxes[1]!.itemStyle.color).toBe(expected.get('FEMALE'))
+    expect(boxes[0]!.itemStyle.color).not.toBe(boxes[1]!.itemStyle.color)
+    expect(boxes[0]!.value).toEqual([1, 2, 3, 4, 5])
   })
 })

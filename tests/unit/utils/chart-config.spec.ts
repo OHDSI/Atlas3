@@ -233,7 +233,7 @@ describe('chart-config', () => {
 
     it('should cycle through colors for many items', () => {
       const data: PieChartData[] = Array.from({ length: 15 }, (_, i) => ({
-        name: `Item${i}`,
+        name: `Item${String(i).padStart(2, '0')}`,
         value: i + 1
       }))
 
@@ -589,7 +589,7 @@ describe('chart-config', () => {
       expect((options.series as ChartSeriesItem[])[0].name).toBe('Gender Distribution')
     })
 
-    it('should assign colors to gender slices', () => {
+    it('should assign colors to gender slices in sorted name order', () => {
       const data: DatasourcePieChartData[] = [
         { name: 'Male', value: 50 },
         { name: 'Female', value: 50 }
@@ -598,8 +598,8 @@ describe('chart-config', () => {
       const options = dashboardGenderPieOptions(data)
       const seriesData = (options.series as ChartSeriesItem[])[0].data as Array<{ itemStyle: { color: string } }>
 
-      expect(seriesData[0].itemStyle.color).toBe(CHART_COLORS[0])
-      expect(seriesData[1].itemStyle.color).toBe(CHART_COLORS[1])
+      expect(seriesData[0].itemStyle.color).toBe(CHART_COLORS[1])
+      expect(seriesData[1].itemStyle.color).toBe(CHART_COLORS[0])
     })
 
     it('should handle empty data array', () => {
@@ -1107,8 +1107,8 @@ describe('chart-config', () => {
       expect((options.series as ChartSeriesItem[])).toHaveLength(2)
       expect((options.series as ChartSeriesItem[])[0].name).toBe('Male')
       expect((options.series as ChartSeriesItem[])[1].name).toBe('Female')
-      expect((options.series as ChartSeriesItem[])[0].itemStyle?.color).toBe(CHART_COLORS[0])
-      expect((options.series as ChartSeriesItem[])[1].itemStyle?.color).toBe(CHART_COLORS[1])
+      expect((options.series as ChartSeriesItem[])[0].itemStyle?.color).toBe(CHART_COLORS[1])
+      expect((options.series as ChartSeriesItem[])[1].itemStyle?.color).toBe(CHART_COLORS[0])
     })
 
     it('should handle empty series', () => {
@@ -1593,7 +1593,7 @@ describe('Dashboard-specific Chart Configurations', () => {
       expect((options.series as any)[0].radius).toEqual(['35%', '65%'])
     })
 
-    it('should assign colors to gender data', () => {
+    it('should assign colors to gender data in sorted name order', () => {
       const data = [
         { name: 'Male', value: 100 },
         { name: 'Female', value: 100 },
@@ -1603,8 +1603,8 @@ describe('Dashboard-specific Chart Configurations', () => {
       const options = dashboardGenderPieOptions(data)
       const seriesData = (options.series as any)[0].data
 
-      expect(seriesData[0].itemStyle.color).toBe(CHART_COLORS[0])
-      expect(seriesData[1].itemStyle.color).toBe(CHART_COLORS[1])
+      expect(seriesData[0].itemStyle.color).toBe(CHART_COLORS[1])
+      expect(seriesData[1].itemStyle.color).toBe(CHART_COLORS[0])
       expect(seriesData[2].itemStyle.color).toBe(CHART_COLORS[2])
     })
   })

@@ -202,7 +202,8 @@ describe('defaultBarChartOptions', () => {
 })
 
 describe('defaultPieChartOptions', () => {
-  const data = Array.from({ length: 11 }, (_, i) => ({ name: `n${i}`, value: i + 1 }))
+  // Zero-padded so sorted name order (which assigns colours) is index order.
+  const data = Array.from({ length: 11 }, (_, i) => ({ name: `n${String(i).padStart(2, '0')}`, value: i + 1 }))
 
   it('formats the tooltip and lists every slice in the legend', () => {
     const opts = asOpts(defaultPieChartOptions(data))
@@ -671,7 +672,7 @@ describe('boxPlotChartOptions', () => {
   it('maps rows to [min, p25, median, p75, max] boxes', () => {
     const opts = asOpts(boxPlotChartOptions([row('A')]))
     expect(opts.series[0]).toMatchObject({ name: 'boxplot', type: 'boxplot' })
-    expect(opts.series[0].data).toEqual([[5, 25, 50, 75, 100]])
+    expect(opts.series[0].data).toEqual([{ value: [5, 25, 50, 75, 100], itemStyle: { color: CHART_COLORS[0] } }])
     expect(opts.series[1]).toMatchObject({ name: 'outlier', type: 'scatter' })
     expect(opts.xAxis).toMatchObject({ type: 'category', data: ['A'] })
     expect(opts.yAxis.type).toBe('value')
