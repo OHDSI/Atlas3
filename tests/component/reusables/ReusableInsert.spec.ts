@@ -36,6 +36,7 @@ import CriteriaRenderer from '@/components/circe/criteria/CriteriaRenderer.vue'
 import CensoringCriteriaEditor from '@/components/cohort-editor/end-strategy/CensoringCriteriaEditor.vue'
 import ReusableInsertButton from '@/components/reusables/ReusableInsertButton.vue'
 import { useCirceConceptSetPicker } from '@/composables/useCirceConceptSetPicker'
+import { useNotifications } from '@/stores/notifications'
 import type {
   CohortExpression,
   ConceptSet,
@@ -635,6 +636,30 @@ describe('Uses of an imported reusable', () => {
     // The use in the inclusion rule, which this editor does not show, moved too.
     expect(JSON.parse(JSON.stringify(expression.InclusionRules![0].expression!.Groups))).toEqual([updated])
     expect(expression.ConceptSets).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('flags a use edited outside Atlas3 and keeps it as a plain copy on update', async () => {
+    const expression = cohort()
+    // Another tool changed the use in the inclusion rule, which this editor does not show.
+    expression.InclusionRules![0].expression!.Groups![0].Type = 'ALL'
+    expression.AdditionalCriteria!.Groups![0].Type = 'ALL'
+    const wrapper = mountCohort(expression)
+    await flushPromises()
+
+    expect(query('reusable-ref-edited')).not.toBeNull()
+    expect(query('reusable-ref-update-available')).toBeNull()
+    expect(query('reusable-ref-update')).not.toBeNull()
+
+    await click('reusable-ref-update')
+    await flushPromises()
+
+    const kept = { Type: 'ALL', CriteriaList: [{ Criteria: { DrugExposure: { CodesetId: 1 } } }] }
+    expect(expression.AdditionalCriteria!.Groups).toEqual([kept])
+    expect(expression.InclusionRules![0].expression!.Groups).toEqual([kept])
+    // With no uses left, the entry goes too.
+    expect(expression.ReusableCriteriaGroups).toBeUndefined()
+    expect(useNotifications().items.map(n => n.severity)).toContain('warning')
     wrapper.unmount()
   })
 

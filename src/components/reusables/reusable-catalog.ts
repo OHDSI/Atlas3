@@ -27,9 +27,11 @@ import type {
 import type { ReusableDesign } from '@/models/reusable.types'
 import {
   canInsertByReference,
+  conceptSetSignature,
   createEmptyDesign,
   criteriaBody,
   instantiateReusable,
+  mapConceptSetReferences,
 } from './reusable-design'
 import type { ReusableSource } from './reusable-reference'
 
@@ -279,6 +281,69 @@ export function updateEntry(
 ): number {
   setEntryContent(entry, kind, design, source)
   return rematerializeUses(root, kind, entry, host)
+}
+
+/**
+ * A use's logic in a form that compares equal for the same logic: every
+ * concept-set reference is replaced by what that concept set is (its name and
+ * the concepts it selects), keys are sorted, and null fields and empty lists
+ * count as absent, as they do for circe.
+ * Comparing concept sets by content rather than id means a use is not taken
+ * as edited just because it points at one of two identical concept sets.
+ */
+function logicKey(logic: unknown, kind: ReusableKind, conceptSets: readonly ConceptSet[]): string {
+  const copy = clone(logic)
+  mapConceptSetReferences(kind === 'group' ? 'group' : 'criteriaList', kind === 'group' ? copy : [copy], id => {
+    const conceptSet = conceptSets.find(cs => cs.id === id)
+    return conceptSet ? `${conceptSet.name ?? ''}|${conceptSetSignature(conceptSet)}` : null
+  })
+  return JSON.stringify(copy, (_key, value: unknown) => {
+    if (!isRecord(value)) return value
+    const sorted: Record<string, unknown> = {}
+    for (const key of Object.keys(value).sort()) {
+      const field = value[key]
+      if (field === null || field === undefined) continue
+      if (Array.isArray(field) && field.length === 0) continue
+      sorted[key] = field
+    }
+    return sorted
+  })
+}
+
+/**
+ * Whether a use still holds exactly its entry's logic. A use that differs was
+ * edited by something that does not know about reusables (another tool, or a
+ * hand edit of the JSON), or the cohort's copy of one of its concept sets was
+ * changed. Updating the entry would overwrite that edit.
+ */
+export function useMatchesEntry(
+  use: Criteria | CriteriaGroup,
+  kind: ReusableKind,
+  entry: Entry,
+  hostConceptSets: readonly ConceptSet[]
+): boolean {
+  const materialized = materialize(entry, kind, hostConceptSets)
+  const expected = kind === 'group' ? materialized.criteriaGroup : materialized.criteria
+  const conceptSets = [...hostConceptSets, ...materialized.conceptSets]
+  return logicKey(use, kind, conceptSets) === logicKey(expected, kind, conceptSets)
+}
+
+/**
+ * Turns every use of an entry whose logic was edited into a plain copy, so
+ * that rebuilding the uses from the entry keeps the edit instead of
+ * overwriting it. Returns how many uses were detached.
+ */
+export function detachEditedUses(
+  root: ReusableCatalogRoot,
+  kind: ReusableKind,
+  entry: Entry,
+  hostConceptSets: readonly ConceptSet[]
+): number {
+  const edited = findUses(root, kind, entry.Id).filter(
+    use => !useMatchesEntry(use as Criteria | CriteriaGroup, kind, entry, hostConceptSets)
+  )
+  for (const use of edited) detachUse(use as Criteria | CriteriaGroup, kind)
+  return edited.length
 }
 
 /** Turns one use into a plain copy; its logic is unchanged. */
