@@ -64,8 +64,14 @@ export interface VersionsTableItem extends Omit<Version, 'createdBy' | 'createdD
  * Configuration object passed to VersionsTable component via props
  */
 export interface VersionsConfig {
-  /** Asset type: cohort definition, concept set, pathway analysis, incidence rate, or characterization */
-  assetType: 'cohortdefinition' | 'conceptset' | 'pathway-analysis' | 'ir' | 'characterization'
+  /** Asset type: cohort definition, concept set, pathway analysis, incidence rate, characterization, or reusable */
+  assetType:
+    | 'cohortdefinition'
+    | 'conceptset'
+    | 'pathway-analysis'
+    | 'ir'
+    | 'characterization'
+    | 'reusable'
   /** Asset ID */
   assetId: number
   /** Getter for current version data */
@@ -95,6 +101,7 @@ export const ASSET_ROUTE_SEGMENT: Record<VersionsConfig['assetType'], string> = 
   'pathway-analysis': 'pathway-analysis',
   ir: 'incidence-rates',
   characterization: 'characterization',
+  reusable: 'reusables',
 }
 
 /**
@@ -112,6 +119,7 @@ export const ASSET_DETAIL_ROUTE_SEGMENT: Partial<Record<VersionsConfig['assetTyp
   'pathway-analysis': 'pathways',
   ir: 'incidence-rates',
   characterization: 'characterizations',
+  reusable: 'reusables',
 }
 
 /**
