@@ -3,7 +3,10 @@
   reusable and the version the cohort holds, links to it, says how many places
   use it, and offers to update the cohort to the reusable's current version
   (every use moves together), detach this use into a plain copy, or remove it.
-  The logic below the banner is read-only while it is a use.
+  The logic below the banner is read-only while it is a use. A use whose logic
+  no longer matches its entry (edited by a tool that does not know about
+  reusables, or one of its concept sets changed) is flagged, and updating keeps such uses as plain copies instead
+  of overwriting them.
 -->
 <template>
   <div
@@ -50,6 +53,15 @@
       data-testid="reusable-ref-no-entry"
     >
       {{ t('reusables.reference.noEntry') }}
+    </AtlasChip>
+    <AtlasChip
+      v-else-if="edited"
+      tone="warning"
+      size="xs"
+      :title="t('reusables.reference.editedHelp').value"
+      data-testid="reusable-ref-edited"
+    >
+      {{ t('reusables.reference.edited') }}
     </AtlasChip>
     <AtlasChip
       v-else-if="newerVersion !== null"
@@ -109,12 +121,14 @@ import { useI18n } from '@/composables/useI18n'
 import { useNotifications } from '@/stores/notifications'
 import type { Criteria, CriteriaGroup, ReusableUse } from '@/models/circe-types'
 import {
+  detachEditedUses,
   detachUse,
   findEntry,
   findUses,
   fitsKind,
   pruneCatalog,
   updateEntry,
+  useMatchesEntry,
   type ReusableKind,
 } from './reusable-catalog'
 import { useReusableInsertHost } from './reusable-insert-host'
@@ -145,6 +159,14 @@ const useCount = computed(() =>
   root.value && entry.value ? findUses(root.value, props.kind, entry.value.Id).length : 0
 )
 
+/** This use's logic differs from its entry's. */
+const edited = computed(
+  () =>
+    !!host &&
+    !!entry.value &&
+    !useMatchesEntry(props.target, props.kind, entry.value, host.getConceptSets())
+)
+
 const current = ref<CurrentReusable | null>(null)
 const missing = ref(false)
 
@@ -169,11 +191,17 @@ watch(
 function update() {
   if (!current.value || !host || !root.value || !entry.value) return
   const { design, source } = current.value
-  updateEntry(root.value, props.kind, entry.value, design, source, host)
+  // Taken first: detaching this banner's own use unmounts it.
+  const catalog = root.value
+  const target = entry.value
+  const kept = detachEditedUses(catalog, props.kind, target, host.getConceptSets())
+  updateEntry(catalog, props.kind, target, design, source, host)
+  pruneCatalog(catalog)
   host.onInserted?.()
   notify.success(
     t('reusables.reference.updated', { name: source.Name ?? '', version: source.Version ?? '' }).value
   )
+  if (kept > 0) notify.warning(t('reusables.reference.editedKept', { count: kept }).value)
 }
 
 function detach() {

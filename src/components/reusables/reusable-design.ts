@@ -171,7 +171,7 @@ export function renameParameter(parameter: ReusableParameter, name: string): voi
 function remapReferences(
   schema: z.ZodTypeAny,
   data: unknown,
-  map: (id: number) => number | undefined
+  map: (id: number) => unknown
 ): void {
   const remap = (value: unknown) => (typeof value === 'number' ? map(value) : value)
   walkSchema(schema, data, {
@@ -189,6 +189,19 @@ function remapReferences(
       }
     },
   })
+}
+
+/**
+ * Replaces every concept-set reference in a criteria list or criteria group
+ * with `map`'s result. For comparing logic, not for producing it: the result
+ * is no longer a valid expression when `map` returns something other than an id.
+ */
+export function mapConceptSetReferences(
+  kind: 'criteriaList' | 'group',
+  data: unknown,
+  map: (id: number) => unknown
+): void {
+  remapReferences(kind === 'group' ? CriteriaGroupSchema : CriteriaListSchema, data, map)
 }
 
 function remapDesignReferences(design: ReusableDesign, map: (id: number) => number | undefined) {
@@ -314,7 +327,7 @@ export function instantiateReusable(
  * id and flags. Compared this way rather than as raw JSON, because loading a
  * cohort can reorder or fill in the other concept fields.
  */
-function conceptSetSignature(conceptSet: ConceptSet): string {
+export function conceptSetSignature(conceptSet: ConceptSet): string {
   return (conceptSet.expression?.items ?? [])
     .map(item =>
       [
