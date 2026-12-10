@@ -93,7 +93,27 @@
       @add="onAddSelected"
     />
 
+    <div
+      v-if="showStartState"
+      class="concept-search__empty"
+      data-testid="concept-search-start"
+    >
+      <AtlasIcon
+        size="48"
+        color="grey-lighten-1"
+      >
+        mdi-database-search
+      </AtlasIcon>
+      <p class="concept-search__empty-title">
+        {{ t('search.startTitle').value }}
+      </p>
+      <p class="concept-search__empty-hint">
+        {{ searchVariant === 'embedded' ? t('search.startHintEmbedded').value : t('search.startHint').value }}
+      </p>
+    </div>
+
     <ConceptTable
+      v-else-if="!searchFailed"
       v-model:selected="selected"
       :concepts="store.concepts"
       :loading="store.loading"
@@ -111,7 +131,39 @@
       @add-concept="concept => emit('add-concept', concept, addFlags)"
       @remove-concept="concept => emit('remove-concept', concept)"
       v-on="viewConceptListeners"
-    />
+    >
+      <template #no-data>
+        <div
+          class="concept-search__empty"
+          data-testid="concept-search-no-results"
+        >
+          <template v-if="store.loading">
+            {{ t('common.loadingWithDots').value }}
+          </template>
+          <template v-else-if="!store.isEmpty">
+            <p class="concept-search__empty-title">
+              {{ t('search.noFilterMatches').value }}
+            </p>
+            <AtlasButton
+              variant="secondary"
+              size="sm"
+              data-testid="concept-search-clear-filters"
+              @click="onClearFacets"
+            >
+              {{ t('search.clearAllSelections').value }}
+            </AtlasButton>
+          </template>
+          <template v-else>
+            <p class="concept-search__empty-title">
+              {{ t('search.noResultsFoundFor', { query: store.searchTerm }).value }}
+            </p>
+            <p class="concept-search__empty-hint">
+              {{ t('search.tryDifferentTerm').value }}
+            </p>
+          </template>
+        </div>
+      </template>
+    </ConceptTable>
 
     <div
       v-if="selectionMode"
@@ -137,7 +189,7 @@
 
 <script setup lang="ts">
 import { computed, getCurrentInstance, ref, watch } from 'vue'
-import { AtlasAlert, AtlasButton, AtlasSelect, AtlasTextField } from '@/components/ui'
+import { AtlasAlert, AtlasButton, AtlasIcon, AtlasSelect, AtlasTextField } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import type { FacetKey, FacetOption } from '@/composables/useConceptFacets'
 import { useConceptTablePreferencesStore } from '@/stores/concept-table-preferences'
@@ -155,6 +207,7 @@ interface SearchModel {
   loadingRecordCounts: boolean
   recordCountSourceKey: string | null
   error: string | null
+  searchTerm: string
   page: number
   itemsPerPage: number
   totalCount: number
@@ -228,6 +281,12 @@ const addFlags = ref<Required<ConceptAddFlags>>({
 const recordCountSources = computed(() => webapiStore.resultsSources ?? [])
 const effectiveRecordCountSource = computed(() => props.store.recordCountSourceKey ?? '')
 const isSearchValid = computed(() => searchInput.value.trim().length >= 3)
+// The store records the term as a search starts, so an empty term means
+// nothing has been searched since the page opened or the box was cleared.
+const showStartState = computed(() => !props.store.searchTerm && !props.store.loading)
+// The error alert already says what went wrong; an empty table under it would
+// also claim that nothing matched.
+const searchFailed = computed(() => !!props.store.error && props.store.isEmpty)
 const visibleColumnKeys = computed(() => preferencesStore.visibleColumnKeys)
 const loading = computed(() => props.store.loading)
 const validationError = computed(() => {
@@ -334,6 +393,25 @@ defineExpose({
 .concept-search__add-options { margin-bottom: 16px; }
 .concept-search__input :deep(.v-field) { min-height: 48px; font-size: 14px; }
 .concept-search__input :deep(.v-field__input) { font-size: 14px; }
+.concept-search__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+.concept-search__empty-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: rgb(var(--v-theme-on-surface));
+}
+.concept-search__empty-hint {
+  margin: 0;
+  font-size: 14px;
+}
 .concept-search__hint {
   margin: 6px 4px 0;
   font-size: 12px;

@@ -1676,7 +1676,12 @@
     "errors": {
       "recordCountsFailed": "Failed to load record counts for the selected source.",
       "recordCountsFailedFor": "Record counts could not be loaded from {source}."
-    }
+    },
+    "startTitle": "Start by searching for a concept",
+    "startHint": "Type at least 3 characters above, then press Enter to see results.",
+    "startHintEmbedded": "Type at least 3 characters above, then press Enter or click Search.",
+    "tryDifferentTerm": "Try a different term or spelling.",
+    "noFilterMatches": "No concepts match the current filters"
   },
   "cs": {
     "browser": {
