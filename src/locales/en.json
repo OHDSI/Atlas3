@@ -185,7 +185,8 @@
     "jobs": "Jobs",
     "pathways": "Cohort Pathways",
     "docs": "User manual",
-    "analysis": "Analysis"
+    "analysis": "Analysis",
+    "profiles": "Profiles"
   },
   "route": {
     "home": {

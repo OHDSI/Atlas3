@@ -98,7 +98,8 @@
     "jobs": "执行历史",
     "pathways": "队列路径",
     "incidenceRates": "Incidence Rates",
-    "analysis": "分析"
+    "analysis": "分析",
+    "profiles": "数据概要"
   },
   "options": {
     "after": "在  之后",

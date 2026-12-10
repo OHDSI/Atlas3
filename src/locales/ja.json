@@ -121,7 +121,8 @@
     "incidenceRates": "発生率",
     "jobs": "ジョブ",
     "pathways": "コホートパスウェイ",
-    "analysis": "解析"
+    "analysis": "解析",
+    "profiles": "プロファイル"
   },
   "route": {
     "home": {

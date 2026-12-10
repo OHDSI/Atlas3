@@ -98,7 +98,8 @@
     "jobs": "실행내역",
     "pathways": "코호트 경로",
     "incidenceRates": "Incidence Rates",
-    "analysis": "분석"
+    "analysis": "분석",
+    "profiles": "프로필"
   },
   "options": {
     "after": "다음",
