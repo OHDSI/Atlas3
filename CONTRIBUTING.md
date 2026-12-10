@@ -67,9 +67,14 @@ When in doubt whether a change is small or large, ask in an issue.
 4. Run the checks locally before opening the pull request:
 
    ```bash
-   npm run check-all   # type check, lint, i18n check, unit tests, build
-   npm run test:e2e    # end-to-end tests, when the change affects the UI
+   npm run check-all      # type check, lint, i18n check, unit tests, build
+   npm run routes:check   # route manifest is up to date
+   npm run tokens:check   # design tokens CSS is up to date
+   npm run test:e2e       # end-to-end tests, when the change affects the UI
    ```
+
+   If `routes:check` or `tokens:check` fails, commit the regenerated
+   `src/router/routes.manifest.json` or `src/ui/tokens.css`.
 
 5. Open a pull request against `develop`. Describe what changes, why, and how
    you checked it.
