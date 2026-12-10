@@ -212,17 +212,22 @@
 
       <!-- No data message -->
       <template #no-data>
-        <div class="text-center py-8">
-          <AtlasIcon
-            size="64"
-            color="grey-lighten-1"
-          >
-            mdi-database-search
-          </AtlasIcon>
-          <p class="text-body-1 mt-4 text-grey">
-            {{ loading ? t('common.loadingWithDots').value : t('components.conceptTable.noRecords').value }}
-          </p>
-        </div>
+        <slot
+          name="no-data"
+          :loading="loading"
+        >
+          <div class="text-center py-8">
+            <AtlasIcon
+              size="64"
+              color="grey-lighten-1"
+            >
+              mdi-database-search
+            </AtlasIcon>
+            <p class="text-body-1 mt-4 text-grey">
+              {{ loading ? t('common.loadingWithDots').value : t('components.conceptTable.noRecords').value }}
+            </p>
+          </div>
+        </slot>
       </template>
 
       <!-- Loading skeleton -->

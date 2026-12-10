@@ -120,7 +120,11 @@ test.describe('Concept Search', () => {
       VOCABULARY_ID: 'SNOMED',
       CONCEPT_CLASS_ID: 'Clinical Finding',
       STANDARD_CONCEPT: 'S',
+      STANDARD_CONCEPT_CAPTION: 'Standard',
       INVALID_REASON: null,
+      INVALID_REASON_CAPTION: 'Valid',
+      VALID_START_DATE: 0,
+      VALID_END_DATE: 4102444800000,
     }))
     await page.route('**/WebAPI/vocabulary/*/search**', async (route) => {
       await route.fulfill({

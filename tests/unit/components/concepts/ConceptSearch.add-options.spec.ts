@@ -63,6 +63,7 @@ function mountSearch() {
 }
 
 function setResults(list: Concept[]) {
+  useConceptSearchStore().searchTerm = 'aspirin'
   useConceptSearchStore().allConcepts = list
 }
 
@@ -70,6 +71,7 @@ describe('ConceptSearch — add options', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
   it('makes the results table selectable so several concepts can be added at once', () => {
+    useConceptSearchStore().searchTerm = 'aspirin'
     const wrapper = mountSearch()
     expect(wrapper.findComponent(ConceptTable).props('selectable')).toBe(true)
   })
