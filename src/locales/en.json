@@ -2075,7 +2075,8 @@
     "dataSource": "Data source",
     "emptyHint": "Use the source picker and person ID above to load a profile.",
     "noCohortSelected": "No cohort selected",
-    "loadFailed": "Failed to load profile"
+    "loadFailed": "Failed to load profile",
+    "personNotFound": "Person {personId} was not found in {sourceKey}. Check the person id and the data source."
   },
   "ple": {
     "spec": {
