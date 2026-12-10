@@ -81,7 +81,7 @@ export interface PluginMessageBus {
 - `subscribe` — listen for messages of a type; returns an unsubscribe function.
 
 The host understands a set of message types (`HostMessageType` in
-`PluginModels.ts`), e.g. `navigation:request`, `navigation:back`,
+`PluginModels.ts`), e.g. `navigation:request`, `navigation:back`, `navigation:setDirty`,
 `notification:show`, `data:request`, `data:update`, `auth:refresh`,
 `error:report`, and `custom`. The reference plugin uses several of them:
 
@@ -98,6 +98,18 @@ props.messageBus.send('navigation:request', { path: '/' });
 const data = await props.messageBus.request('data:request', {
   resource: 'user-preferences',
 });
+```
+
+If your plugin has an editor, tell the host when it holds unsaved changes. While
+the flag is set, the host asks the user before any route change that would
+unmount the plugin (a navbar click, Back, Forward or a typed URL) and before the
+tab closes. Clear the flag after a save; the host clears it when the plugin
+unmounts.
+
+```ts
+props.messageBus.send('navigation:setDirty', { dirty: true });
+// after a successful save
+props.messageBus.send('navigation:setDirty', { dirty: false });
 ```
 
 ## 2. Install

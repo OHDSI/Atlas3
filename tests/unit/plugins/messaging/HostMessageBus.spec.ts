@@ -6,6 +6,7 @@ import { HostMessageBus, createHostMessageBus, getHostMessageBus, setupGlobalMes
 import { setActivePinia, createPinia } from 'pinia'
 import { usePluginConceptSetChooserStore } from '@/stores/plugin-concept-set-chooser'
 import { usePluginConceptSetEditorStore } from '@/stores/plugin-concept-set-editor'
+import { usePluginUnsavedChangesStore } from '@/stores/plugin-unsaved-changes'
 
 // Mock logger
 vi.mock('@/utils/logger', () => ({
@@ -438,6 +439,38 @@ describe('setupGlobalMessageHandler', () => {
       ).not.toThrow()
 
       expect(usePluginConceptSetChooserStore().isOpen).toBe(true)
+    })
+  })
+
+  describe('navigation:setDirty', () => {
+    beforeEach(() => {
+      setActivePinia(createPinia())
+    })
+
+    const dispatch = (detail: Record<string, unknown>) => {
+      setupGlobalMessageHandler(null)
+      const handler = eventListenerSpy.mock.calls[0][1] as EventListener
+      handler(new CustomEvent('plugin-message', { detail }))
+    }
+
+    it('records and clears unsaved changes for the sending plugin', () => {
+      const store = usePluginUnsavedChangesStore()
+
+      dispatch({ type: 'navigation:setDirty', sourcePluginId: 'editor', payload: { dirty: true } })
+      expect(store.isDirty('editor')).toBe(true)
+      expect(store.isDirty('other')).toBe(false)
+
+      eventListenerSpy.mockClear()
+      dispatch({ type: 'navigation:setDirty', sourcePluginId: 'editor', payload: { dirty: false } })
+      expect(store.isDirty('editor')).toBe(false)
+    })
+
+    it('treats a missing or non-boolean flag as clean', () => {
+      const store = usePluginUnsavedChangesStore()
+      store.setDirty('editor', true)
+
+      dispatch({ type: 'navigation:setDirty', sourcePluginId: 'editor', payload: { dirty: 'yes' } })
+      expect(store.isDirty('editor')).toBe(false)
     })
   })
 
