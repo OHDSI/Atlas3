@@ -2544,6 +2544,8 @@
     "loadFailed": "Failed to fetch concept set",
     "createFailed": "Failed to create concept set",
     "updateFailed": "Failed to update concept set",
+    "created": "Concept set created",
+    "updated": "Concept set saved",
     "copyFailed": "Failed to copy concept set",
     "nameExists": "A concept set with this name already exists. Choose a different name.",
     "tagAssignFailed": "Failed to assign tag \"{name}\"",
