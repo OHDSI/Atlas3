@@ -119,25 +119,27 @@
         <!-- Actions Column — hover-only for a quieter list. -->
         <template #item.actions="{ item }">
           <div class="concept-set-list__actions">
-            <AtlasIconButton
-              title="Clone"
-              v-bind="{ ariaLabel: t('common.duplicate').value }"
-              icon="mdi-content-copy"
-              variant="text"
-              size="sm"
-              :disabled="!canCreate || store.loading"
-              @click.stop="onCopyClick(item.id)"
-            />
-            <AtlasIconButton
-              :title="t('common.delete').value"
-              v-bind="{ ariaLabel: t('common.delete').value }"
-              icon="mdi-delete-outline"
-              variant="text"
-              tone="danger"
-              size="sm"
-              :disabled="!access.canDelete(item.id) || store.loading"
-              @click.stop="onDeleteClick(item)"
-            />
+            <DisabledReasonTooltip :action="t('common.duplicate').value">
+              <AtlasIconButton
+                v-bind="{ ariaLabel: t('common.duplicate').value }"
+                icon="mdi-content-copy"
+                variant="text"
+                size="sm"
+                :disabled="!canCreate || store.loading"
+                @click.stop="onCopyClick(item.id)"
+              />
+            </DisabledReasonTooltip>
+            <DisabledReasonTooltip :action="t('common.delete').value">
+              <AtlasIconButton
+                v-bind="{ ariaLabel: t('common.delete').value }"
+                icon="mdi-delete-outline"
+                variant="text"
+                tone="danger"
+                size="sm"
+                :disabled="!access.canDelete(item.id) || store.loading"
+                @click.stop="onDeleteClick(item)"
+              />
+            </DisabledReasonTooltip>
           </div>
         </template>
 
