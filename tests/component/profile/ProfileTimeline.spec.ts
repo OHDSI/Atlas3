@@ -287,4 +287,47 @@ describe('ProfileTimeline', () => {
       expect(btn.attributes('aria-pressed')).toBe('false')
     })
   })
+
+  describe('highlighting', () => {
+    const records = [
+      { conceptId: 1, conceptName: 'Highlighted', domain: 'Drug', startDate: 1, endDate: null, startDay: 5, endDay: null },
+      { conceptId: 2, conceptName: 'Other', domain: 'Drug', startDate: 1, endDate: null, startDay: 5, endDay: null },
+      { conceptId: 3, conceptName: 'Condition', domain: 'Condition', startDate: 1, endDate: null, startDay: 9, endDay: null },
+    ]
+
+    function mountWith(highlight: boolean) {
+      const store = useProfileStore()
+      store.person = {
+        gender: 'M', yearOfBirth: 1980, monthOfBirth: null, dayOfBirth: null,
+        ageAtIndex: 40, recordCount: records.length, records,
+        cohorts: [], observationPeriods: [],
+      } as never
+      if (highlight) store.applyHighlight([1], '#e31a1c')
+      const w = mount(ProfileTimeline, {
+        global: { plugins: [vuetify], stubs: { 'v-chart': { template: '<div />' } } },
+      })
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const series = (w.vm as any).$.setupState.option.series as Array<{
+        name: string
+        data: Array<{ name: string; itemStyle: { color: string } }>
+      }>
+      return Object.fromEntries(series.map(s => [s.name, s.data]))
+    }
+
+    it('keeps domain colours when nothing is highlighted', () => {
+      const data = mountWith(false)
+      const colors = Object.values(data).flat().map(d => d.itemStyle.color)
+      expect(colors.some(c => c.startsWith('rgba'))).toBe(false)
+    })
+
+    it('greys out other events and paints highlighted ones last, on top', () => {
+      const data = mountWith(true)
+      const drug = data.drug ?? data.Drug
+      expect(drug.map(d => d.name)).toEqual(['Other', 'Highlighted'])
+      expect(drug[1].itemStyle.color).toBe('#e31a1c')
+      expect(drug[0].itemStyle.color).toMatch(/^rgba\(150, 150, 150/)
+      const condition = data.condition ?? data.Condition
+      expect(condition[0].itemStyle.color).toMatch(/^rgba\(150, 150, 150/)
+    })
+  })
 })
