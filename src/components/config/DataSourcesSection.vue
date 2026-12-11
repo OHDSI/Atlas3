@@ -57,6 +57,26 @@
           </thead>
           <tbody>
             <tr
+              v-if="loading"
+              data-test="data-sources-loading"
+            >
+              <td colspan="6">
+                <div
+                  class="d-flex align-center justify-center py-4"
+                  role="status"
+                >
+                  <AtlasProgressCircular
+                    indeterminate
+                    size="20"
+                    width="2"
+                    color="primary"
+                    class="mr-2"
+                  />
+                  {{ t('common.loadingWithDots') }}
+                </div>
+              </td>
+            </tr>
+            <tr
               v-for="source in dataSources"
               :key="source.sourceKey"
             >
@@ -85,7 +105,15 @@
                     class="mr-2"
                     @change="selectDaimon(source, 'Vocabulary')"
                   >
-                  <span>{{ source.vocabularyVersion || source.version || '-' }}</span>
+                  <AtlasProgressCircular
+                    v-if="source.versionLoading"
+                    indeterminate
+                    size="14"
+                    width="2"
+                    :aria-label="tv('common.loadingWithDots')"
+                    data-test="vocabulary-version-loading"
+                  />
+                  <span v-else>{{ source.vocabularyVersion || source.version || '-' }}</span>
                 </div>
               </td>
               <td>
@@ -159,7 +187,7 @@
         </v-table>
 
         <AtlasAlert
-          v-if="dataSources.length === 0"
+          v-if="!loading && dataSources.length === 0"
           severity="info"
           class="mt-4"
         >
@@ -256,7 +284,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasSnackbar } from '@/components/ui'
+import { AtlasAlert, AtlasButton, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasProgressCircular, AtlasSnackbar } from '@/components/ui'
 import { ref, onMounted, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useSourceAccessFor } from '@/composables/useEntityAccess'
@@ -303,6 +331,7 @@ interface DataSourceDisplay {
   sourceDialect: string
   version?: string
   vocabularyVersion?: string
+  versionLoading: boolean
   initialized: boolean
   hasVocabulary: boolean
   hasEvidence: boolean
@@ -318,6 +347,8 @@ const OWNED_CACHE_KEYS = ['selectedVocabulary', 'selectedEvidence', 'selectedRes
 // State
 const priorityScope = ref<'session' | 'application'>('session')
 const dataSources = ref<DataSourceDisplay[]>([])
+const loading = ref(true)
+let loadGeneration = 0
 const selectedVocabulary = ref<string>('')
 const selectedEvidence = ref<string>('')
 const selectedResults = ref<string>('')
@@ -461,48 +492,37 @@ onMounted(async () => {
  * Load data sources from API
  */
 async function loadDataSources() {
+  const generation = ++loadGeneration
   try {
     const sources = await listDataSources()
+    if (generation !== loadGeneration) return
 
-    // Load each source and fetch vocabulary version if it has vocabulary
-    const sourcesWithVersions = await Promise.all(
-      sources.map(async s => {
-        // A CDM daimon implies vocabulary tables (WebAPI falls back to the CDM schema).
-        const hasVocab = s.daimons?.some(d => d.daimonType === 'Vocabulary' || d.daimonType === 'CDM') ?? false
-        let vocabularyVersion: string | undefined
-
-        // If source has vocabulary, try to fetch the vocabulary info
-        if (hasVocab && s.sourceKey) {
-          try {
-            const vocabData = await httpGet<{ version?: string }>(`/vocabulary/${s.sourceKey}/info`)
-            vocabularyVersion = vocabData.version
-          } catch {
-            // Fallback if vocabulary info fetch fails
-            vocabularyVersion = undefined
-          }
-        }
-
-        return {
-          sourceId: s.sourceId,
-          sourceKey: s.sourceKey,
-          sourceName: s.sourceName,
-          sourceDialect: s.sourceDialect,
-          version: undefined,
-          vocabularyVersion,
-          initialized: true,
-          hasVocabulary: hasVocab,
-          hasEvidence: s.daimons?.some(d => d.daimonType === 'CEM') ?? false,
-          hasResults: s.daimons?.some(d => d.daimonType === 'Results') ?? false,
-          priority: {
-            Vocabulary: maxPriority(s.daimons, 'Vocabulary'),
-            CEM: maxPriority(s.daimons, 'CEM'),
-            Results: maxPriority(s.daimons, 'Results'),
-          },
-        }
-      })
+    const known = new Map(
+      dataSources.value.filter(s => !s.versionLoading).map(s => [s.sourceKey, s.vocabularyVersion])
     )
-
-    dataSources.value = sourcesWithVersions
+    dataSources.value = sources.map(s => {
+      // A CDM daimon implies vocabulary tables (WebAPI falls back to the CDM schema).
+      const hasVocab = s.daimons?.some(d => d.daimonType === 'Vocabulary' || d.daimonType === 'CDM') ?? false
+      const versionKnown = known.has(s.sourceKey)
+      return {
+        sourceId: s.sourceId,
+        sourceKey: s.sourceKey,
+        sourceName: s.sourceName,
+        sourceDialect: s.sourceDialect,
+        version: undefined,
+        vocabularyVersion: known.get(s.sourceKey),
+        versionLoading: hasVocab && !!s.sourceKey && !versionKnown,
+        initialized: true,
+        hasVocabulary: hasVocab,
+        hasEvidence: s.daimons?.some(d => d.daimonType === 'CEM') ?? false,
+        hasResults: s.daimons?.some(d => d.daimonType === 'Results') ?? false,
+        priority: {
+          Vocabulary: maxPriority(s.daimons, 'Vocabulary'),
+          CEM: maxPriority(s.daimons, 'CEM'),
+          Results: maxPriority(s.daimons, 'Results'),
+        },
+      }
+    })
 
     // Set initial selections from localStorage or first available source
     const savedVocab = localStorage.getItem('selectedVocabulary')
@@ -513,13 +533,37 @@ async function loadDataSources() {
     selectedEvidence.value = usableKey(savedEvidence, 'hasEvidence') || defaultKey('CEM', 'hasEvidence')
     selectedResults.value = usableKey(savedResults, 'hasResults') || defaultKey('Results', 'hasResults')
     applyApplicationSelections()
+
+    loading.value = false
+    for (const source of dataSources.value) {
+      if (source.versionLoading) void loadVocabularyVersion(source.sourceKey, generation)
+    }
   } catch (error: unknown) {
+    if (generation !== loadGeneration) return
+    loading.value = false
     errorMessage.value =
       error instanceof Error
         ? error.message
         : tv('components.config.dataSources.loadError')
     showErrorToast.value = true
   }
+}
+
+// Each source's vocabulary query can take a while, so the table shows the
+// sources first and fills in the versions as they arrive.
+async function loadVocabularyVersion(sourceKey: string, generation: number) {
+  let version: string | undefined
+  try {
+    const vocabData = await httpGet<{ version?: string }>(`/vocabulary/${sourceKey}/info`)
+    version = vocabData.version
+  } catch {
+    version = undefined
+  }
+  if (generation !== loadGeneration) return
+  const source = dataSources.value.find(s => s.sourceKey === sourceKey)
+  if (!source) return
+  source.vocabularyVersion = version
+  source.versionLoading = false
 }
 
 /**
