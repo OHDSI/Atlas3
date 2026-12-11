@@ -213,6 +213,31 @@
       />
     </AtlasDialog>
 
+    <AtlasDialog
+      v-model="showLeaveDialog"
+      :eyebrow="t('navigation.pathways').value"
+      :title="t('common.unsavedChanges').value"
+      max-width="440"
+      @close="cancelLeave"
+    >
+      {{ t('common.unsavedWarning').value }}
+      <template #actions>
+        <AtlasButton
+          variant="ghost"
+          @click="cancelLeave"
+        >
+          {{ t('common.cancel').value }}
+        </AtlasButton>
+        <AtlasButton
+          variant="danger"
+          data-testid="pathway-builder-discard-changes"
+          @click="confirmLeave"
+        >
+          {{ t('common.discard').value }}
+        </AtlasButton>
+      </template>
+    </AtlasDialog>
+
     <TagSelectionDialog
       v-if="currentPathway?.id"
       v-model="showTags"
@@ -249,6 +274,7 @@ import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { usePathwayStore } from '@/stores/pathway'
 import { useI18n } from '@/composables/useI18n'
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard'
 import { usePathwayBuilder } from '@/composables/usePathwayBuilder'
 import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
@@ -298,6 +324,13 @@ const importFileInput = ref<HTMLInputElement | null>(null)
 
 const canEdit = computed(() => !isPreviewMode.value)
 const isDirtyRef = computed(() => isDirty.value)
+
+// A version preview is read-only, so there is nothing to lose when leaving it.
+const {
+  showDialog: showLeaveDialog,
+  confirmLeave,
+  cancelLeave,
+} = useUnsavedChangesGuard(() => isDirty.value && !isPreviewMode.value)
 
 const pathwayTags = computed(() => currentPathway.value?.tags ?? [])
 const pathwayTagCount = computed(() => assignedTags(pathwayTags.value).length)

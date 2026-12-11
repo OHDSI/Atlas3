@@ -463,11 +463,11 @@
   <!-- Confirmation dialogs — v-dialogs join the overlay stack, so they
        render above the side sheet regardless of where they're declared. -->
   <AtlasDialog
-    v-model="showCloseConfirm"
+    v-model="showDiscardConfirm"
     :eyebrow="t('common.confirm').value"
     :title="t('common.unsavedChanges').value"
     max-width="440"
-    @close="showCloseConfirm = false"
+    @close="cancelDiscard"
   >
     {{
       t('common.unsavedChangesMessage').value
@@ -475,13 +475,14 @@
     <template #actions>
       <AtlasButton
         variant="ghost"
-        @click="showCloseConfirm = false"
+        @click="cancelDiscard"
       >
         {{ t('common.cancel').value }}
       </AtlasButton>
       <AtlasButton
         variant="danger"
-        @click="confirmClose"
+        data-testid="cs-editor-discard-changes"
+        @click="confirmDiscard"
       >
         {{ t('common.discard').value }}
       </AtlasButton>
@@ -881,6 +882,7 @@ import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
 import AssetAuthorship from '@/components/shared/AssetAuthorship.vue'
 import { ref, computed, inject, watch, toRef } from 'vue'
 import { useI18n } from '@/composables/useI18n'
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { useConceptTablePreferencesStore } from '@/stores/concept-table-preferences'
 import { useNotifications } from '@/stores/notifications'
@@ -1047,6 +1049,19 @@ const versionHistoryLabel = computed(() => {
 // Confirmation dialog state — replaces native window.confirm calls
 // so close + delete confirmations match the rest of the app.
 const showCloseConfirm = ref(false)
+
+// Only the full-page editor owns the route. As a drawer inside another editor
+// (cohort, incidence rate, characterization), that editor guards the leave.
+const leaveGuard = useUnsavedChangesGuard(
+  () => isPagePresentation.value && hasUnsavedChanges.value,
+  { onDiscard: () => store.closeEditor() }
+)
+const showDiscardConfirm = computed({
+  get: () => showCloseConfirm.value || leaveGuard.showDialog.value,
+  set: (value: boolean) => {
+    if (!value) cancelDiscard()
+  },
+})
 const showSavePreviewConfirm = ref(false)
 
 // Tag selection dialog state.
@@ -1490,6 +1505,19 @@ function onDrawerModelValueChange(value: boolean) {
   }
 
   onClose()
+}
+
+function cancelDiscard() {
+  showCloseConfirm.value = false
+  leaveGuard.cancelLeave()
+}
+
+function confirmDiscard() {
+  if (leaveGuard.showDialog.value) {
+    void leaveGuard.confirmLeave()
+    return
+  }
+  confirmClose()
 }
 
 function confirmClose() {
