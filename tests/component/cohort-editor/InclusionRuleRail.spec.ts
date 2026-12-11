@@ -45,9 +45,18 @@ type LivePreviewProps = {
   cacheState?: 'ready' | 'stale' | 'building' | 'unavailable'
   entryEventCount?: number | null
   totalDatasetCount?: number | null
-  ruleCounts?: { ruleIndex: number; ruleName: string; cumulativeCount: number }[] | null
+  ruleCounts?: {
+    ruleIndex: number
+    ruleName: string
+    cumulativeCount: number
+    cumulativeCountRange?: [number, number]
+  }[] | null
   finalCount?: number | null
   isComputing?: boolean
+  approximate?: boolean
+  sampleRate?: number | null
+  entryEventCountRange?: [number, number] | null
+  finalCountRange?: [number, number] | null
 }
 
 function mountRail(
@@ -156,6 +165,57 @@ describe('InclusionRuleRail', () => {
     expect(final.exists()).toBe(true)
     expect(final.text()).toContain('750')
     expect(final.text()).toContain('75%')
+  })
+
+  it('marks counts from a sampled cache as estimates with their 95% ranges', () => {
+    const live = liveCounts([900, 750], 1000, 750)
+    const wrapper = mountRail([makeRule('Rule A', 1), makeRule('Rule B', 1)], 0, {
+      ...live,
+      approximate: true,
+      sampleRate: 0.05,
+      entryEventCountRange: [880, 1120],
+      finalCountRange: [650, 850],
+      ruleCounts: [
+        { ...live.ruleCounts[0]!, cumulativeCountRange: [790, 1010] },
+        { ...live.ruleCounts[1]!, cumulativeCountRange: [650, 850] },
+      ],
+    })
+
+    const entry = wrapper.find('[data-testid="inclusion-rail-entry"]')
+    expect(entry.text()).toContain('≈ 1,000')
+    expect(wrapper.find('[data-testid="inclusion-rail-entry-range"]').text()).toBe('95% range: 880–1,120')
+    expect(wrapper.find('[data-testid="inclusion-rail-sample-note"]').text()).toBe('Estimated from a 5% patient sample')
+
+    const ranges = wrapper.findAll('[data-testid="inclusion-rail-rule-range"]')
+    expect(ranges.map(r => r.text())).toEqual(['95% range: 790–1,010', '95% range: 650–850'])
+    expect(wrapper.findAll('[data-testid="inclusion-rail-rule"]')[0]!.text()).toContain('≈ 900')
+
+    const final = wrapper.find('[data-testid="inclusion-rail-final"]')
+    expect(final.text()).toContain('≈ 750')
+    expect(wrapper.find('[data-testid="inclusion-rail-final-range"]').text()).toBe('95% range: 650–850')
+  })
+
+  it('shows only the number for a full cache', () => {
+    const wrapper = mountRail([makeRule('Rule A', 1)], 0, {
+      ...liveCounts([900], 1000, 900),
+      entryEventCountRange: [1000, 1000],
+      finalCountRange: [900, 900],
+    })
+
+    expect(wrapper.text()).not.toContain('≈')
+    expect(wrapper.text()).not.toContain('95%')
+    expect(wrapper.find('[data-testid="inclusion-rail-sample-note"]').exists()).toBe(false)
+  })
+
+  it('omits a range of zero width even on a sampled cache', () => {
+    const wrapper = mountRail([makeRule('Rule A', 1)], 0, {
+      ...liveCounts([0], 0, 0),
+      approximate: true,
+      sampleRate: 1,
+      finalCountRange: [0, 0],
+    })
+
+    expect(wrapper.find('[data-testid="inclusion-rail-final-range"]').exists()).toBe(false)
   })
 
   it('hides the funnel while the cache is unavailable', () => {

@@ -139,7 +139,7 @@
                     :loading="buildingSource === row.sourceKey"
                     :disabled="buildingSource !== null"
                     :data-testid="`cache-update-${row.databaseCode}`"
-                    @click="handleBuildCache(row.sourceKey as string)"
+                    @click="openBuildDialog(row)"
                   >
                     {{ updateLabel(row) }}
                   </AtlasButton>
@@ -203,6 +203,58 @@
       </template>
     </AtlasDialog>
 
+    <AtlasDialog
+      :model-value="buildDialogRow !== null"
+      :title="t('trexsql.buildDialogTitle', { name: buildDialogRow?.title ?? '' }).value"
+      max-width="520"
+      data-testid="cache-build-dialog"
+      @update:model-value="v => { if (!v) buildDialogRow = null }"
+    >
+      <AtlasRadioGroup
+        v-model="buildMode"
+        :label="t('trexsql.buildModeLabel').value"
+      >
+        <AtlasRadio
+          value="full"
+          :label="t('trexsql.buildModeFull').value"
+          data-testid="cache-build-mode-full"
+        />
+        <AtlasRadio
+          value="sample"
+          :label="t('trexsql.buildModeSample').value"
+          data-testid="cache-build-mode-sample"
+        />
+      </AtlasRadioGroup>
+
+      <AtlasTextField
+        v-if="buildMode === 'sample'"
+        v-model="samplePercent"
+        type="number"
+        :label="t('trexsql.samplePercentLabel').value"
+        :hint="t('trexsql.samplePercentHint').value"
+        :error="samplePercentError ?? undefined"
+        data-testid="cache-build-sample-percent"
+      />
+
+      <template #actions>
+        <AtlasButton
+          variant="ghost"
+          data-testid="cache-build-cancel"
+          @click="buildDialogRow = null"
+        >
+          {{ t('common.cancel') }}
+        </AtlasButton>
+        <AtlasButton
+          variant="primary"
+          :disabled="samplePercentError !== null"
+          data-testid="cache-build-confirm"
+          @click="confirmBuild"
+        >
+          {{ buildDialogRow ? updateLabel(buildDialogRow) : '' }}
+        </AtlasButton>
+      </template>
+    </AtlasDialog>
+
     <AtlasSnackbar
       v-model="showToast"
       :severity="toastSeverity"
@@ -223,7 +275,10 @@ import {
   AtlasList,
   AtlasListItem,
   AtlasProgressCircular,
+  AtlasRadio,
+  AtlasRadioGroup,
   AtlasSnackbar,
+  AtlasTextField,
 } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import { ref, computed, onMounted, watch } from 'vue'
@@ -264,6 +319,9 @@ const dataSourcesInfo = ref<Map<string, DataSource>>(new Map())
 const buildingSource = ref<string | null>(null)
 const deleting = ref<string | null>(null)
 const confirming = ref<CacheRow | null>(null)
+const buildDialogRow = ref<CacheRow | null>(null)
+const buildMode = ref<'full' | 'sample'>('full')
+const samplePercent = ref<string | number>(10)
 const showToast = ref(false)
 const toastMessage = ref('')
 const toastSeverity = ref<AtlasSnackbarSeverity>('success')
@@ -366,12 +424,49 @@ function getCdmSchemaName(sourceKey: string): string | undefined {
   return cdmDaimon?.tableQualifier
 }
 
-async function handleBuildCache(sourceKey: string): Promise<void> {
+// The backend keeps whole buckets of 0.1% of patients, so that is the
+// smallest sample; 100% is a full copy.
+const MIN_SAMPLE_PERCENT = 0.1
+const MAX_SAMPLE_PERCENT = 99.9
+
+const samplePercentError = computed<string | null>(() => {
+  if (buildMode.value !== 'sample') return null
+  const raw = samplePercent.value
+  const pct = typeof raw === 'number' ? raw : Number(String(raw).trim())
+  if (String(raw).trim() === '' || !Number.isFinite(pct)
+    || pct < MIN_SAMPLE_PERCENT || pct > MAX_SAMPLE_PERCENT) {
+    return t('trexsql.samplePercentInvalid', {
+      min: MIN_SAMPLE_PERCENT,
+      max: MAX_SAMPLE_PERCENT,
+    }).value
+  }
+  return null
+})
+
+function openBuildDialog(row: CacheRow): void {
+  buildMode.value = 'full'
+  samplePercent.value = 10
+  buildDialogRow.value = row
+}
+
+function confirmBuild(): void {
+  const row = buildDialogRow.value
+  if (!row?.sourceKey || samplePercentError.value !== null) return
+  const sampleRate = buildMode.value === 'sample'
+    ? Number(samplePercent.value) / 100
+    : undefined
+  buildDialogRow.value = null
+  void handleBuildCache(row.sourceKey, sampleRate)
+}
+
+async function handleBuildCache(sourceKey: string, sampleRate?: number): Promise<void> {
   buildingSource.value = sourceKey
 
   try {
     const schemaName = getCdmSchemaName(sourceKey)
-    const response = await buildCache(sourceKey, schemaName)
+    const response = sampleRate === undefined
+      ? await buildCache(sourceKey, schemaName)
+      : await buildCache(sourceKey, schemaName, { sampleRate })
 
     const row = rows.value.find(r => r.sourceKey === sourceKey)
     if (row) {
