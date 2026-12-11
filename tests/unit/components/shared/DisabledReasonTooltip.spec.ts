@@ -17,10 +17,10 @@ global.ResizeObserver = vi.fn().mockImplementation(() => ({
   observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn(),
 }))
 
-function mountWith(reason: string) {
+function mountWith(reason: string, action = '') {
   return mount(DisabledReasonTooltip, {
     global: { plugins: [vuetify] },
-    props: { reason },
+    props: { reason, action },
     slots: { default: '<button data-testid="inner" disabled>Save</button>' },
   })
 }
@@ -49,5 +49,37 @@ describe('DisabledReasonTooltip', () => {
     // otherwise be unreachable to anyone not using a mouse.
     const wrap = mountWith('You do not own this cohort').find('[data-testid="disabled-reason-wrap"]')
     expect(wrap.attributes('title')).toBe('You do not own this cohort')
+  })
+
+  describe('action (issue #643)', () => {
+    it('wraps an enabled icon button so its action shows on hover and focus', () => {
+      const wrapper = mountWith('', 'Delete')
+      const wrap = wrapper.find('[data-testid="action-tooltip-wrap"]')
+      expect(wrap.exists()).toBe(true)
+      expect(wrap.find('[data-testid="inner"]').exists()).toBe(true)
+      // No native title while enabled: it would show a second, browser-styled tooltip.
+      expect(wrap.attributes('title')).toBeUndefined()
+    })
+
+    it('opens on keyboard focus of the button inside, since focus does not bubble to the wrapper', async () => {
+      const wrapper = mount(DisabledReasonTooltip, {
+        global: { plugins: [vuetify] },
+        props: { action: 'Delete' },
+        slots: { default: '<button data-testid="inner">x</button>' },
+        attachTo: document.body,
+      })
+      const tooltip = wrapper.findComponent({ name: 'VTooltip' })
+      expect(tooltip.props('modelValue')).toBeFalsy()
+      await wrapper.find('[data-testid="inner"]').trigger('focusin')
+      await new Promise(r => setTimeout(r, 50))
+      expect(tooltip.emitted('update:modelValue')?.at(-1)).toEqual([true])
+      wrapper.unmount()
+    })
+
+    it('names the action alongside the reason while disabled', () => {
+      const wrap = mountWith('You do not have permission for this action', 'Delete')
+        .find('[data-testid="disabled-reason-wrap"]')
+      expect(wrap.attributes('title')).toBe('Delete: You do not have permission for this action')
+    })
   })
 })

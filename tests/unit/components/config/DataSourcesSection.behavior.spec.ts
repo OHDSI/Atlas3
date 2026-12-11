@@ -177,7 +177,7 @@ describe('DataSourcesSection initial state', () => {
     await mountSection()
 
     const wrap = wrapper.find('.mdi-refresh').element.closest('[data-testid="disabled-reason-wrap"]')
-    expect(wrap?.getAttribute('title')).toBe('You do not have permission for this action')
+    expect(wrap?.getAttribute('title')).toBe('Refresh cache: You do not have permission for this action')
   })
 })
 

@@ -87,21 +87,25 @@
 
     <!-- Actions -->
     <template #item.actions="{ item }">
-      <AtlasIconButton
-        icon="mdi-pencil"
-        v-bind="{ ariaLabel: tv('components.config.tags.editTagAria') }"
-        variant="text"
-        size="sm"
-        @click="$emit('edit', item)"
-      />
-      <AtlasIconButton
-        icon="mdi-delete"
-        v-bind="{ ariaLabel: tv('components.config.tags.deleteTagAria') }"
-        variant="text"
-        tone="danger"
-        size="sm"
-        @click="$emit('delete', item)"
-      />
+      <DisabledReasonTooltip :action="tv('components.config.tags.editTagAria')">
+        <AtlasIconButton
+          icon="mdi-pencil"
+          v-bind="{ ariaLabel: tv('components.config.tags.editTagAria') }"
+          variant="text"
+          size="sm"
+          @click="$emit('edit', item)"
+        />
+      </DisabledReasonTooltip>
+      <DisabledReasonTooltip :action="tv('components.config.tags.deleteTagAria')">
+        <AtlasIconButton
+          icon="mdi-delete"
+          v-bind="{ ariaLabel: tv('components.config.tags.deleteTagAria') }"
+          variant="text"
+          tone="danger"
+          size="sm"
+          @click="$emit('delete', item)"
+        />
+      </DisabledReasonTooltip>
     </template>
 
     <!-- Empty State -->
@@ -127,6 +131,7 @@
 <script setup lang="ts">
 import { AtlasChip, AtlasDataTable, AtlasIcon, AtlasIconButton } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
+import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import type { Tag } from '@/models/config.types'
 
 const { t, tv } = useI18n()
