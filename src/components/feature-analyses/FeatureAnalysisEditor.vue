@@ -57,10 +57,14 @@
           </AtlasIcon>
           <span class="d-none d-md-inline">{{ closeButtonLabel }}</span>
         </AtlasButton>
+        <UnsavedChangesIndicator
+          v-if="dirty"
+          data-testid="fa-editor-unsaved-indicator"
+        />
         <DisabledReasonTooltip :reason="saveDisabledReason">
           <AtlasButton
             variant="primary"
-            :disabled="!canSave"
+            :disabled="!canSave || !dirty"
             :loading="saving"
             data-testid="feature-analysis-editor-save"
             @click="handleSave"
@@ -410,6 +414,7 @@ import FeatureAnalysisDistributionEditor from '@/components/feature-analysis/Fea
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { nextConceptSetId } from '@/utils/concept-set-id'
 import { convertAtlasItemToCirce } from '@/components/cohort-editor/atlas-concept-set'

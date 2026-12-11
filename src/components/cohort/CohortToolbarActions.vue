@@ -69,15 +69,13 @@
     </AtlasButton>
 
     <span class="cohort-toolbar-actions__save">
-      <span
+      <UnsavedChangesIndicator
         v-if="isDirty && !isPreviewingVersion"
-        class="cohort-toolbar-actions__dirty-dot"
-        :title="t('common.unsavedChanges').value"
         data-testid="save-cohort-dirty-dot"
       />
       <DisabledReasonTooltip :reason="saveDisabledReason">
         <AtlasButton
-          :disabled="!canSave || isPreviewingVersion"
+          :disabled="!canSave || !isDirty || isPreviewingVersion"
           data-testid="save-cohort-btn"
           @click="$emit('save')"
         >
@@ -92,6 +90,7 @@
 import { AtlasButton, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 
 interface Props {
   canSave: boolean
@@ -137,15 +136,5 @@ const { t } = useI18n()
   width: 1px;
   height: 22px;
   background: rgb(var(--v-theme-outline-variant, 224, 224, 224));
-}
-
-.cohort-toolbar-actions__dirty-dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: rgb(var(--v-theme-primary));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--atlas-color-surface) 90%, transparent);
-  pointer-events: none;
 }
 </style>

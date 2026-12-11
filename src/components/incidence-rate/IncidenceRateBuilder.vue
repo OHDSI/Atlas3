@@ -180,6 +180,10 @@
             data-testid="ir-builder-import-input"
             @change="handleImportFileChange"
           >
+          <UnsavedChangesIndicator
+            v-if="store.isDirty && !store.isPreviewMode"
+            data-testid="ir-builder-unsaved-indicator"
+          />
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
@@ -343,6 +347,7 @@ import ConceptSetsListDialog from '@/components/cohort/ConceptSetsListDialog.vue
 import ConceptSetEditor from '@/components/concepts/ConceptSetEditor.vue'
 import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { exportIncidenceRate, importIncidenceRate } from '@/services/incidence-rate.service'
 import { logger } from '@/utils/logger'
