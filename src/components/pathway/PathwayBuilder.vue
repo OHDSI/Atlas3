@@ -165,6 +165,10 @@
             data-testid="pathway-builder-import-input"
             @change="handleImportFileChange"
           >
+          <UnsavedChangesIndicator
+            v-if="isDirty && !isPreviewMode"
+            data-testid="pathway-unsaved-indicator"
+          />
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
@@ -260,6 +264,7 @@ import { logger } from '@/utils/logger'
 import { assignedTags } from '@/utils/asset-tags'
 import type { VersionsConfig, VersionsTableItem } from '@/components/versions/types'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import type { Tag } from '@/models/webapi.types'
 
