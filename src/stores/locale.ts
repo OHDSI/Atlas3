@@ -24,9 +24,11 @@ const CACHE_MAX_AGE = 24 * 60 * 60 * 1000 // 24 hours
 // Locales whose translations ship with the frontend bundle — the full set
 // offered in the language selector. ko/ru/zh were imported from WebAPI's i18n
 // bundles; they cover the Atlas-2.x-era keys, with Atlas3-only keys falling
-// back to bundled English. ja is deliberately last in the picker.
+// back to bundled English. fr was translated from en.json with i18n-sync.
+// ja is deliberately last in the picker.
 const BUNDLED_LOCALES: Locale[] = [
   { code: 'en', name: 'English' },
+  { code: 'fr', name: 'Français' },
   { code: 'ko', name: '한국어' },
   { code: 'ru', name: 'Русский' },
   { code: 'zh', name: '中文' },
@@ -41,6 +43,7 @@ const EN_TRANSLATIONS = enBundle as unknown as Translations
 // Lazy loaders for the other bundled translation files.
 const bundledTranslationLoaders: Record<LocaleCode, () => Promise<Translations>> = {
   en: async () => EN_TRANSLATIONS,
+  fr: () => import('@/locales/fr.json').then(unwrapTranslations),
   ja: () => import('@/locales/ja.json').then(unwrapTranslations),
   ko: () => import('@/locales/ko.json').then(unwrapTranslations),
   ru: () => import('@/locales/ru.json').then(unwrapTranslations),
