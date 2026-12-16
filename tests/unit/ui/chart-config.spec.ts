@@ -619,13 +619,29 @@ describe('category colours follow sorted names, not row order', () => {
     expect(expected.get('MALE')).not.toBe(expected.get('FEMALE'))
   })
 
-  it('colours each box plot box by its category', () => {
+  it('keeps box plot boxes in one shared colour by default', () => {
+    const row = { min: 1, p10: 1, p25: 2, median: 3, p75: 4, p90: 5, max: 5 }
+    const data: BoxPlotData[] = [
+      { category: '0-9', ...row },
+      { category: '10-19', ...row },
+    ]
+    const opts = boxPlotChartOptions(data) as {
+      series: Array<{ data: unknown[]; itemStyle: { color?: string } }>
+    }
+    expect(opts.series[0]!.itemStyle.color).toBe(CHART_COLORS[0])
+    expect(opts.series[0]!.data).toEqual([
+      [1, 2, 3, 4, 5],
+      [1, 2, 3, 4, 5],
+    ])
+  })
+
+  it('colours each box plot box by its category when colorByCategory is set', () => {
     const row = { min: 1, p10: 1, p25: 2, median: 3, p75: 4, p90: 5, max: 5 }
     const data: BoxPlotData[] = [
       { category: 'MALE', ...row },
       { category: 'FEMALE', ...row },
     ]
-    const opts = boxPlotChartOptions(data) as {
+    const opts = boxPlotChartOptions(data, undefined, { colorByCategory: true }) as {
       series: Array<{ data: Array<{ value: number[]; itemStyle: { color: string } }> }>
     }
     const expected = categoryColorMap(['MALE', 'FEMALE'])

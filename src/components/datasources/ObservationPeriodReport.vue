@@ -82,6 +82,7 @@
       <BoxPlotChart
         :data="data.ageByGender"
         :height="400"
+        color-by-category
         data-testid="age-by-gender-chart"
       />
     </ChartSection>
@@ -94,6 +95,7 @@
       <BoxPlotChart
         :data="data.durationByGender"
         :height="400"
+        color-by-category
         data-testid="duration-by-gender-chart"
       />
     </ChartSection>

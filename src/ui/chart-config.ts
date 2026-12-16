@@ -1726,18 +1726,22 @@ export function trellisChartOptions(
 
 /**
  * Box Plot Chart Options
- * Creates box and whisker plots for statistical distributions
+ * Creates box and whisker plots for statistical distributions.
+ *
+ * Boxes share the first palette colour unless `colorByCategory` is set, in
+ * which case each box takes its category's colour from {@link categoryColorMap}.
  */
 export function boxPlotChartOptions(
   data: import('@/models/report.types').BoxPlotData[],
-  title?: string
+  title?: string,
+  options: { colorByCategory?: boolean } = {}
 ): EChartsOption {
   trackChartTheme()
   const categories = data.map(d => d.category)
 
   // Convert data to ECharts boxplot format: [min, Q1, median, Q3, max]
   const boxData = data.map(d => [d.min, d.p25, d.median, d.p75, d.max])
-  const boxColors = categoryColors(categories)
+  const boxColors = options.colorByCategory ? categoryColors(categories) : undefined
 
   // Outliers (p10 and p90 as whisker extensions)
   const outlierData: [number, number][] = []
@@ -1822,11 +1826,11 @@ export function boxPlotChartOptions(
       {
         name: 'boxplot',
         type: 'boxplot',
-        data: boxData.map((value, index) => ({
-          value,
-          itemStyle: { color: boxColors[index] },
-        })),
+        data: boxColors
+          ? boxData.map((value, index) => ({ value, itemStyle: { color: boxColors[index] } }))
+          : boxData,
         itemStyle: {
+          color: CHART_COLORS[0],
           borderColor: CHART_BOX_BORDER,
         },
         tooltip: {

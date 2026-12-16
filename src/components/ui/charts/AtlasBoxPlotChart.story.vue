@@ -16,7 +16,10 @@ const byGender = [
       <Chart :data="data" />
     </Variant>
     <Variant title="by gender">
-      <Chart :data="byGender" />
+      <Chart
+        :data="byGender"
+        color-by-category
+      />
     </Variant>
   </Story>
 </template>

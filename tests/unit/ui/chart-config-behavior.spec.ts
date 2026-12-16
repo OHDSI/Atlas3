@@ -672,7 +672,7 @@ describe('boxPlotChartOptions', () => {
   it('maps rows to [min, p25, median, p75, max] boxes', () => {
     const opts = asOpts(boxPlotChartOptions([row('A')]))
     expect(opts.series[0]).toMatchObject({ name: 'boxplot', type: 'boxplot' })
-    expect(opts.series[0].data).toEqual([{ value: [5, 25, 50, 75, 100], itemStyle: { color: CHART_COLORS[0] } }])
+    expect(opts.series[0].data).toEqual([[5, 25, 50, 75, 100]])
     expect(opts.series[1]).toMatchObject({ name: 'outlier', type: 'scatter' })
     expect(opts.xAxis).toMatchObject({ type: 'category', data: ['A'] })
     expect(opts.yAxis.type).toBe('value')
