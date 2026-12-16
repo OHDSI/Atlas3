@@ -109,6 +109,7 @@
               <BoxPlotChart
                 :data="data.ageAtFirstOccurrence"
                 :height="400"
+                color-by-category
                 data-testid="drilldown-ageAtFirstOccurrence"
               />
             </v-card-text>
