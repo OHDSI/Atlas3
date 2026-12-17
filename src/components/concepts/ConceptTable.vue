@@ -272,6 +272,7 @@ import { useWebAPIStore } from '@/stores/webapi'
 import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
 import type { Concept } from '@/models/concept-set.types'
 import { isInvalidConcept } from '@/utils/api-mappers'
+import { withoutDisabledPersonCounts } from '@/utils/person-counts'
 
 const { t, tv } = useI18n()
 const webapiStore = useWebAPIStore()
@@ -456,9 +457,10 @@ const headers = computed(() => {
   }
 
   const requiredColumnKeys = new Set(['conceptId', 'conceptName', 'relationships'])
+  const availableHeaders = withoutDisabledPersonCounts(baseHeaders)
   let result = props.visibleColumnKeys === undefined
-    ? baseHeaders
-    : baseHeaders.filter(header =>
+    ? availableHeaders
+    : availableHeaders.filter(header =>
       requiredColumnKeys.has(header.key) || props.visibleColumnKeys!.includes(header.key)
     )
 

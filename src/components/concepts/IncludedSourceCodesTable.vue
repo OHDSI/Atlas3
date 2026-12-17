@@ -263,6 +263,7 @@ import { CONCEPT_FACETS, useConceptFacets } from '@/composables/useConceptFacets
 import { useConceptRecordCounts } from '@/composables/useConceptRecordCounts'
 import { getDomainColor } from '@/utils/domain-colors'
 import { useThemeStore } from '@/stores/theme'
+import { withoutDisabledPersonCounts } from '@/utils/person-counts'
 
 const { t } = useI18n()
 const store = useConceptSetsStore()
@@ -373,7 +374,7 @@ const {
   clearFilters,
 } = useConceptFacets(sourceCodesWithCounts, facets)
 
-const headers = [
+const headers = withoutDisabledPersonCounts([
   { title: '', key: 'select', sortable: false, width: '48px' },
   { title: t('columns.conceptId').value, key: 'conceptId', sortable: true, width: '90px' },
   { title: t('columns.conceptCode').value, key: 'conceptCode', sortable: true, width: '110px' },
@@ -385,7 +386,7 @@ const headers = [
   { title: t('columns.drcTooltip').value, key: 'descendantRecordCount', sortable: true, width: '100px', align: 'end' as const },
   { title: t('columns.pcTooltip').value, key: 'personCount', sortable: true, width: '100px', align: 'end' as const },
   { title: t('columns.dpcTooltip').value, key: 'descendantPersonCount', sortable: true, width: '100px', align: 'end' as const },
-]
+])
 
 // Signature of the included concept ids — re-resolve when it changes while active.
 const includedSignature = computed(() =>

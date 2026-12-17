@@ -44,8 +44,8 @@ export interface RelatedConcept {
 export interface ConceptRecordCount {
   recordCount: number
   descendantRecordCount: number
-  personCount: number
-  descendantPersonCount: number
+  personCount?: number
+  descendantPersonCount?: number
 }
 
 export type DrilldownDomain =

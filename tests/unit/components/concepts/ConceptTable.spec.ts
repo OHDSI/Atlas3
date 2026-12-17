@@ -8,6 +8,7 @@ import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import ConceptTable from '@/components/concepts/ConceptTable.vue'
 import type { Concept } from '@/models/concept-set.types'
+import { getAppConfig } from '@/config/app-config.loader'
 
 vi.mock('@/composables/useI18n', async () => {
   const { mockUseI18n } = await import('../../../helpers/i18n-mock')
@@ -117,6 +118,20 @@ describe('ConceptTable', () => {
     const keys = (dataTable.props('headers') as { key: string }[]).map(header => header.key)
 
     expect(keys).toEqual(['conceptId', 'conceptName', 'vocabularyId'])
+  })
+
+  it('hides the person count columns when enablePersonCount is off', () => {
+    const config = getAppConfig()
+    config.enablePersonCount = false
+    try {
+      const wrapper = mountComponent({ visibleColumnKeys: ['recordCount', 'personCount', 'descendantPersonCount'] })
+      const keys = (wrapper.findComponent({ name: 'VDataTable' }).props('headers') as { key: string }[])
+        .map(header => header.key)
+
+      expect(keys).toEqual(['conceptId', 'conceptName', 'recordCount'])
+    } finally {
+      config.enablePersonCount = true
+    }
   })
 
   it('should display loading state', () => {
