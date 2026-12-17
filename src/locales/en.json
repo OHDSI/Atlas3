@@ -785,7 +785,8 @@
       "moreDescendants": "{count} more descendants",
       "noRelatedConcepts": "No related concepts found.",
       "relationshipsCount": "{count} relationships",
-      "statSummary": "{persons} persons · {descendants} desc."
+      "statSummary": "{persons} persons · {descendants} desc.",
+      "statSummaryRecordsOnly": "{descendants} desc."
     },
     "conceptHierarchyDialog": {
       "title": "Hierarchy · {concept}",

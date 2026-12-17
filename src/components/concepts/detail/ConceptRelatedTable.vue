@@ -11,6 +11,7 @@ import { useConceptRecordCounts } from '@/composables/useConceptRecordCounts'
 import { useConceptTablePreferencesStore } from '@/stores/concept-table-preferences'
 import type { RelatedConcept } from '@/models/concept-detail.types'
 import type { Concept, ConceptAddFlags } from '@/models/concept-set.types'
+import { withoutDisabledPersonCounts } from '@/utils/person-counts'
 
 const { t } = useI18n()
 
@@ -203,7 +204,7 @@ const columnPreferences = useConceptTablePreferencesStore()
 // Columns chooser; selection, relationship, and name are always shown.
 const requiredColumnKeys = new Set(['select', 'relationship', 'conceptName'])
 
-const headers = computed(() => [
+const headers = computed(() => withoutDisabledPersonCounts([
   { title: '', key: 'select', sortable: false, width: 48 },
   { title: t('facets.caption.relationship').value, key: 'relationship', sortable: true },
   { title: t('columns.conceptName').value, key: 'conceptName', sortable: true },
@@ -217,7 +218,7 @@ const headers = computed(() => [
   { title: t('columns.drcTooltip').value, key: 'descendantRecordCount', sortable: true, width: 100, align: 'end' as const },
   { title: t('columns.pcTooltip').value, key: 'personCount', sortable: true, width: 100, align: 'end' as const },
   { title: t('columns.dpcTooltip').value, key: 'descendantPersonCount', sortable: true, width: 100, align: 'end' as const },
-].filter(header => requiredColumnKeys.has(header.key) || columnPreferences.visibleColumnKeys.includes(header.key)))
+]).filter(header => requiredColumnKeys.has(header.key) || columnPreferences.visibleColumnKeys.includes(header.key)))
 
 function formatCount(count: number | undefined): string {
   return count === undefined ? '-' : count.toLocaleString()
