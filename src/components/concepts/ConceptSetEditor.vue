@@ -217,9 +217,13 @@
               {{ t('common.close') }}
             </AtlasButton>
 
+            <UnsavedChangesIndicator
+              v-if="showUnsavedIndicator"
+              data-testid="cs-editor-unsaved-indicator"
+            />
             <DisabledReasonTooltip :reason="isPreviewing ? '' : saveDisabledReason">
               <AtlasButton
-                :disabled="isPreviewing ? loading : !formValid || loading || !canSubmit"
+                :disabled="isPreviewing ? loading : !formValid || loading || !canSubmit || !hasChangesToSave"
                 :loading="loading"
                 data-testid="cs-editor-primary-btn"
                 @click="embedded ? onApply() : isPreviewing ? requestSavePreviewAsCurrent() : onSave()"
@@ -887,6 +891,7 @@ import { useNotifications } from '@/stores/notifications'
 import { usePermissions } from '@/composables/usePermissions'
 import { useEntityAccess } from '@/composables/useEntityAccess'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { isConceptMissing, type ConceptSet, type ConceptSetListItem, type Concept, type ConceptSetItem, type ConceptAddFlags } from '@/models/concept-set.types'
 import type { VersionsConfig, VersionsTableItem, User } from '@/components/versions/types'
@@ -988,6 +993,13 @@ const notify = useNotifications()
 const formValid = ref(false)
 const loading = ref(false)
 const hasUnsavedChanges = ref(false)
+// Save and Create are offered only once there is something to save. Apply in
+// an embedded editor hands the set back to its parent, which saves it, so it
+// stays available.
+const hasChangesToSave = computed(() => props.embedded || hasUnsavedChanges.value)
+const showUnsavedIndicator = computed(
+  () => !props.embedded && !isPreviewing.value && hasUnsavedChanges.value
+)
 const activeTab = ref<string>('selected') // Tab state for concept building - default to selected
 
 // Inline concept detail view state. When set, the editor body swaps from the
