@@ -388,6 +388,7 @@ import { computed, onMounted, reactive, ref, watch, nextTick } from 'vue'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 
 import { useI18n } from '@/composables/useI18n'
+import { useBeforeUnloadWarning } from '@/composables/useUnsavedChangesGuard'
 import { useFeatureAnalysesStore } from '@/stores/feature-analyses'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { usePermissions } from '@/composables/usePermissions'
@@ -1054,6 +1055,8 @@ onMounted(async () => {
 // Instead we remember the target route and re-push it via router.push once
 // confirmLeaveUnsaved fires (same pattern as CohortBuilder.vue).
 let navigationConfirmed = false
+useBeforeUnloadWarning(() => dirty.value)
+
 onBeforeRouteLeave((to, _from, next) => {
   if (!dirty.value || navigationConfirmed) {
     navigationConfirmed = false

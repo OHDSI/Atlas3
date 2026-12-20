@@ -327,6 +327,7 @@
 import { ref, computed } from 'vue'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useI18n } from '@/composables/useI18n'
+import { useBeforeUnloadWarning } from '@/composables/useUnsavedChangesGuard'
 import { useIncidenceRateStore } from '@/stores/incidence-rate'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { useIncidenceRateBuilder } from '@/composables/useIncidenceRateBuilder'
@@ -638,6 +639,8 @@ function handleBack() {
 let navigationConfirmed = false
 let pendingNavigation: (() => void) | null = null
 const isConfirmingNavigation = ref(false)
+
+useBeforeUnloadWarning(() => store.isDirty)
 
 onBeforeRouteLeave((to, _from, next) => {
   if (!store.isDirty || navigationConfirmed) {

@@ -423,6 +423,7 @@ import { computed, onMounted, provide, reactive, ref, toRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import { useI18n } from '@/composables/useI18n'
+import { useBeforeUnloadWarning } from '@/composables/useUnsavedChangesGuard'
 import { useCharacterizationStore } from '@/stores/characterization'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { usePermissions } from '@/composables/usePermissions'
@@ -1120,6 +1121,8 @@ let navigationConfirmed = false
 function panelOwnsLeavePrompt(): boolean {
   return featureAnalysisPanelOpen.value && (featureAnalysisPanel.value?.isDirty() ?? false)
 }
+
+useBeforeUnloadWarning(() => store.isDirty)
 
 onBeforeRouteLeave((to, _from, next) => {
   if (!store.isDirty || navigationConfirmed || panelOwnsLeavePrompt()) {
