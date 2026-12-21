@@ -413,6 +413,7 @@ describe('FeatureAnalysisEditorView behavior', () => {
       mounted = await mountEditor('/feature-analyses/42', { props: { id: '42' } })
 
       expect(listFeatureAnalysisAggregates).toHaveBeenCalledTimes(1)
+      await mounted.wrapper.get('[data-testid="feature-analysis-editor-name"] input').setValue('Prev edited')
       saveButton(mounted.wrapper).click()
       await flushPromises()
 
@@ -613,6 +614,9 @@ describe('FeatureAnalysisEditorView behavior', () => {
         write: [],
         feAnalysisGrants: { '42': { accessTypes: ['WRITE'], isOwner: false } },
       })
+      // Save waits for a change (#645); the write grant is what makes one possible.
+      expect(saveButton(mounted.wrapper).disabled).toBe(true)
+      await mounted.wrapper.get('[data-testid="feature-analysis-editor-name"] input').setValue('Edited')
       expect(saveButton(mounted.wrapper).disabled).toBe(false)
       expect(mounted.wrapper.findComponent(EntityAccessLockButton).props('disabled')).toBe(false)
     })
