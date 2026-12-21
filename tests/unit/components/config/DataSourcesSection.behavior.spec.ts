@@ -143,13 +143,48 @@ afterEach(() => {
 })
 
 describe('DataSourcesSection initial state', () => {
-  it('shows the empty notice and no rows while sources are still loading', async () => {
+  it('shows a loading row instead of the empty notice while sources are still loading', async () => {
     mockListDataSources.mockReturnValue(new Promise(() => {}))
     wrapper = mount(DataSourcesSection, { global: { plugins: [vuetify] } })
     await flushPromises()
 
-    expect(wrapper.findAll('tbody tr')).toHaveLength(0)
+    expect(wrapper.find('[data-test="data-sources-loading"]').exists()).toBe(true)
+    expect(wrapper.findAll('tbody tr')).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('The current WebAPI has no sources defined.')
+  })
+
+  it('shows the empty notice once the load finds no sources', async () => {
+    mockListDataSources.mockResolvedValue([])
+    await mountSection()
+
+    expect(wrapper.find('[data-test="data-sources-loading"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('The current WebAPI has no sources defined.')
+  })
+
+  it('drops the loading row when the source list fails to load', async () => {
+    mockListDataSources.mockRejectedValue(new Error('boom'))
+    await mountSection()
+
+    expect(wrapper.find('[data-test="data-sources-loading"]').exists()).toBe(false)
+    expect(snackbar('danger').props('modelValue')).toBe(true)
+  })
+
+  it('lists the sources before their vocabulary versions arrive', async () => {
+    mockListDataSources.mockResolvedValue([source(10, 'S0', all(0, 0, 0))])
+    let resolveInfo!: (value: { version: string }) => void
+    mockHttpGet.mockReturnValue(new Promise(resolve => (resolveInfo = resolve)))
+    await mountSection()
+
+    expect(wrapper.find('[data-test="data-sources-loading"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Name S0')
+    expect(wrapper.find('[data-test="vocabulary-version-loading"]').exists()).toBe(true)
+    expect(radios()[0].disabled).toBe(false)
+
+    resolveInfo({ version: 'v5.0 2024' })
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="vocabulary-version-loading"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('v5.0 2024')
   })
 
   it('starts with every toast and dialog closed and nothing deleting', async () => {
