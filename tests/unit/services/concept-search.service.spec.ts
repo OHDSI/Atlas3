@@ -745,6 +745,41 @@ describe('ConceptSearchService', () => {
       })
     })
 
+    it('keeps the record counts when person counts are disabled in WebAPI', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify([{ '123': [800, 1200] }])),
+      })
+
+      const result = await fetchConceptRecordCounts('TEST', [123])
+
+      expect(result.get(123)).toStrictEqual({
+        recordCount: 800,
+        descendantRecordCount: 1200,
+        personCount: undefined,
+        descendantPersonCount: undefined,
+      })
+    })
+
+    it('keeps explicit zero counts', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify([{ '123': [0, 5, 0, 2] }, { '456': [0, 0] }])),
+      })
+
+      const result = await fetchConceptRecordCounts('TEST', [123, 456])
+
+      expect(result.get(123)).toStrictEqual({
+        recordCount: 0,
+        descendantRecordCount: 5,
+        personCount: 0,
+        descendantPersonCount: 2,
+      })
+      expect(result.get(456)).toMatchObject({ recordCount: 0, descendantRecordCount: 0 })
+    })
+
     it('skips the request for an empty id list', async () => {
       const result = await fetchConceptRecordCounts('TEST', [])
 
