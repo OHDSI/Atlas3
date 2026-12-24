@@ -20,7 +20,7 @@ import { logger } from '@/utils/logger'
 import { httpGet, httpPost, httpPostRead, httpPut, httpDelete } from '@/services/http-client'
 import { ApiError } from '@/services/api-error'
 import { getConceptsByIds } from '@/services/concept-search.service'
-import { getSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import { useAuthStore } from '@/stores/auth'
 import { parseConceptSetObject } from '@/components/concepts/concept-set-import'
 
@@ -32,9 +32,9 @@ import { parseConceptSetObject } from '@/components/concepts/concept-set-import'
 async function resolveSourceKey(): Promise<string> {
   try {
     const { useWebAPIStore } = await import('@/stores/webapi')
-    return useWebAPIStore().getValidVocabularySource() || getSourceKey()
+    return conceptVocabularyKey(useWebAPIStore(), '')
   } catch {
-    return getSourceKey()
+    return ''
   }
 }
 
@@ -65,7 +65,7 @@ function isMissingConceptsError(error: unknown): boolean {
 async function getItemsTolerant(id: number | string, sourceKey: string): Promise<ConceptSetItem[]> {
   const repositoryItems = await httpGet<ConceptSetAPIRepositoryItem[]>(`/conceptset/${id}/items`)
   const conceptIds = [...new Set(repositoryItems.map(item => item.conceptId))]
-  const concepts = await getConceptsByIds(sourceKey, conceptIds)
+  const concepts = sourceKey ? await getConceptsByIds(sourceKey, conceptIds) : []
   const byId = new Map(concepts.map(concept => [concept.conceptId, concept]))
 
   return repositoryItems.map(item => {
@@ -96,7 +96,9 @@ async function getExpressionOrNull(
   sourceKey: string
 ): Promise<ConceptSetAPIExpression | null> {
   try {
-    return await httpGet<ConceptSetAPIExpression>(`/conceptset/${id}/expression/${sourceKey}`)
+    // Without a readable source, WebAPI resolves the expression with its priority vocabulary.
+    const path = `/conceptset/${id}/expression`
+    return await httpGet<ConceptSetAPIExpression>(sourceKey ? `${path}/${sourceKey}` : path)
   } catch (error) {
     if (isMissingConceptsError(error)) return null
     throw error

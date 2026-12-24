@@ -912,7 +912,7 @@ import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import { getVersions as getConceptSetVersions } from '@/services/concept-set-versions.service'
 import { getConceptsByIds, getConceptsBySourceCodes, getStandardConceptMappings } from '@/services/concept-search.service'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import {
   parsePastedIds,
   parsePastedSourceCodes,
@@ -1152,11 +1152,7 @@ const expressionFilename = computed(() => {
 const injectedSourceKey = inject<{ value: string }>('sourceKey', { value: '' })
 
 const sourceKey = computed<string>(
-  () =>
-    injectedSourceKey.value ||
-    webapiStore.getValidVocabularySource() ||
-    getDefaultSourceKey() ||
-    '',
+  () => injectedSourceKey.value || conceptVocabularyKey(webapiStore),
 )
 
 const showOptimizeDialog = ref(false)
@@ -1686,6 +1682,7 @@ async function resolvePastedIds() {
     // endpoint rather than N individual GETs. The endpoint only returns rows
     // for IDs it can resolve, so anything missing from the response is
     // reported as unresolved.
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
     const concepts = await getConceptsByIds(sourceKey.value, ids)
     const found = new Set(concepts.map(c => c.conceptId))
     pasteResolved.value = concepts
@@ -1753,6 +1750,7 @@ async function loadSourceCodeMappings(concepts: Concept[]) {
   const request = sourceCodeMappingsRequest
   sourceCodeMappingsLoading.value = true
   try {
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
     const mappings = await getStandardConceptMappings(
       sourceKey.value,
       concepts.map(concept => concept.conceptId)
@@ -1780,6 +1778,7 @@ async function resolvePastedSourceCodes() {
 
   sourceCodeResolving.value = true
   try {
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
     const concepts = await getConceptsBySourceCodes(sourceKey.value, codes)
     // The vocabulary stores a canonical code that can differ from the typed one
     // only in case/whitespace (matching is commonly case-insensitive), so compare

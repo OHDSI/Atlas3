@@ -269,7 +269,7 @@ import { AtlasButton, AtlasChip, AtlasDataTable, AtlasIcon, AtlasPagination, Atl
 import { computed, ref, getCurrentInstance } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import type { Concept } from '@/models/concept-set.types'
 import { isInvalidConcept } from '@/utils/api-mappers'
 import { withoutDisabledPersonCounts } from '@/utils/person-counts'
@@ -325,7 +325,7 @@ const props = withDefaults(defineProps<Props>(), {
 // configured default. Without this fallback the row link silently
 // disappears when a parent forgets to pass `:source-key`.
 const resolvedSourceKey = computed(
-  () => props.sourceKey || webapiStore.getValidVocabularySource() || getDefaultSourceKey() || '',
+  () => props.sourceKey || conceptVocabularyKey(webapiStore),
 )
 
 const emit = defineEmits<{
