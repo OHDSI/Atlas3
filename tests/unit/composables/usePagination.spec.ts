@@ -41,8 +41,8 @@ describe('usePagination', () => {
       const pagination = usePagination(totalItems)
 
       expect(pagination.page.value).toBe(1)
-      expect(pagination.itemsPerPage.value).toBe(60)
-      expect(pagination.itemsPerPageOptions).toEqual([60, 120, 240])
+      expect(pagination.itemsPerPage.value).toBe(25)
+      expect(pagination.itemsPerPageOptions).toEqual([10, 25, 50, 100, -1])
     })
 
     it('should initialize from URL query params', () => {
@@ -74,7 +74,7 @@ describe('usePagination', () => {
       const totalItems = ref(250)
       const pagination = usePagination(totalItems)
 
-      expect(pagination.totalPages.value).toBe(5) // 250 / 60 = 4.17 -> ceil = 5
+      expect(pagination.totalPages.value).toBe(10)
     })
 
     it('should update totalPages when itemsPerPage changes', () => {
@@ -99,9 +99,9 @@ describe('usePagination', () => {
       const totalItems = ref(100)
       const pagination = usePagination(totalItems)
 
-      expect(pagination.canGoNext.value).toBe(true) // 2 pages total
+      expect(pagination.canGoNext.value).toBe(true) // 4 pages total
 
-      pagination.setPage(2)
+      pagination.setPage(4)
       expect(pagination.canGoNext.value).toBe(false)
     })
 
@@ -109,13 +109,23 @@ describe('usePagination', () => {
       const totalItems = ref(250)
       const pagination = usePagination(totalItems)
 
-      expect(pagination.rangeDisplay.value).toBe('1-60 of 250')
+      expect(pagination.rangeDisplay.value).toBe('1-25 of 250')
 
       pagination.setPage(2)
-      expect(pagination.rangeDisplay.value).toBe('61-120 of 250')
+      expect(pagination.rangeDisplay.value).toBe('26-50 of 250')
 
-      pagination.setPage(5)
-      expect(pagination.rangeDisplay.value).toBe('241-250 of 250')
+      pagination.setPage(10)
+      expect(pagination.rangeDisplay.value).toBe('226-250 of 250')
+    })
+
+    it('treats All as one complete page', () => {
+      const pagination = usePagination(ref(127))
+      pagination.setPage(3)
+      pagination.setItemsPerPage(-1)
+      expect(pagination.page.value).toBe(1)
+      expect(pagination.totalPages.value).toBe(1)
+      expect(pagination.rangeDisplay.value).toBe('1-127 of 127')
+      expect(pagination.canGoNext.value).toBe(false)
     })
 
     it('should handle empty results in rangeDisplay', () => {
@@ -139,9 +149,9 @@ describe('usePagination', () => {
       const totalItems = ref(100)
       const pagination = usePagination(totalItems)
 
-      pagination.setPage(2) // Last page
+      pagination.setPage(4) // Last page
       pagination.nextPage()
-      expect(pagination.page.value).toBe(2)
+      expect(pagination.page.value).toBe(4)
     })
 
     it('should navigate to previous page', () => {

@@ -1,3 +1,4 @@
+import { pageItems } from '@/utils/page-items'
 import { ref, computed } from 'vue'
 import { listIncidenceRates } from '@/services/incidence-rate.service'
 import type { IncidenceRate } from '@/models/incidence-rate.types'
@@ -90,8 +91,7 @@ export function useIncidenceRates() {
   })
   const totalPages = computed(() => Math.max(1, Math.ceil(totalItems.value / itemsPerPage.value)))
   const paginatedIncidenceRates = computed(() => {
-    const start = page.value * itemsPerPage.value
-    return filteredIncidenceRates.value.slice(start, start + itemsPerPage.value)
+    return pageItems(filteredIncidenceRates.value, page.value + 1, itemsPerPage.value)
   })
 
   function clearFilters() {

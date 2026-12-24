@@ -192,7 +192,7 @@ describe('CharacterizationsView', () => {
       modifiedDate: 0,
     }))
     vi.mocked(listCharacterizations).mockResolvedValue(success(characterizations))
-    mounted = await mountView('/characterizations?page=2')
+    mounted = await mountView('/characterizations?page=2&perPage=60')
 
     expect(mounted.wrapper.text()).toContain('Characterization 061')
 

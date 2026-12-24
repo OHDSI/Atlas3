@@ -97,24 +97,16 @@
     </AnalysisDataTable>
 
     <template
-      v-if="!loading && totalItems > itemsPerPage"
+      v-if="!loading && totalItems > 0"
       #pagination
     >
-      <AtlasButton
-        variant="ghost"
-        :disabled="!canGoPrevious"
-        @click="previousPage"
-      >
-        {{ t('datatable.language.paginate.previous') }}
-      </AtlasButton>
-      <span class="feature-analyses-view__range">{{ rangeDisplay }}</span>
-      <AtlasButton
-        variant="ghost"
-        :disabled="!canGoNext"
-        @click="nextPage"
-      >
-        {{ t('configuration.userImport.wizard.buttons.next') }}
-      </AtlasButton>
+      <ListPagination
+        :page="page"
+        :items-per-page="itemsPerPage"
+        :total-items="totalItems"
+        @update:page="setPage"
+        @update:items-per-page="setItemsPerPage"
+      />
     </template>
   </AnalysisListLayout>
 
@@ -179,6 +171,7 @@
 </template>
 
 <script setup lang="ts">
+import { pageItems } from '@/utils/page-items'
 import {
   AtlasAlert,
   AtlasButton,
@@ -201,6 +194,7 @@ import { useEntityAccessFor } from '@/composables/useEntityAccess'
 import { logger } from '@/utils/logger'
 import type { FeatureAnalysisListItem, FeatureAnalysisType } from '@/models/feature-analysis.types'
 import AnalysisListLayout from '@/components/analysis/AnalysisListLayout.vue'
+import ListPagination from '@/components/shared/ListPagination.vue'
 import AnalysisDataTable from '@/components/analysis/AnalysisDataTable.vue'
 import { useConceptFacets } from '@/composables/useConceptFacets'
 import {
@@ -229,10 +223,8 @@ const {
   error,
   page,
   itemsPerPage,
-  canGoPrevious,
-  canGoNext,
-  nextPage,
-  previousPage,
+  setPage,
+  setItemsPerPage,
   refresh,
 } = useFeatureAnalyses()
 
@@ -288,17 +280,7 @@ const sortedFeatureAnalyses = computed(() => {
 })
 
 const paginatedFeatureAnalyses = computed<FeatureAnalysisListItem[]>(() => {
-  const start = (page.value - 1) * itemsPerPage.value
-  return sortedFeatureAnalyses.value.slice(start, start + itemsPerPage.value)
-})
-
-// Mirrors usePagination's own range string, over the filtered total rather
-// than the store's, so the count under the table matches the rows above it.
-const rangeDisplay = computed<string>(() => {
-  if (totalItems.value === 0) return '0-0 of 0'
-  const start = (page.value - 1) * itemsPerPage.value + 1
-  const end = Math.min(page.value * itemsPerPage.value, totalItems.value)
-  return `${start}-${end} of ${totalItems.value}`
+  return pageItems(sortedFeatureAnalyses.value, page.value, itemsPerPage.value)
 })
 
 const headers = computed(() => [
@@ -432,11 +414,4 @@ onMounted(() => {
   min-width: 0;
   max-width: 640px;
 }
-
-.feature-analyses-view__range {
-  font-size: 0.875rem;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  padding: 0 12px;
-}
-
 </style>

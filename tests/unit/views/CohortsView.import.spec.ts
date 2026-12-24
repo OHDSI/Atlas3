@@ -86,9 +86,9 @@ vi.mock('@/components/cohort/CohortTable.vue', () => ({
   }
 }))
 
-vi.mock('@/components/cohort/CohortPagination.vue', () => ({
+vi.mock('@/components/shared/ListPagination.vue', () => ({
   default: {
-    name: 'CohortPagination',
+    name: 'ListPagination',
     template: '<div class="cohort-pagination-mock"></div>',
     props: ['page', 'itemsPerPage', 'itemsPerPageOptions', 'totalItems', 'canGoPrevious', 'canGoNext', 'rangeDisplay']
   }

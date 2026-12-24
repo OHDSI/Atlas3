@@ -12,7 +12,7 @@ interface UsePaginationOptions {
 }
 
 export function usePagination(totalItems: Ref<number>, options: UsePaginationOptions = {}) {
-  const { defaultItemsPerPage = 60, itemsPerPageOptions = [60, 120, 240] } = options
+  const { defaultItemsPerPage = 25, itemsPerPageOptions = [10, 25, 50, 100, -1] } = options
 
   const router = useRouter()
   const route = useRoute()
@@ -25,6 +25,7 @@ export function usePagination(totalItems: Ref<number>, options: UsePaginationOpt
    * Total number of pages
    */
   const totalPages = computed(() => {
+    if (itemsPerPage.value === -1) return 1
     return Math.ceil(totalItems.value / itemsPerPage.value)
   })
 
@@ -50,6 +51,7 @@ export function usePagination(totalItems: Ref<number>, options: UsePaginationOpt
       return '0-0 of 0'
     }
 
+    if (itemsPerPage.value === -1) return `1-${totalItems.value} of ${totalItems.value}`
     const start = (page.value - 1) * itemsPerPage.value + 1
     const end = Math.min(page.value * itemsPerPage.value, totalItems.value)
     return `${start}-${end} of ${totalItems.value}`
@@ -78,6 +80,7 @@ export function usePagination(totalItems: Ref<number>, options: UsePaginationOpt
    */
   function setPage(newPage: number) {
     const validPage = Math.max(1, Math.min(newPage, totalPages.value))
+    if (validPage === page.value) return
     page.value = validPage
     updateURL()
     scrollToTop()
@@ -118,9 +121,9 @@ export function usePagination(totalItems: Ref<number>, options: UsePaginationOpt
    * Reset pagination when total items changes significantly
    * (e.g., search filters results)
    */
-  watch(totalItems, newTotal => {
+  watch(totalItems, () => {
     // If current page is beyond new total pages, reset to page 1
-    const newTotalPages = Math.ceil(newTotal / itemsPerPage.value)
+    const newTotalPages = totalPages.value
     if (page.value > newTotalPages && newTotalPages > 0) {
       page.value = 1
       updateURL()

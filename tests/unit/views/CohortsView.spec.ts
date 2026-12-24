@@ -85,9 +85,9 @@ vi.mock('@/components/cohort/CohortTable.vue', () => ({
   }
 }))
 
-vi.mock('@/components/cohort/CohortPagination.vue', () => ({
+vi.mock('@/components/shared/ListPagination.vue', () => ({
   default: {
-    name: 'CohortPagination',
+    name: 'ListPagination',
     template: '<div class="cohort-pagination-mock"></div>',
     props: ['page', 'itemsPerPage', 'itemsPerPageOptions', 'totalItems', 'canGoPrevious', 'canGoNext', 'rangeDisplay']
   }
@@ -376,7 +376,7 @@ describe('CohortsView.vue', () => {
       expect(table.exists()).toBe(true)
     })
 
-    it('should render CohortPagination when cohorts exist', () => {
+    it('should render ListPagination when cohorts exist', () => {
       mockLoading.value = false
       mockError.value = null
 
@@ -386,7 +386,7 @@ describe('CohortsView.vue', () => {
         }
       })
 
-      const pagination = wrapper.findComponent({ name: 'CohortPagination' })
+      const pagination = wrapper.findComponent({ name: 'ListPagination' })
       expect(pagination.exists()).toBe(true)
     })
 
