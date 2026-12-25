@@ -53,12 +53,14 @@ const defaultAggregate: FeatureAnalysisAggregate = {
 function mountEditor(
   design: FeatureAnalysisDistributionItem[] = [],
   conceptSets: ConceptSet[] = [],
-  aggregates: FeatureAnalysisAggregate[] = [defaultAggregate]
+  aggregates: FeatureAnalysisAggregate[] = [defaultAggregate],
+  errorHandler?: (error: unknown) => void
 ) {
   return mount(FeatureAnalysisDistributionEditor, {
     props: { design, conceptSets, aggregates },
     global: {
       plugins: [vuetify],
+      config: { errorHandler },
       stubs: {
         AtlasMenu: {
           name: 'AtlasMenu',
@@ -117,7 +119,7 @@ describe('FeatureAnalysisDistributionEditor', () => {
     const design: FeatureAnalysisDistributionItem[] = []
     const wrapper = mountEditor(design)
 
-    await wrapper.findAll('.stub-list-item')[0].trigger('click')
+    await wrapper.findAll('.stub-list-item')[0]!.trigger('click')
     expect(design).toHaveLength(1)
     expect(design[0].criteriaType).toBe('WindowedCriteria')
     expect(design[0].aggregate).toEqual(defaultAggregate)
@@ -145,7 +147,15 @@ describe('FeatureAnalysisDistributionEditor', () => {
       {
         id: 9,
         name: 'Edited set',
-        expression: { items: [] },
+        expression: { items: [{
+          concept: {
+            CONCEPT_ID: 42, CONCEPT_NAME: 'Example', CONCEPT_CODE: 'A',
+            DOMAIN_ID: 'Drug', VOCABULARY_ID: 'RxNorm', CONCEPT_CLASS_ID: 'Ingredient',
+            STANDARD_CONCEPT: 'S', INVALID_REASON: null,
+            STANDARD_CONCEPT_CAPTION: 'Standard', INVALID_REASON_CAPTION: 'Valid',
+          },
+          isExcluded: true, includeDescendants: true, includeMapped: true,
+        }, { concept: null }] },
       },
     ]
     const wrapper = mountEditor(design, conceptSets)
@@ -158,10 +168,26 @@ describe('FeatureAnalysisDistributionEditor', () => {
       expect.objectContaining({
         id: 9,
         name: 'Edited set',
+        items: [{
+          conceptId: 42, conceptName: 'Example', conceptCode: 'A',
+          domainId: 'Drug', vocabularyId: 'RxNorm', conceptClassId: 'Ingredient',
+          standardConcept: 'S', invalidReason: null,
+          isExcluded: true, includeDescendants: true, includeMapped: true,
+        }, {
+          conceptId: 0, conceptName: '', conceptCode: '', domainId: '',
+          vocabularyId: '', conceptClassId: '', standardConcept: null, invalidReason: null,
+          isExcluded: false, includeDescendants: false, includeMapped: false,
+        }],
       })
     )
     expect(conceptSetsStoreMock.editorOpen.value).toBe(true)
 
+    const editor = wrapper.getComponent({ name: 'ConceptSetEditor' })
+    editor.vm.$emit('apply', { id: 9, name: 'Renamed' })
+    expect(conceptSets).toEqual([{ id: 9, name: 'Renamed', expression: { items: [] } }])
+
+    await wrapper.get('[data-testid="concept-set-create"]').trigger('click')
+    expect(conceptSetsStoreMock.openCreateEditor).toHaveBeenCalledOnce()
     await wrapper.get('[data-testid="concept-set-editor-apply"]').trigger('click')
     await flushPromises()
 
@@ -197,5 +223,32 @@ describe('FeatureAnalysisDistributionEditor', () => {
 
     expect(design).toHaveLength(1)
     expect(design[0].name).toBe('B')
+  })
+
+  it('backfills only windowed rows when aggregates arrive after the design', async () => {
+    const design: FeatureAnalysisDistributionItem[] = []
+    const wrapper = mountEditor(design, [], [])
+    await wrapper.findAll('.stub-list-item')[0]!.trigger('click')
+    await wrapper.findAll('.stub-list-item').at(-1)!.trigger('click')
+    expect(design.map(row => row.aggregate)).toEqual([undefined, undefined])
+    await wrapper.setProps({ aggregates: [defaultAggregate] })
+    expect(design.map(row => row.aggregate)).toEqual([defaultAggregate, undefined])
+    expect(design[0]!.aggregate).not.toBe(defaultAggregate)
+    wrapper.unmount()
+  })
+
+  it('ignores an empty target and reports a stale reference without opening the editor', () => {
+    const design: FeatureAnalysisDistributionItem[] = [
+      { name: 'A', criteriaType: 'DemographicCriteria', expression: {} },
+    ]
+    const errors = vi.fn()
+    const wrapper = mountEditor(design, [], [], errors)
+    const row = wrapper.getComponent({ name: 'DemographicCriteria' })
+    row.vm.$emit('edit-concept-set', { targetRef: { value: null } })
+    expect(errors).not.toHaveBeenCalled()
+    row.vm.$emit('edit-concept-set', { targetRef: { value: 12 } })
+    expect(errors.mock.calls[0]?.[0]).toEqual(new Error('Feature analysis concept set 12 was not found in localConceptSets'))
+    expect(conceptSetsStoreMock.openEmbeddedEditor).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 })
