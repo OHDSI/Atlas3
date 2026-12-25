@@ -218,9 +218,9 @@
               {{ t('common.close') }}
             </AtlasButton>
 
-            <DisabledReasonTooltip :reason="isPreviewing ? '' : saveDisabledReason">
+            <DisabledReasonTooltip :reason="isPreviewing && canWrite ? '' : saveDisabledReason">
               <AtlasButton
-                :disabled="isPreviewing ? loading : !formValid || loading || !canSubmit"
+                :disabled="loading || (isPreviewing ? !canWrite : !formValid || !canSubmit)"
                 :loading="loading"
                 data-testid="cs-editor-primary-btn"
                 @click="embedded ? onApply() : isPreviewing ? requestSavePreviewAsCurrent() : onSave()"
@@ -507,6 +507,7 @@
       </AtlasButton>
       <AtlasButton
         :loading="loading"
+        :disabled="!canWrite || loading"
         @click="onSavePreviewAsCurrent"
       >
         {{ t('common.save').value }}
@@ -1408,7 +1409,7 @@ watch(
 // ============================================================================
 
 async function onSave() {
-  if (loading.value || !formValid.value || isPreviewing.value) return
+  if (loading.value || !formValid.value || !canSubmit.value) return
   const submittedRevision = editRevision
   const original = store.currentSet
 
@@ -1481,10 +1482,12 @@ async function onSave() {
 }
 
 function requestSavePreviewAsCurrent() {
+  if (!canWrite.value) return
   showSavePreviewConfirm.value = true
 }
 
 async function onSavePreviewAsCurrent() {
+  if (loading.value || !canWrite.value || !isPreviewing.value) return
   loading.value = true
   try {
     const saved = await store.savePreviewAsCurrent()
