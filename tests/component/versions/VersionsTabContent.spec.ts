@@ -99,6 +99,7 @@ const VersionCommentDialogStub = defineComponent({
       default: null,
     },
   },
+  emits: ['saved', 'update:modelValue'],
   template: '<div data-testid="comment-dialog" />',
 })
 
@@ -219,11 +220,18 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     await flushAsync()
 
     expect(mockPush).toHaveBeenCalledWith({ path: '/pathway-analysis/42/version/4' })
-    expect(wrapper.findComponent(VersionCommentDialogStub).props('modelValue')).toBe(true)
-    expect(wrapper.findComponent(VersionCommentDialogStub).props('version')).toMatchObject({ version: 4 })
+    const dialog = wrapper.getComponent(VersionCommentDialogStub)
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(dialog.props('version')).toMatchObject({ version: 4 })
+    dialog.vm.$emit('update:modelValue', false)
+    await flushAsync()
+    expect(dialog.props('modelValue')).toBe(false)
   })
 
-  it('optimistically updates a saved version comment and shows feedback', async () => {
+  it.each([
+    ['Updated comment', 'Updated comment'],
+    [undefined, null],
+  ])('updates the list when the saved comment is %s and dismisses feedback', async (comment, expected) => {
     getPathwayVersions.mockResolvedValueOnce([{
       version: 4,
       assetId: 42,
@@ -237,11 +245,16 @@ describe('VersionsTabContent handleCopy dispatch', () => {
       global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: VersionCommentDialogStub, AtlasDialog: true, AtlasSnackbar: true, AtlasButton: true } },
     })
     await flushAsync()
-    wrapper.findComponent(VersionCommentDialogStub).vm.$emit('saved', { version: 4, comment: 'Updated comment' })
+    wrapper.findComponent(VersionCommentDialogStub).vm.$emit('saved', { version: 4, comment })
     await flushAsync()
 
-    expect(wrapper.findComponent(VersionsTableStub).props('filteredVersions')).toContainEqual(expect.objectContaining({ version: 4, comment: 'Updated comment' }))
-    expect(wrapper.findComponent({ name: 'AtlasSnackbar' }).props('severity')).toBe('success')
+    expect(wrapper.findComponent(VersionsTableStub).props('filteredVersions')).toContainEqual(expect.objectContaining({ version: 4, comment: expected }))
+    const snackbar = wrapper.getComponent({ name: 'AtlasSnackbar' })
+    expect(snackbar.props('severity')).toBe('success')
+    expect(snackbar.props('modelValue')).toBe(true)
+    snackbar.vm.$emit('update:modelValue', false)
+    await flushAsync()
+    expect(snackbar.props('modelValue')).toBe(false)
   })
 
   it('does not navigate when the user rejects an unsaved-change warning', async () => {
@@ -258,6 +271,30 @@ describe('VersionsTabContent handleCopy dispatch', () => {
 
     expect(mockPush).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
+  })
+
+  it('leaves the preview intact when the user cancels a copy with unsaved changes', async () => {
+    const config = makeConfig('ir')
+    config.isDirty.value = true
+    config.previewVersion.value = { version: 5, assetId: 42, createdDate: 0, archived: false }
+    config.clearPreview = vi.fn()
+    vi.stubGlobal('confirm', vi.fn(() => false))
+    try {
+      const wrapper = mount(VersionsTabContent, {
+        props: { config },
+        global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasDialog: true, AtlasSnackbar: true, AtlasButton: true } },
+      })
+      await flushAsync()
+      wrapper.getComponent(VersionsTableStub).vm.$emit('copy', 5)
+      await flushAsync()
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(copyIR).not.toHaveBeenCalled()
+      expect(config.clearPreview).not.toHaveBeenCalled()
+      expect(config.previewVersion.value?.version).toBe(5)
+      expect(mockPush).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('shows an error snackbar when copying a version fails', async () => {
