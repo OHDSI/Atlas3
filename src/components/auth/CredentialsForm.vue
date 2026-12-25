@@ -1,5 +1,5 @@
 <template>
-  <v-form
+  <AtlasForm
     ref="formRef"
     class="credentials-form"
     @submit.prevent="handleSubmit"
@@ -42,12 +42,12 @@
     >
       {{ t('components.userBar.signin') }}
     </AtlasButton>
-  </v-form>
+  </AtlasForm>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { AtlasButton, AtlasTextField } from '@/components/ui'
+import { AtlasForm, AtlasButton, AtlasTextField } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import type { AuthProvider, LoginCredentials } from '@/models/auth.types'
 

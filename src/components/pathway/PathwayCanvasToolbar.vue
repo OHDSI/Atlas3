@@ -37,7 +37,7 @@
 
     <AtlasSpacer />
 
-    <v-btn-toggle
+    <AtlasButtonToggle
       :model-value="mode"
       mandatory
       density="compact"
@@ -61,12 +61,12 @@
       >
         {{ t('pathway.results.tabular') }}
       </AtlasButton>
-    </v-btn-toggle>
+    </AtlasButtonToggle>
   </div>
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasChip, AtlasSpacer } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton, AtlasChip, AtlasSpacer } from '@/components/ui'
 import { computed } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 

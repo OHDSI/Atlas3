@@ -1,5 +1,5 @@
 <template>
-  <v-form
+  <AtlasForm
     ref="formRef"
     v-model="formValid"
     @submit.prevent="handleSubmit"
@@ -148,11 +148,11 @@
     >
       {{ errorMessage }}
     </AtlasAlert>
-  </v-form>
+  </AtlasForm>
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasCheckbox, AtlasIcon, AtlasSelect, AtlasTextField } from '@/components/ui'
+import { AtlasForm, AtlasAlert, AtlasButton, AtlasCheckbox, AtlasIcon, AtlasSelect, AtlasTextField } from '@/components/ui'
 import { ref, computed } from 'vue'
 import { tagSchema, type Tag as ConfigTag, type TagGroup } from '@/models/config.types'
 import type { Tag } from '@/models/cohort.types'

@@ -8,7 +8,7 @@
     @back="handleBack"
   >
     <template #actions>
-      <v-btn-toggle
+      <AtlasButtonToggle
         :model-value="mode"
         density="compact"
         variant="outlined"
@@ -36,7 +36,7 @@
           </AtlasIcon>
           {{ t('pathway.results.tabular') }}
         </AtlasButton>
-      </v-btn-toggle>
+      </AtlasButtonToggle>
     </template>
 
     <div
@@ -72,7 +72,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasIcon } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton, AtlasIcon } from '@/components/ui'
 import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePathwayResults } from '@/composables/usePathwayResults'

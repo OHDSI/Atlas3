@@ -7,7 +7,7 @@
     persistent
     @close="handleClose"
   >
-    <v-form
+    <AtlasForm
       ref="formRef"
       @submit.prevent="handleSave"
     >
@@ -32,7 +32,7 @@
       >
         {{ error }}
       </AtlasAlert>
-    </v-form>
+    </AtlasForm>
     <template #actions>
       <AtlasButton
         variant="ghost"
@@ -52,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/components/ui'
+import { AtlasForm, AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { logger } from '@/utils/logger'

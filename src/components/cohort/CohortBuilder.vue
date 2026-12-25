@@ -1927,41 +1927,6 @@ defineExpose({
   background: rgb(var(--v-theme-surface-variant));
   color: rgb(var(--v-theme-on-surface-variant));
 }
-
-/* ============================================================
- * Lighter v-btn-toggle styling — drop the heavy outlined frame
- * and use a tonal pill treatment for the active state.
- * ============================================================ */
-.section-controls :deep(.v-btn-toggle) {
-  border-radius: 999px;
-  background: rgb(var(--v-theme-surface-variant));
-  padding: 2px;
-  height: 30px;
-  overflow: hidden;
-}
-
-.section-controls :deep(.v-btn-toggle .v-btn) {
-  border-radius: 999px !important;
-  border: 0 !important;
-  min-width: 0;
-  padding: 0 12px;
-  height: 26px !important;
-  background: transparent !important;
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-.section-controls :deep(.v-btn-toggle .v-btn:hover:not(.v-btn--active)) {
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.section-controls :deep(.v-btn-toggle .v-btn--active) {
-  background: rgb(var(--v-theme-surface)) !important;
-  color: rgb(var(--v-theme-primary)) !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-}
-
 .section-obs-period {
   flex: 1;
   display: flex;

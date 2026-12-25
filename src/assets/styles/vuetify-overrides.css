@@ -61,28 +61,6 @@
   height: 3px;
 }
 
-/* Segmented buttons — v-btn-toggle children should NOT carry the global
- * rounded-lg default (which makes them look like separate floating
- * buttons). The toggle wrapper sets the outer radius; the children
- * are flat internally and inherit corner rounding on their outer
- * sides. !important is required because Vuetify's .rounded-lg atomic
- * utility uses !important itself. */
-.v-btn-toggle {
-  border-radius: 8px;
-  overflow: hidden;
-}
-.v-btn-toggle > .v-btn {
-  border-radius: 0 !important;
-}
-.v-btn-toggle > .v-btn:first-child {
-  border-top-left-radius: 8px !important;
-  border-bottom-left-radius: 8px !important;
-}
-.v-btn-toggle > .v-btn:last-child {
-  border-top-right-radius: 8px !important;
-  border-bottom-right-radius: 8px !important;
-}
-
 /* Vuetify's .text-grey-darken-1 utility (#757575, !important) only clears
  * 3.92:1 against the dark surface — below the 4.5:1 text floor. Global
  * because scoped component styles can't reach a utility class used across

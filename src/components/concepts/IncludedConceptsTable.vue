@@ -110,7 +110,8 @@
       >
         <template #header.select>
           <div data-testid="included-concepts-select-all">
-            <v-checkbox-btn
+            <AtlasCheckbox
+              standalone
               :model-value="allVisibleSelected"
               :indeterminate="someVisibleSelected && !allVisibleSelected"
               :aria-label="t('components.conceptTable.selectAllConcepts').value"
@@ -123,7 +124,8 @@
 
         <template #item.select="{ item }">
           <div :data-testid="`included-concepts-row-checkbox-${(item as Concept).conceptId}`">
-            <v-checkbox-btn
+            <AtlasCheckbox
+              standalone
               :model-value="selectedSet.has((item as Concept).conceptId)"
               :aria-label="(item as Concept).conceptName"
               density="compact"
@@ -259,7 +261,7 @@
 import { ref, computed, toRef } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { Concept, ConceptAddFlags } from '@/models/concept-set.types'
-import {
+import { AtlasCheckbox,
   AtlasAlert,
   AtlasButton,
   AtlasCard,

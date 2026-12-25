@@ -21,9 +21,10 @@
     >
       <div class="concept-column-chooser__menu">
         <span class="text-eyebrow">{{ t('common.columns').value }}</span>
-        <v-checkbox-btn
+        <AtlasCheckbox
           v-for="column in optionalColumns"
           :key="column.key"
+          standalone
           :model-value="preferencesStore.visibleColumnKeys.includes(column.key)"
           :label="column.title"
           density="compact"
@@ -37,7 +38,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasButton, AtlasCard, AtlasMenu } from '@/components/ui'
+import { AtlasCheckbox, AtlasButton, AtlasCard, AtlasMenu } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import { useConceptTablePreferencesStore } from '@/stores/concept-table-preferences'
 import { withoutDisabledPersonCounts } from '@/utils/person-counts'

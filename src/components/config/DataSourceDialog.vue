@@ -9,7 +9,7 @@
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <template #default>
-      <v-form
+      <AtlasForm
         ref="formRef"
         v-model="isFormValid"
         @submit.prevent="handleSave"
@@ -138,10 +138,9 @@
                 cols="12"
                 md="6"
               >
-                <v-file-input
+                <AtlasFileInput
                   v-model="keytabFile"
                   :label="tv('configuration.viewEdit.krb.keytab.label')"
-                  variant="outlined"
                   density="comfortable"
                   prepend-icon=""
                   prepend-inner-icon="mdi-file-key"
@@ -161,10 +160,9 @@
 
             <AtlasRow>
               <AtlasCol cols="12">
-                <v-file-input
+                <AtlasFileInput
                   v-model="keyfile"
                   :label="tv('configuration.viewEdit.bigQuery.password.label')"
-                  variant="outlined"
                   density="comfortable"
                   prepend-icon=""
                   prepend-inner-icon="mdi-file-key"
@@ -225,7 +223,7 @@
             hide-details
           />
         </div>
-      </v-form>
+      </AtlasForm>
     </template>
     <template #actions>
       <AtlasButton
@@ -278,7 +276,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasCheckbox, AtlasCol, AtlasDialog, AtlasRadio, AtlasRadioGroup, AtlasRow, AtlasSelect, AtlasTextField } from '@/components/ui'
+import { AtlasFileInput, AtlasForm, AtlasButton, AtlasCheckbox, AtlasCol, AtlasDialog, AtlasRadio, AtlasRadioGroup, AtlasRow, AtlasSelect, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch, reactive } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import {

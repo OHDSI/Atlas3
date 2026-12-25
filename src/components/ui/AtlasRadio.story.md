@@ -10,6 +10,7 @@ Single radio option wrapping Vuetify's VRadio. Use inside an AtlasRadioGroup (or
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
+| `standalone` | `boolean` | `false` | Render an independent native radio for a table cell. Supply `aria-label`, `:checked` and `@change`. |
 | `value` | `string \| number` | — | The value this option represents (required). |
 | `label` | `string` | — | Option label text. |
 | `disabled` | `boolean` | `false` | Disables this option. |
