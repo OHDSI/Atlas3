@@ -1,3 +1,4 @@
+import { ConceptSetCreateError } from '@/services/concept-set-create-error'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import type {
@@ -231,6 +232,34 @@ describe('concept-sets store behaviors', () => {
   })
 
   describe('create / update / copy / remove', () => {
+    it('retains the created id and live rows on a partial save', async () => {
+      const store = useConceptSetsStore()
+      store.openCreateEditor()
+      const draft = store.currentSet!
+      const reply = deferred<ConceptSet>()
+      vi.mocked(createConceptSet).mockReturnValueOnce(reply.promise)
+      const pending = store.create({ name: 'Submitted', items: draft.items })
+      store.addConceptToSet(concept(2))
+      reply.reject(new ConceptSetCreateError(17, new Error('Offline')))
+      expect(await pending).toBeNull()
+      expect(store.error).toBe('Offline')
+      expect(store.currentSet).toBe(draft)
+      expect(draft).toMatchObject({ id: 17, name: 'Submitted', items: [{ conceptId: 2 }] })
+    })
+
+    it('does not adopt a partial save from a different draft', async () => {
+      const store = useConceptSetsStore()
+      store.openCreateEditor()
+      const reply = deferred<ConceptSet>()
+      vi.mocked(createConceptSet).mockReturnValueOnce(reply.promise)
+      const pending = store.create(store.currentSet!)
+      store.openCreateEditor(undefined, 'Other')
+      reply.reject(new ConceptSetCreateError(17, new Error('Offline')))
+      expect(await pending).toBeNull()
+      expect(store.currentSet?.id).toBeUndefined()
+      expect(store.error).toBeNull()
+    })
+
     it.each(['create', 'update'] as const)('save race: %s freezes the submitted flags and retains newer edits', async action => {
       const store = useConceptSetsStore()
       const original = [item(1), item(1, { isExcluded: true })]

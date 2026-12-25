@@ -13,6 +13,7 @@ vi.mock('@/services/http-client', () => ({
 }))
 
 const mockAuthStore = {
+  refreshUser: vi.fn().mockResolvedValue(null),
   executeWithUserRefresh: vi.fn((operation: () => Promise<unknown>) => operation()),
 }
 
@@ -179,6 +180,35 @@ describe('ConceptSetService', () => {
       })
       expect(mockAuthStore.executeWithUserRefresh).toHaveBeenCalled()
       expect(result).not.toBeNull()
+    })
+
+    it('retains the created id and refreshes ownership when the item write fails', async () => {
+      vi.mocked(httpPost).mockResolvedValueOnce({ id: 17 })
+      const cause = new Error('Items rejected')
+      vi.mocked(httpPut).mockRejectedValueOnce(cause)
+      await expect(createConceptSet({ name: 'Set', items: [{ conceptId: 42 }] } as never))
+        .rejects.toMatchObject({ createdId: 17, cause, message: 'Items rejected' })
+      expect(httpPut).toHaveBeenCalledWith('/conceptset/17/items', [expect.objectContaining({ conceptId: 42 })])
+      expect(mockAuthStore.refreshUser).toHaveBeenCalledOnce()
+      expect(httpGet).not.toHaveBeenCalled()
+    })
+
+    it('reports the original item failure even if the permission refresh also fails', async () => {
+      vi.mocked(httpPost).mockResolvedValueOnce({ id: 19 })
+      vi.mocked(httpPut).mockRejectedValueOnce('Item write failed')
+      mockAuthStore.refreshUser.mockRejectedValueOnce(new Error('Refresh failed'))
+      await expect(createConceptSet({ name: 'Set', items: [{ conceptId: 42 }] } as never))
+        .rejects.toMatchObject({ createdId: 19, message: 'Item write failed' })
+    })
+
+    it('retains the created id if refreshing ownership fails', async () => {
+      vi.mocked(httpPost).mockResolvedValueOnce({ id: 18 })
+      mockAuthStore.executeWithUserRefresh.mockImplementationOnce(async operation => {
+        await operation()
+        throw new Error('Refresh failed')
+      })
+      await expect(createConceptSet({ name: 'Set', items: [] }))
+        .rejects.toMatchObject({ createdId: 18, message: 'Refresh failed' })
     })
 
     it('throws on create failure', async () => {
