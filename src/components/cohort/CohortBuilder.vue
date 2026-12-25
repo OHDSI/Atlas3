@@ -325,7 +325,7 @@
 
 <script setup lang="ts">
 import { AtlasAlert, AtlasButton, AtlasDialog, AtlasIcon, AtlasProgressCircular, AtlasSnackbar, AtlasSpacer } from '@/components/ui'
-import { ref, computed, onMounted, onBeforeUnmount, watch, toRef, toRaw } from 'vue'
+import { ref, computed, getCurrentScope, onMounted, onBeforeUnmount, watch, toRef, toRaw } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { logger } from '@/utils/logger'
 import { assignedTags, syncAssetTags } from '@/utils/asset-tags'
@@ -624,8 +624,9 @@ const canSavePermission = computed(() =>
 // was told they had unsaved work with no way to save it (issue #262).
 // Design completeness is not this gate's job: WebAPI validation surfaces it
 // as warnings, and generation refuses an unsaved/invalid design on its own.
+const saving = ref(false)
 const canSave = computed(() => {
-  return cohortName.value.trim().length > 0 && canSavePermission.value
+  return !saving.value && cohortName.value.trim().length > 0 && canSavePermission.value
 })
 
 const saveDisabledReason = computed<string>(() =>
@@ -634,6 +635,7 @@ const saveDisabledReason = computed<string>(() =>
     isNew: cohortId.value === null,
     hasName: cohortName.value.trim().length > 0,
     hasPermission: canSavePermission.value,
+    isSaving: saving.value,
     isPreviewing: isPreviewingVersion.value,
     translate: tv,
   })
@@ -1273,49 +1275,52 @@ function handleConceptSetApplied(set: { id?: number | string; name: string; item
   resolveSelection(finalId)
 }
 
+const editorScope = getCurrentScope()
+
 async function handleSave(): Promise<{ id?: number; name?: string; error?: string }> {
   if (!canSave.value) return { error: saveDisabledReason.value || 'The cohort cannot be saved yet.' }
 
-  const { saveCohortDefinition, isCohortNameTaken } = await import(
-    '@/services/cohort-definition.service'
-  )
-
-  // Deep copy plus the circe fields the sparse editor document leaves unset
-  // (group Type/Count, a range operator alongside a bound). Live state is not
-  // mutated, so the editor stays sparse and the cohort stays undirtied.
-  const expressionForSave = normalizeForCirce(toRaw(expression.value))
-
-  // Hydrate concept set items from API for any sets that lack them
-  if (expressionForSave.ConceptSets) {
-    expressionForSave.ConceptSets = await Promise.all(
-      expressionForSave.ConceptSets.map(async cs => {
-        if (cs.expression?.items) return cs
-        if (typeof cs.id === 'number') {
-          const fullCs = await getConceptSetById(cs.id)
-          if (fullCs?.items) {
-            return { ...cs, expression: { items: fullCs.items.map(convertAtlasItemToCirce) } }
-          }
-        }
-        return cs
-      })
-    )
-  }
-
-  const atlasDefinition = {
-    id: props.id ? Number(props.id) : undefined,
-    name: cohortName.value,
-    description: cohortDescription.value || undefined,
-    expressionType: 'SIMPLE_EXPRESSION',
-    expression: expressionForSave,
-  }
-
+  saving.value = true
+  const document = cohortStore.currentCohort
+  const token = latestLoadToken
+  const isCurrent = () =>
+    editorScope?.active !== false && token === latestLoadToken && cohortStore.currentCohort === document
+  const stale = { error: 'The cohort editor changed during the save.' }
   try {
-    const savedCohortResult = await saveCohortDefinition(atlasDefinition)
+    // Capture the sparse document before any await. Hydration and Circe
+    // normalization are wire-only changes and must not dirty the editor.
+    const submitted = createStateSnapshot()
+    const atlasDefinition = {
+      id: props.id ? Number(props.id) : document?.id,
+      name: cohortName.value,
+      description: cohortDescription.value || undefined,
+      expressionType: 'SIMPLE_EXPRESSION',
+      expression: normalizeForCirce(toRaw(expression.value)),
+    }
+    const { saveCohortDefinition, isCohortNameTaken } = await import(
+      '@/services/cohort-definition.service'
+    )
+    const sets = atlasDefinition.expression.ConceptSets
+    if (sets) {
+      atlasDefinition.expression.ConceptSets = await Promise.all(
+        sets.map(async cs => {
+          if (cs.expression?.items || typeof cs.id !== 'number') return cs
+          const fullCs = await getConceptSetById(cs.id, { rethrow: true })
+          return fullCs?.items
+            ? { ...cs, expression: { items: fullCs.items.map(convertAtlasItemToCirce) } }
+            : cs
+        })
+      )
+    }
 
+    if (!isCurrent()) return stale
+    const savedCohortResult = await saveCohortDefinition(atlasDefinition)
+    if (!isCurrent()) return stale
     if (!savedCohortResult.success) {
       const nameTaken =
         savedCohortResult.error.status === 409 ||
         (await isCohortNameTaken(atlasDefinition.name, atlasDefinition.id))
+      if (!isCurrent()) return stale
       errorMessage.value = nameTaken
         ? tv('cohortDefinitions.nameExists')
         : tv('components.cohortBuilder.saveToServerError')
@@ -1341,10 +1346,15 @@ async function handleSave(): Promise<{ id?: number; name?: string; error?: strin
       description: cohortDescription.value || '',
       tags: cohortTags.value,
     })
-    cohortStore.markClean()
-    cohortStore.clearDraft()
-    loadedSnapshot.value = createStateSnapshot()
+    loadedSnapshot.value = submitted
     markExpressionRevision()
+    if (hasUnsavedChanges.value) {
+      cohortStore.markDirty()
+      cohortStore.saveToDraft()
+    } else {
+      cohortStore.markClean()
+      cohortStore.clearDraft()
+    }
 
     successMessage.value = tv('components.cohortBuilder.saveSuccess')
     showSuccess.value = true
@@ -1354,7 +1364,9 @@ async function handleSave(): Promise<{ id?: number; name?: string; error?: strin
     // Generation panel kept offering "Save cohort to generate", the versions
     // panel stayed disabled, and a second Save created a duplicate cohort.
     // Navigation must never fail the save — the cohort is already persisted.
-    if (!props.id) {
+    // A route change while dirty would trigger the discard guard. The
+    // assigned id is already in the store for the next update.
+    if (!props.id && !hasUnsavedChanges.value) {
       adoptedSavedId.value = String(savedId)
       try {
         await router.replace(`/cohorts/${savedId}`)
@@ -1363,8 +1375,9 @@ async function handleSave(): Promise<{ id?: number; name?: string; error?: strin
         logger.warn('CohortBuilder', 'Saved, but could not open the saved cohort', navErr)
       }
     }
-    return { id: savedCohort.id, name: cohortName.value }
+    return { id: savedCohort.id, name: atlasDefinition.name }
   } catch (error) {
+    if (!isCurrent()) return stale
     logger.error('CohortBuilder', 'Failed to save cohort', error)
     errorMessage.value =
       error instanceof Error
@@ -1372,6 +1385,8 @@ async function handleSave(): Promise<{ id?: number; name?: string; error?: strin
         : tv('components.cohortBuilder.saveError')
     showError.value = true
     return { error: errorMessage.value }
+  } finally {
+    saving.value = false
   }
 }
 

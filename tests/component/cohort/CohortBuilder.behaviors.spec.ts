@@ -120,6 +120,8 @@ const stubs = {
 } as const
 
 interface BuilderVm {
+  hasUnsavedChanges: boolean
+  canSave: boolean
   cohortName: string
   cohortDescription: string
   loadedTags: Tag[]
@@ -1282,6 +1284,99 @@ describe('CohortBuilder behaviors', () => {
   })
 
   describe('saving', () => {
+    it('save race: keeps changes made after submission dirty and recoverable until the next save', async () => {
+      const wrapper = await mountLoaded()
+      const vm = vmOf(wrapper)
+      const store = useCohortStore()
+      const reply = deferred<Awaited<ReturnType<typeof saveCohortDefinition>>>()
+      vi.mocked(saveCohortDefinition).mockReturnValueOnce(reply.promise)
+      await rename(wrapper, 'Submitted')
+      const saving = vm.handleSave()
+      await vi.waitFor(() => expect(saveCohortDefinition).toHaveBeenCalledOnce())
+      await rename(wrapper, 'Later edit')
+      liveExpression().ConceptSets = [{ id: 17, name: 'New set', expression: { items: [] } }]
+      reply.resolve({ success: true, data: { id: 42 } } as never)
+      await saving
+      expect(vm.hasUnsavedChanges).toBe(true)
+      expect(store.isDirty).toBe(true)
+      expect(JSON.parse(sessionStorage.getItem('atlas3_cohort_draft') ?? 'null')?.cohort).toMatchObject({
+        name: 'Later edit', expression: { ConceptSets: [{ id: 17 }] },
+      })
+      vi.mocked(saveCohortDefinition).mockResolvedValueOnce({ success: true, data: { id: 42 } } as never)
+      await vm.handleSave()
+      expect(saveCohortDefinition).toHaveBeenLastCalledWith(expect.objectContaining({
+        id: 42, name: 'Later edit', expression: expect.objectContaining({ ConceptSets: [expect.objectContaining({ id: 17 })] }),
+      }))
+      expect(vm.hasUnsavedChanges).toBe(false)
+      expect(store.isDirty).toBe(false)
+      expect(sessionStorage.getItem('atlas3_cohort_draft')).toBeNull()
+    })
+
+    it('save race: does not send a second create or mix newer metadata into a pending hydration', async () => {
+      const wrapper = mountBuilder()
+      await flushPromises()
+      vi.spyOn(router, 'replace').mockResolvedValue(undefined as never)
+      await rename(wrapper, 'Submitted')
+      liveExpression().ConceptSets = [{ id: 7, name: 'Needs items' }] as CohortExpression['ConceptSets']
+      const lookup = deferred<Awaited<ReturnType<typeof getConceptSetById>>>()
+      vi.mocked(getConceptSetById).mockReturnValueOnce(lookup.promise)
+      const vm = vmOf(wrapper)
+      const first = vm.handleSave()
+      const second = vm.handleSave()
+      const canSaveDuringLookup = vm.canSave
+      await vi.waitFor(() => expect(getConceptSetById).toHaveBeenCalled())
+      await rename(wrapper, 'Next version')
+      lookup.resolve({ id: 7, name: 'Hydrated', items: [] })
+      await Promise.all([first, second])
+      expect(canSaveDuringLookup).toBe(false)
+      expect(getConceptSetById).toHaveBeenCalledTimes(1)
+      expect(saveCohortDefinition).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Submitted' }))
+      expect(vm.cohortName).toBe('Next version')
+      expect(vm.hasUnsavedChanges).toBe(true)
+      expect(vm.canSave).toBe(true)
+      expect(router.replace).not.toHaveBeenCalled()
+      vi.mocked(getConceptSetById).mockResolvedValueOnce({ id: 7, name: 'Hydrated', items: [] })
+      await vm.handleSave()
+      expect(saveCohortDefinition).toHaveBeenLastCalledWith(expect.objectContaining({ id: 99, name: 'Next version' }))
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith('/cohorts/99')
+    })
+
+    it('save race: ignores a late response after another cohort replaces the document', async () => {
+      const wrapper = await mountLoaded()
+      const store = useCohortStore()
+      const reply = deferred<Awaited<ReturnType<typeof saveCohortDefinition>>>()
+      vi.mocked(saveCohortDefinition).mockReturnValueOnce(reply.promise)
+      const pending = vmOf(wrapper).handleSave()
+      await vi.waitFor(() => expect(saveCohortDefinition).toHaveBeenCalledOnce())
+      store.setCohort({ id: 88, name: 'Other cohort' })
+      store.markDirty()
+      store.saveToDraft()
+      reply.resolve({ success: true, data: { id: 42 } } as never)
+      await pending
+      expect(store.currentCohort).toMatchObject({ id: 88, name: 'Other cohort' })
+      expect(store.isDirty).toBe(true)
+      expect(sessionStorage.getItem('atlas3_cohort_draft')).not.toBeNull()
+    })
+
+    it('save race: handles hydration failure without writing an incomplete expression and permits retry', async () => {
+      const wrapper = await mountLoaded()
+      const vm = vmOf(wrapper)
+      await rename(wrapper, 'Edited')
+      liveExpression().ConceptSets = [{ id: 7, name: 'Needs items' }] as CohortExpression['ConceptSets']
+      vi.mocked(getConceptSetById).mockImplementationOnce(async (_, options) => {
+        // The service normally translates load failures into a null lookup.
+        if (options?.rethrow) throw new Error('offline')
+        return null
+      })
+      await expect(vm.handleSave()).resolves.toMatchObject({ error: 'offline' })
+      expect(saveCohortDefinition).not.toHaveBeenCalled()
+      expect(vm.hasUnsavedChanges).toBe(true)
+      expect(vm.canSave).toBe(true)
+      vi.mocked(getConceptSetById).mockResolvedValueOnce({ id: 7, name: 'Resolved', items: [] })
+      await vm.handleSave()
+      expect(saveCohortDefinition).toHaveBeenCalledOnce()
+    })
+
     it('stores the saved identity and an empty description', async () => {
       const wrapper = mountBuilder()
       await flushPromises()
@@ -1322,7 +1417,7 @@ describe('CohortBuilder behaviors', () => {
       await vmOf(wrapper).handleSave()
 
       expect(getConceptSetById).toHaveBeenCalledTimes(1)
-      expect(getConceptSetById).toHaveBeenCalledWith(1)
+      expect(getConceptSetById).toHaveBeenCalledWith(1, { rethrow: true })
       const sent = vi.mocked(saveCohortDefinition).mock.calls[0]?.[0] as { expression: CohortExpression }
       expect(sent.expression.ConceptSets?.map(cs => cs.name)).toEqual(['Numeric', 'Local'])
     })
