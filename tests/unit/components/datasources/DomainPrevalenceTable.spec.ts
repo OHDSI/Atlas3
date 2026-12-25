@@ -106,13 +106,21 @@ describe('DomainPrevalenceTable', () => {
     expect(hint.exists()).toBe(true)
   })
 
-  it('should filter data when search is used', async () => {
-    const searchField = wrapper.findComponent({ name: 'VTextField' })
-    await searchField.vm.$emit('update:modelValue', 'Test Concept 1')
+  it('shows all non-adjacent term matches counted by the footer', async () => {
+    await wrapper.setProps({
+      data: ['Sprain of ankle', 'Fracture of right arm', 'Headache'].map((conceptName, i) => ({
+        ...mockData[i],
+        conceptName,
+      })),
+    })
+    await wrapper.findComponent({ name: 'VTextField' }).vm.$emit('update:modelValue', 'of a')
     await wrapper.vm.$nextTick()
 
-    // The filtered data would be handled internally by v-data-table
-    expect(searchField.props('modelValue')).toBe('Test Concept 1')
+    expect(wrapper.find('.table-status-footer').text()).toContain('Showing 1 to 2 of 2 entries')
+    const rows = wrapper.findAll('tbody tr')
+    expect(rows).toHaveLength(2)
+    expect(wrapper.find('tbody').text()).toContain('Fracture of right arm')
+    expect(wrapper.find('tbody').text()).toContain('Sprain of ankle')
   })
 
   it('should toggle column visibility', async () => {
