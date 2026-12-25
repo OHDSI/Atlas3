@@ -169,7 +169,8 @@
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
-              :disabled="!canSave"
+              :loading="saving"
+              :disabled="!canSave || saving"
               data-testid="pathway-builder-save"
               @click="onSave"
             >
@@ -293,7 +294,7 @@ import type { Tag } from '@/models/webapi.types'
 const store = usePathwayStore()
 const router = useRouter()
 const { currentPathway, previewVersion, isDirty, isPreviewMode, canSave } = storeToRefs(store)
-const { save, feedback } = usePathwayBuilder()
+const { save, feedback, saving } = usePathwayBuilder()
 
 // The save button does not gate on write access
 // at all, unlike every sibling editor. Reporting a permission reason it does
