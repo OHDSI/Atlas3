@@ -26,13 +26,14 @@
               <span class="text-eyebrow">{{ eyebrowText }}</span>
               <span class="cs-editor__accent-rule" />
             </div>
-            <v-form
+            <AtlasForm
               v-model="formValid"
               @submit.prevent
             >
-              <input
+              <AtlasInlineField
+                kind="heading"
+                solid
                 :value="form.name"
-                type="text"
                 class="cs-editor__title-input"
                 :placeholder="
                   t('cs.manager.untitledPlaceholder').value
@@ -40,14 +41,14 @@
                 :disabled="loading || isPreviewing"
                 :aria-label="t('columns.name').value"
                 @input="onTitleInput"
-              >
+              />
               <p
                 v-if="nameError"
                 class="cs-editor__title-error"
               >
                 {{ nameError }}
               </p>
-            </v-form>
+            </AtlasForm>
             <AssetAuthorship
               v-if="authorship"
               v-bind="authorship"
@@ -907,7 +908,7 @@ import ConceptSetOptimizeDialog from './ConceptSetOptimizeDialog.vue'
 import ConceptDetailContent from './detail/ConceptDetailContent.vue'
 import ConceptAddOptions from './ConceptAddOptions.vue'
 import SourceCodeStandardMappings from './SourceCodeStandardMappings.vue'
-import { AtlasAlert, AtlasButton, AtlasBadge, AtlasChip, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSideSheet, AtlasTab, AtlasTabs, AtlasTextField, AtlasTooltip } from '@/components/ui'
+import { AtlasForm, AtlasInlineField, AtlasAlert, AtlasButton, AtlasBadge, AtlasChip, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSideSheet, AtlasTab, AtlasTabs, AtlasTextField, AtlasTooltip } from '@/components/ui'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import { getVersions as getConceptSetVersions } from '@/services/concept-set-versions.service'
 import { getConceptsByIds, getConceptsBySourceCodes, getStandardConceptMappings } from '@/services/concept-search.service'
@@ -2044,39 +2045,6 @@ function applyRepositoryImport(mode: 'append' | 'overwrite') {
   height: 2px;
   background-color: rgb(var(--v-theme-orange));
   border-radius: 2px;
-}
-
-/* Inline-edit title: looks like an h2 but is editable. Border lights
- * up on hover/focus so the affordance is discoverable without
- * shouting. */
-.cs-editor__title-input {
-  width: 100%;
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.3;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  padding: 2px 0 4px;
-  transition: border-color 120ms ease;
-}
-.cs-editor__title-input::placeholder {
-  color: rgb(var(--v-theme-on-surface-variant));
-  opacity: 0.7;
-  font-weight: 400;
-}
-.cs-editor__title-input:hover {
-  border-bottom-color: var(--atlas-color-outline);
-}
-.cs-editor__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-primary));
-}
-.cs-editor__title-input:disabled {
-  color: rgb(var(--v-theme-on-surface-variant));
-  cursor: not-allowed;
 }
 
 .cs-editor__authorship {

@@ -96,7 +96,7 @@
           v-if="availableCategories.length > 0"
           class="role-permissions-tab__category-filter mt-4"
         >
-          <v-chip-group
+          <AtlasChipGroup
             v-model="selectedCategory"
             mandatory
             class="role-permissions-tab__chips"
@@ -117,7 +117,7 @@
             >
               {{ category }} ({{ getCategoryCount(category) }})
             </AtlasChip>
-          </v-chip-group>
+          </AtlasChipGroup>
         </div>
 
         <!-- Permissions Table -->
@@ -207,7 +207,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasCheckbox, AtlasChip, AtlasDataTable, AtlasIcon, AtlasProgressCircular, AtlasTextField, AtlasTooltip } from '@/components/ui'
+import { AtlasChipGroup, AtlasAlert, AtlasButton, AtlasCheckbox, AtlasChip, AtlasDataTable, AtlasIcon, AtlasProgressCircular, AtlasTextField, AtlasTooltip } from '@/components/ui'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useRoles } from '@/composables/useRoles'

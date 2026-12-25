@@ -17,12 +17,11 @@
           }}
         </p>
 
-        <v-file-input
+        <AtlasFileInput
           v-model="selectedFile"
           :label="tv('components.config.permissions.selectJsonFile')"
           accept=".json,application/json"
           prepend-icon="mdi-file-upload"
-          variant="outlined"
           :error-messages="fileError"
           show-size
           @update:model-value="handleFileSelect"
@@ -173,7 +172,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasProgressCircular, AtlasRadio, AtlasRadioGroup, AtlasTextField } from '@/components/ui'
+import { AtlasFileInput, AtlasAlert, AtlasButton, AtlasDialog, AtlasProgressCircular, AtlasRadio, AtlasRadioGroup, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useRoles } from '@/composables/useRoles'

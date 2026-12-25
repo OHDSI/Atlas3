@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { AtlasCard, AtlasChip, AtlasDataTable, AtlasProgressCircular, AtlasSelect } from '@/components/ui'
+import { AtlasCheckbox, AtlasCard, AtlasChip, AtlasDataTable, AtlasProgressCircular, AtlasSelect } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import ConceptAddOptions from '@/components/concepts/ConceptAddOptions.vue'
 import ConceptColumnChooser from '@/components/concepts/ConceptColumnChooser.vue'
@@ -292,7 +292,8 @@ function formatCount(count: number | undefined): string {
       must-sort
     >
       <template #[`header.select`]>
-        <v-checkbox-btn
+        <AtlasCheckbox
+          standalone
           :model-value="allVisibleSelected"
           :indeterminate="someVisibleSelected && !allVisibleSelected"
           :aria-label="t('components.conceptTable.selectAllConcepts').value"
@@ -303,7 +304,8 @@ function formatCount(count: number | undefined): string {
         />
       </template>
       <template #[`item.select`]="{ item }">
-        <v-checkbox-btn
+        <AtlasCheckbox
+          standalone
           :model-value="selectedSet.has(item.conceptId)"
           :aria-label="t('components.conceptTable.selectConcept', { name: item.conceptName }).value"
           density="compact"

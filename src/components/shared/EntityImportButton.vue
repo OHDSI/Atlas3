@@ -10,21 +10,20 @@
     >
       {{ label }}
     </AtlasButton>
-    <input
+    <AtlasFileInput
       ref="fileInput"
-      type="file"
+      hidden
       accept="application/json,.json"
       :aria-label="label"
-      style="display: none"
       :data-testid="testid ? `${testid}-input` : undefined"
       @change="onFileChange"
-    >
+    />
   </span>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { AtlasButton } from '@/components/ui'
+import { AtlasFileInput, AtlasButton } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import { logger } from '@/utils/logger'
 
@@ -47,7 +46,7 @@ const emit = defineEmits<{
 
 const { tv } = useI18n()
 
-const fileInput = ref<HTMLInputElement | null>(null)
+const fileInput = ref<InstanceType<typeof AtlasFileInput> | null>(null)
 const importing = ref(false)
 
 function openPicker() {

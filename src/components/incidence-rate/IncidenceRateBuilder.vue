@@ -12,7 +12,8 @@
       v-if="store.currentIR"
       #title
     >
-      <input
+      <AtlasInlineField
+        kind="title"
         :value="store.currentIR.name"
         :placeholder="t('home.newEntityNames.incidenceRate').value"
         :aria-label="t('columns.name').value"
@@ -20,13 +21,14 @@
         class="ir-builder__title-input"
         data-testid="ir-builder-name"
         @input="(e: Event) => store.updateMeta({ name: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template
       v-if="store.currentIR"
       #subtitle
     >
-      <input
+      <AtlasInlineField
+        kind="subtitle"
         :value="store.currentIR.description ?? ''"
         :placeholder="t('cc.viewEdit.descriptionPlaceholder').value"
         :aria-label="t('columns.description').value"
@@ -34,7 +36,7 @@
         class="ir-builder__subtitle-input"
         data-testid="ir-builder-description"
         @input="(e: Event) => store.updateMeta({ description: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template #actions>
       <AtlasActionToolbar>
@@ -171,15 +173,14 @@
               />
             </template>
           </AtlasTooltip>
-          <input
+          <AtlasFileInput
             ref="importFileInput"
-            type="file"
+            hidden
             accept="application/json,.json"
             :aria-label="t('components.incidenceRate.importInputAria').value"
-            style="display: none"
             data-testid="ir-builder-import-input"
             @change="handleImportFileChange"
-          >
+          />
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
@@ -336,7 +337,7 @@ import { useEntityAccess } from '@/composables/useEntityAccess'
 import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
-import { AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
+import { AtlasFileInput, AtlasInlineField, AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import IncidenceRateWorkbench from '@/components/incidence-rate/IncidenceRateWorkbench.vue'
 import IncidenceRateVersionsPanel from '@/components/incidence-rate/IncidenceRateVersionsPanel.vue'
@@ -370,7 +371,7 @@ const showAccessDialog = ref(false)
 const showUnsavedDialog = ref(false)
 const importing = ref(false)
 const exporting = ref(false)
-const importFileInput = ref<HTMLInputElement | null>(null)
+const importFileInput = ref<InstanceType<typeof AtlasFileInput> | null>(null)
 
 const canEdit = computed(() => !store.isPreviewMode && !store.isReadOnly)
 
@@ -686,56 +687,3 @@ async function onSave() {
   }
 }
 </script>
-
-<style scoped>
-.ir-builder__title-input {
-  width: 100%;
-  font-size: 26px;
-  font-weight: 300;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.ir-builder__title-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-  font-weight: 300;
-}
-.ir-builder__title-input:hover:not(:read-only) {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.16);
-}
-.ir-builder__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
-
-.ir-builder__subtitle-input {
-  width: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgb(var(--v-theme-on-surface-variant));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.ir-builder__subtitle-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-}
-.ir-builder__subtitle-input:hover:not(:read-only) {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.12);
-}
-.ir-builder__subtitle-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
-</style>

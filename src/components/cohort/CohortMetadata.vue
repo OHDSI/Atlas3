@@ -78,10 +78,9 @@
                 </template>
                 <v-card>
                   <v-card-text>
-                    <v-color-picker
+                    <AtlasColorPicker
                       v-model="newTagColor"
                       hide-inputs
-                      show-swatches
                       :swatches="colorSwatches"
                     />
                   </v-card-text>
@@ -104,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasChip, AtlasIconButton, AtlasMenu, AtlasTextField } from '@/components/ui'
+import { AtlasColorPicker, AtlasChip, AtlasIconButton, AtlasMenu, AtlasTextField } from '@/components/ui'
 import { ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { Tag } from '@/models/cohort.types'

@@ -17,7 +17,8 @@
         #header.select
       >
         <div :data-testid="'concept-table-select-all'">
-          <v-checkbox-btn
+          <AtlasCheckbox
+            standalone
             :model-value="allVisibleSelected"
             :indeterminate="someVisibleSelected && !allVisibleSelected"
             :aria-label="t('components.conceptTable.selectAllConcepts').value"
@@ -33,7 +34,8 @@
         #item.select="{ item }"
       >
         <div :data-testid="`concept-table-row-checkbox-${item.conceptId}`">
-          <v-checkbox-btn
+          <AtlasCheckbox
+            standalone
             :model-value="isSelected(item.conceptId)"
             :aria-label="tv('components.conceptTable.selectConcept', { name: item.conceptName })"
             density="compact"
@@ -265,7 +267,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasChip, AtlasDataTable, AtlasIcon, AtlasPagination, AtlasProgressCircular, AtlasSelect, AtlasSkeleton } from '@/components/ui'
+import { AtlasCheckbox, AtlasButton, AtlasChip, AtlasDataTable, AtlasIcon, AtlasPagination, AtlasProgressCircular, AtlasSelect, AtlasSkeleton } from '@/components/ui'
 import { computed, ref, getCurrentInstance } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useWebAPIStore } from '@/stores/webapi'

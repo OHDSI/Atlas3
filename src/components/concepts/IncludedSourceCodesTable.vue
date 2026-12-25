@@ -110,7 +110,8 @@
       >
         <template #header.select>
           <div data-testid="included-source-codes-select-all">
-            <v-checkbox-btn
+            <AtlasCheckbox
+              standalone
               :model-value="allVisibleSelected"
               :indeterminate="someVisibleSelected && !allVisibleSelected"
               :aria-label="t('components.conceptTable.selectAllConcepts').value"
@@ -125,8 +126,9 @@
           <div :data-testid="`included-source-codes-row-checkbox-${(item as Concept).conceptId}`">
             <!-- Codes from the site's source-to-concept map have no concept
                  to add or open, and all share concept id 0. -->
-            <v-checkbox-btn
+            <AtlasCheckbox
               v-if="(item as Concept).conceptId > 0"
+              standalone
               :model-value="selectedSet.has((item as Concept).conceptId)"
               :aria-label="(item as Concept).conceptName"
               density="compact"
@@ -246,7 +248,7 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { Concept, ConceptAddFlags } from '@/models/concept-set.types'
 import { useConceptSetsStore } from '@/stores/concept-sets'
-import {
+import { AtlasCheckbox,
   AtlasAlert,
   AtlasButton,
   AtlasCard,

@@ -3,7 +3,7 @@
 -->
 <template>
   <div class="table-export-controls">
-    <v-btn-group
+    <AtlasButtonGroup
       variant="outlined"
       density="compact"
     >
@@ -27,7 +27,7 @@
       >
         CSV
       </AtlasButton>
-    </v-btn-group>
+    </AtlasButtonGroup>
 
     <AtlasSnackbar
       v-model="showToast"
@@ -41,7 +41,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { AtlasButton, AtlasSnackbar } from '@/components/ui'
+import { AtlasButtonGroup, AtlasButton, AtlasSnackbar } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import * as Papa from 'papaparse'
 import { logger } from '@/utils/logger'

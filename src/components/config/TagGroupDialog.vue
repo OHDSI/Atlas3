@@ -12,7 +12,7 @@
     :show-close="false"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <v-form
+    <AtlasForm
       v-model="formValid"
       @submit.prevent="handleSubmit"
     >
@@ -92,7 +92,7 @@
         variant="outlined"
         class="mt-2"
       />
-    </v-form>
+    </AtlasForm>
 
     <template #actions>
       <AtlasButton
@@ -120,7 +120,7 @@
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { tagGroupSchema, type TagGroup } from '@/models/config.types'
-import { AtlasButton, AtlasCheckbox, AtlasDialog, AtlasTextField } from '@/components/ui'
+import { AtlasForm, AtlasButton, AtlasCheckbox, AtlasDialog, AtlasTextField } from '@/components/ui'
 
 const { t, tv } = useI18n()
 

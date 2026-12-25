@@ -2,6 +2,7 @@
 <template>
   <v-switch
     class="atlas-switch"
+    :class="chrome && 'atlas-switch-' + chrome"
     :model-value="modelValue"
     :label="label"
     :disabled="disabled"
@@ -23,6 +24,7 @@ import { computed, useAttrs } from 'vue'
 export type AtlasSwitchTone = 'primary' | 'success' | 'danger'
 
 interface Props {
+  chrome?: 'contrast'
   modelValue?: boolean
   label?: string
   disabled?: boolean
@@ -32,6 +34,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  chrome: undefined,
   modelValue: false,
   label: undefined,
   disabled: false,
@@ -94,5 +97,11 @@ const forwardAttrs = computed(() => {
   margin-inline-start: 8px;
   font-size: 0.875rem;
   opacity: 0.85;
+}
+.atlas-switch-contrast :deep(.v-switch__track) {
+  background: rgba(var(--v-theme-on-surface), 0.38);
+}
+.atlas-switch-contrast :deep(.v-selection-control--dirty .v-switch__track) {
+  background: rgb(var(--v-theme-primary));
 }
 </style>

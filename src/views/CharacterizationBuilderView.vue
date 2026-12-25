@@ -19,24 +19,26 @@
     @clear-error="store.clearError()"
   >
     <template #title>
-      <input
+      <AtlasInlineField
+        kind="title"
         :value="draft.name"
         :placeholder="t('cc.viewEdit.namePlaceholder').value"
         :aria-label="t('columns.name').value"
         class="char-builder__title-input"
         data-testid="char-builder-name"
         @input="(e: Event) => onDraftChange({ ...draft, name: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template #subtitle>
-      <input
+      <AtlasInlineField
+        kind="subtitle"
         :value="draft.description ?? ''"
         :placeholder="t('cc.viewEdit.descriptionPlaceholder').value"
         :aria-label="t('columns.description').value"
         class="char-builder__subtitle-input"
         data-testid="char-builder-description"
         @input="(e: Event) => onDraftChange({ ...draft, description: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template #actions>
       <AtlasActionToolbar>
@@ -196,15 +198,14 @@
               />
             </template>
           </AtlasTooltip>
-          <input
+          <AtlasFileInput
             ref="importFileInput"
-            type="file"
+            hidden
             accept="application/json,.json"
             :aria-label="t('views.characterizationBuilder.importInputAria').value"
-            style="display: none"
             data-testid="char-builder-import-input"
             @change="handleImportFileChange"
-          >
+          />
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
@@ -444,7 +445,7 @@ import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import type { VersionsConfig } from '@/components/versions/types'
 import { entityAuthor } from '@/utils/user-display'
-import { AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
+import { AtlasFileInput, AtlasInlineField, AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import ExplorePrevalenceDialog from '@/components/characterization-results/ExplorePrevalenceDialog.vue'
 import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue'
@@ -502,7 +503,7 @@ const showValidationDialog = ref<boolean>(false)
 const showUnsavedDialog = ref<boolean>(false)
 const importing = ref<boolean>(false)
 const exporting = ref<boolean>(false)
-const importFileInput = ref<HTMLInputElement | null>(null)
+const importFileInput = ref<InstanceType<typeof AtlasFileInput> | null>(null)
 
 // Unsaved-changes navigation guard state (mirrors CohortBuilder.vue) - see
 // the onBeforeRouteLeave comment near the bottom of this file for why a
@@ -1192,54 +1193,4 @@ function cancelLeaveUnsaved() {
   color: rgb(var(--v-theme-primary));
 }
 
-.char-builder__title-input {
-  width: 100%;
-  font-size: 26px;
-  font-weight: 300;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.char-builder__title-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-  font-weight: 300;
-}
-.char-builder__title-input:hover {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.16);
-}
-.char-builder__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
-
-.char-builder__subtitle-input {
-  width: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgb(var(--v-theme-on-surface-variant));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.char-builder__subtitle-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-}
-.char-builder__subtitle-input:hover {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.12);
-}
-.char-builder__subtitle-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
 </style>
