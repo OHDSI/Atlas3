@@ -108,6 +108,7 @@ describe('RoleList.vue', () => {
 
   afterEach(() => {
     wrapper.unmount()
+    vi.useRealTimers()
   })
 
   describe('rendering', () => {
@@ -153,28 +154,58 @@ describe('RoleList.vue', () => {
   })
 
   describe('search functionality', () => {
-    it('should have search component', () => {
-      const search = wrapper.find('.role-list__search')
-      expect(search.exists()).toBe(true)
+    it('filters only after the last keystroke and restores all roles when cleared', async () => {
+      mockRoles.value = testRoles
+      await nextTick()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const search = wrapper.get('.role-list__search input')
+      const names = () => wrapper.findAll('.role-list__name').map(row => row.text())
+
+      await search.setValue('adm')
+      await vi.advanceTimersByTimeAsync(200)
+      await search.setValue('EDIT')
+      await vi.advanceTimersByTimeAsync(299)
+      expect(names()).toEqual(['Admin', 'User', 'Editor'])
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(names()).toEqual(['Editor'])
+      expect(wrapper.get('.role-list__footer').text()).toContain('1 of 3 roles')
+
+      await search.setValue('')
+      await vi.advanceTimersByTimeAsync(300)
+      expect(names()).toEqual(['Admin', 'User', 'Editor'])
     })
   })
 
   describe('role actions', () => {
-    it('should have action handlers', () => {
-      const vm = wrapper.vm as any
-      expect(typeof vm.handleCreate).toBe('function')
-      expect(typeof vm.handleEdit).toBe('function')
-      expect(typeof vm.handleDelete).toBe('function')
-      expect(typeof vm.handleRowClick).toBe('function')
+    it('dismisses an error without reloading roles', async () => {
+      mockRolesError.value = 'Cannot load roles'
+      await nextTick()
+      const alert = wrapper.getComponent({ name: 'AtlasAlert' })
+      expect(alert.text()).toContain('Cannot load roles')
+      alert.vm.$emit('close')
+      await nextTick()
+      expect(mockRolesError.value).toBeNull()
+      expect(wrapper.text()).not.toContain('Cannot load roles')
+      expect(mockFetchRoles).toHaveBeenCalledTimes(1)
     })
 
-    it('should call handleEdit with role', async () => {
-      const vm = wrapper.vm as any
-      vm.handleEdit(testRoles[0])
+    it('opens the selected role for editing and refreshes the list after save', async () => {
+      mockRoles.value = testRoles
       await nextTick()
+      await wrapper.get('[aria-label="Edit Role"]').trigger('click')
 
-      expect(vm.createDialogOpen).toBe(true)
-      expect(vm.selectedRole).toEqual(testRoles[0])
+      const dialog = wrapper.getComponent({ name: 'RoleCreateDialog' })
+      expect(dialog.props('modelValue')).toBe(true)
+      expect(dialog.props('role')).toEqual(testRoles[0])
+      expect(mockRouter.push).not.toHaveBeenCalled()
+      expect(mockFetchRoles).toHaveBeenCalledTimes(1)
+
+      dialog.vm.$emit('success', testRoles[0])
+      dialog.vm.$emit('update:modelValue', false)
+      await nextTick()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(mockFetchRoles).toHaveBeenCalledTimes(2)
     })
 
     it('should call handleCreate and open dialog', async () => {
@@ -199,12 +230,27 @@ describe('RoleList.vue', () => {
       })
     })
 
-    it('should fetch role users on delete', async () => {
-      mockRoleUsers.value = []
-      const vm = wrapper.vm as any
-      await vm.handleDelete(testRoles[0])
-
+    it('shows the assigned user count and clears the selection after deletion', async () => {
+      mockRoles.value = testRoles
+      mockRoleUsers.value = [{ id: 10 }, { id: 20 }]
+      await nextTick()
+      await wrapper.get('[aria-label="Delete Role"]').trigger('click')
+      await nextTick()
       expect(mockFetchRoleUsers).toHaveBeenCalledWith(1)
+      expect(mockRouter.push).not.toHaveBeenCalled()
+
+      const dialog = wrapper.getComponent({ name: 'RoleDeleteDialog' })
+      expect(dialog.props('modelValue')).toBe(true)
+      expect(dialog.props('role')).toEqual(testRoles[0])
+      expect(dialog.props('userCount')).toBe(2)
+
+      dialog.vm.$emit('success')
+      dialog.vm.$emit('update:modelValue', false)
+      await nextTick()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(dialog.props('role')).toBeNull()
+      expect(dialog.props('userCount')).toBe(0)
+      expect(mockFetchRoles).toHaveBeenCalledTimes(1)
     })
   })
 

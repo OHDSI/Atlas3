@@ -45,8 +45,10 @@ function makeStubs() {
     RoleImportDialog: {
       props: ['modelValue'],
       emits: ['update:modelValue', 'success'],
-      template:
-        '<div class="stub-import-dialog"><button class="stub-import-success" @click="$emit(\'success\', \'Imported Role\')" /></div>',
+      template: `<div v-if="modelValue" class="stub-import-dialog">
+        <button class="stub-import-cancel" @click="$emit('update:modelValue', false)" />
+        <button class="stub-import-success" @click="$emit('success', 'Imported Role')" />
+      </div>`,
     },
   }
 }
@@ -79,7 +81,15 @@ describe('RoleUtilitiesTab', () => {
     expect(wrapper.text()).toMatch(/Import and export role configurations/)
     expect(wrapper.text()).toMatch(/Export Role/)
     expect(wrapper.text()).toMatch(/Import Role/)
-    expect(wrapper.find('.stub-import-dialog').exists()).toBe(true)
+    expect(wrapper.find('.stub-import-dialog').exists()).toBe(false)
+  })
+
+  it('opens and cancels import without reporting success', async () => {
+    const wrapper = mountIt()
+    await findBtnByText(wrapper, 'Import Role from JSON')!.trigger('click')
+    await wrapper.get('.stub-import-cancel').trigger('click')
+    expect(wrapper.find('.stub-import-dialog').exists()).toBe(false)
+    expect(wrapper.find('.stub-alert[data-severity="success"]').exists()).toBe(false)
   })
 
   it('export success path downloads the file and shows a success message', async () => {
@@ -94,6 +104,9 @@ describe('RoleUtilitiesTab', () => {
     expect(wrapper.find('.stub-alert[data-severity="success"]').exists()).toBe(true)
     expect(wrapper.text()).toMatch(/exported successfully/)
     expect(wrapper.text()).toMatch(/Admins/)
+    await wrapper.get('.stub-alert[data-severity="success"] .stub-alert-close').trigger('click')
+    expect(wrapper.find('.stub-alert[data-severity="success"]').exists()).toBe(false)
+    expect(wrapper.find('.stub-alert[data-severity="warning"]').exists()).toBe(true)
   })
 
   it('export shows an error when the service resolves empty (throws internally)', async () => {
@@ -116,6 +129,9 @@ describe('RoleUtilitiesTab', () => {
 
     expect(wrapper.find('.stub-alert[data-severity="danger"]').exists()).toBe(true)
     expect(wrapper.text()).toMatch(/network boom/)
+    await wrapper.get('.stub-alert[data-severity="danger"] .stub-alert-close').trigger('click')
+    expect(wrapper.find('.stub-alert[data-severity="danger"]').exists()).toBe(false)
+    expect(wrapper.find('.stub-alert[data-severity="warning"]').exists()).toBe(true)
   })
 
   it('export catch branch uses the fallback message for a non-Error throw', async () => {
@@ -132,7 +148,8 @@ describe('RoleUtilitiesTab', () => {
   it('import success handler shows a success message with the role name', async () => {
     const wrapper = mountIt()
 
-    await wrapper.find('.stub-import-success').trigger('click')
+    await findBtnByText(wrapper, 'Import Role from JSON')!.trigger('click')
+    await wrapper.get('.stub-import-success').trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.stub-alert[data-severity="success"]').exists()).toBe(true)
