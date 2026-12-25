@@ -20,18 +20,23 @@ export function useIncidenceRateReport(
   const loading = ref(false)
   const error = ref<string | null>(null)
 
+  // A changed or cleared selection supersedes every earlier response.
+  let latestRequest = 0
+
   async function fetch() {
+    const request = ++latestRequest
+    report.value = null
+    error.value = null
     if (
       irId.value == null ||
       sourceKey.value == null ||
       targetId.value == null ||
       outcomeId.value == null
     ) {
-      report.value = null
+      loading.value = false
       return
     }
     loading.value = true
-    error.value = null
     try {
       const result = await getIncidenceRateReport(
         irId.value,
@@ -39,19 +44,18 @@ export function useIncidenceRateReport(
         targetId.value,
         outcomeId.value
       )
+      if (request !== latestRequest) return
       if (result.success) report.value = result.data
-      else {
-        error.value = result.error.message
-        report.value = null
-      }
+      else error.value = result.error.message
     } catch (err) {
+      if (request !== latestRequest) return
       logger.error('IRReport', 'fetch failed', err)
       error.value =
         err instanceof Error
           ? err.message
           : tv('ir.results.reportLoadFailed')
     } finally {
-      loading.value = false
+      if (request === latestRequest) loading.value = false
     }
   }
 
