@@ -64,6 +64,7 @@ function mountEditor(
       stubs: {
         AtlasMenu: {
           name: 'AtlasMenu',
+          props: ['modelValue'],
           template: '<div><slot name="activator" :props="{}" /><div class="menu-content"><slot /></div></div>',
         },
         AtlasList: {
@@ -90,8 +91,14 @@ function mountEditor(
           template:
             '<div><button data-testid="demographic-edit-concept-set" @click="$emit(\'edit-concept-set\', { targetRef: { value: 9 } })">edit</button></div>',
         },
+        ConceptSearchDialog: {
+          name: 'ConceptSearchDialog',
+          props: ['modelValue'],
+          template: '<div />',
+        },
         ConceptSetSelectionDialog: {
           name: 'ConceptSetSelectionDialog',
+          props: ['modelValue'],
           emits: ['local-concept-set-selected', 'concept-set-selected', 'create-new', 'update:modelValue'],
           template:
             '<div><button data-testid="concept-set-edit" @click="$emit(\'concept-set-selected\', { id: 9, name: \'Edited set\', items: [{ concept: { CONCEPT_ID: 1, CONCEPT_NAME: \'X\' } }] })">edit</button><button data-testid="concept-set-create" @click="$emit(\'create-new\')">create</button></div>',
@@ -119,7 +126,12 @@ describe('FeatureAnalysisDistributionEditor', () => {
     const design: FeatureAnalysisDistributionItem[] = []
     const wrapper = mountEditor(design)
 
+    const menu = wrapper.getComponent({ name: 'AtlasMenu' })
+    menu.vm.$emit('update:modelValue', true)
+    await wrapper.vm.$nextTick()
+    expect(menu.props('modelValue')).toBe(true)
     await wrapper.findAll('.stub-list-item')[0]!.trigger('click')
+    expect(menu.props('modelValue')).toBe(false)
     expect(design).toHaveLength(1)
     expect(design[0].criteriaType).toBe('WindowedCriteria')
     expect(design[0].aggregate).toEqual(defaultAggregate)
@@ -249,6 +261,51 @@ describe('FeatureAnalysisDistributionEditor', () => {
     row.vm.$emit('edit-concept-set', { targetRef: { value: 12 } })
     expect(errors.mock.calls[0]?.[0]).toEqual(new Error('Feature analysis concept set 12 was not found in localConceptSets'))
     expect(conceptSetsStoreMock.openEmbeddedEditor).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('assigns a fresh local id when importing a set with a colliding repository id', async () => {
+    const design: FeatureAnalysisDistributionItem[] = [
+      { name: 'A', criteriaType: 'DemographicCriteria', expression: {} },
+    ]
+    const existing = { id: 9, name: 'Local', expression: { items: [] } }
+    const sets: ConceptSet[] = [existing]
+    const wrapper = mountEditor(design, sets)
+    const targetRef = ref<number | null>(null)
+    const row = wrapper.getComponent({ name: 'DemographicCriteria' })
+    const picker = wrapper.getComponent({ name: 'ConceptSetSelectionDialog' })
+    row.vm.$emit('select-concept-set', { targetRef })
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(true)
+    picker.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(false)
+    expect(targetRef.value).toBeNull()
+
+    row.vm.$emit('select-concept-set', { targetRef })
+    picker.vm.$emit('concept-set-selected', {
+      id: 9, name: 'Imported', items: [{ conceptId: 42, conceptName: 'Example' }],
+    })
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(false)
+    expect(sets).toHaveLength(2)
+    expect(sets[0]).toEqual(existing)
+    expect(sets[1]).toMatchObject({
+      id: 10, name: 'Imported', expression: { items: [{ concept: { CONCEPT_ID: 42 } }] },
+    })
+    expect(targetRef.value).toBe(10)
+    wrapper.unmount()
+  })
+
+  it('keeps the concept search dialog in sync with its visibility changes', async () => {
+    const wrapper = mountEditor()
+    const search = wrapper.getComponent({ name: 'ConceptSearchDialog' })
+    search.vm.$emit('update:modelValue', true)
+    await wrapper.vm.$nextTick()
+    expect(search.props('modelValue')).toBe(true)
+    search.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(search.props('modelValue')).toBe(false)
     wrapper.unmount()
   })
 })

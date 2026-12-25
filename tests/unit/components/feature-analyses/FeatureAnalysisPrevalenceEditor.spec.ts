@@ -77,8 +77,14 @@ function mountEditor(
           template:
             '<div><button data-testid="criteria-group-mutate" @click="group.Type = \'ANY\'">mutate</button><button data-testid="criteria-group-edit-concept-set" @click="$emit(\'edit-concept-set\', { targetRef: { value: 9 } })">edit concept set</button></div>',
         },
+        ConceptSearchDialog: {
+          name: 'ConceptSearchDialog',
+          props: ['modelValue'],
+          template: '<div />',
+        },
         ConceptSetSelectionDialog: {
           name: 'ConceptSetSelectionDialog',
+          props: ['modelValue'],
           emits: ['edit-concept-set', 'create-new', 'local-concept-set-selected', 'concept-set-selected', 'update:modelValue'],
           template:
             '<div><button data-testid="concept-set-edit" @click="$emit(\'edit-concept-set\', { id: 9, name: \'Edited set\', items: [{ conceptId: 1, conceptName: \'X\', conceptCode: \'\', domainId: \'Drug\', vocabularyId: \'SNOMED\', conceptClassId: \'Ingredient\', standardConcept: null, invalidReason: null, isExcluded: false, includeDescendants: true, includeMapped: false }] })">edit</button><button data-testid="concept-set-create" @click="$emit(\'create-new\')">create</button><button data-testid="concept-set-apply" @click="$emit(\'edit-concept-set\', { id: 9, name: \'Edited set\', items: [{ conceptId: 1, conceptName: \'X\', conceptCode: \'\', domainId: \'Drug\', vocabularyId: \'SNOMED\', conceptClassId: \'Ingredient\', standardConcept: null, invalidReason: null, isExcluded: false, includeDescendants: true, includeMapped: false }] })">apply</button></div>',
@@ -254,6 +260,51 @@ describe('FeatureAnalysisPrevalenceEditor', () => {
     row.vm.$emit('edit-concept-set', { targetRef: { value: 12 } })
     expect(errors.mock.calls[0]?.[0]).toEqual(new Error('Feature analysis concept set 12 was not found in localConceptSets'))
     expect(conceptSetsStoreMock.openEmbeddedEditor).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('assigns a fresh local id when importing a set with a colliding repository id', async () => {
+    const design: FeatureAnalysisCriteriaGroupItem[] = [
+      { name: 'A', criteriaType: 'CriteriaGroup', expression: { Type: 'ALL' } },
+    ]
+    const existing = { id: 9, name: 'Local', expression: { items: [] } }
+    const sets: ConceptSet[] = [existing]
+    const wrapper = mountEditor(design, sets)
+    const targetRef = ref<number | null>(null)
+    const row = wrapper.getComponent({ name: 'CriteriaGroup' })
+    const picker = wrapper.getComponent({ name: 'ConceptSetSelectionDialog' })
+    row.vm.$emit('select-concept-set', { targetRef })
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(true)
+    picker.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(false)
+    expect(targetRef.value).toBeNull()
+
+    row.vm.$emit('select-concept-set', { targetRef })
+    picker.vm.$emit('concept-set-selected', {
+      id: 9, name: 'Imported', items: [{ conceptId: 42, conceptName: 'Example' }],
+    })
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(false)
+    expect(sets).toHaveLength(2)
+    expect(sets[0]).toEqual(existing)
+    expect(sets[1]).toMatchObject({
+      id: 10, name: 'Imported', expression: { items: [{ concept: { CONCEPT_ID: 42 } }] },
+    })
+    expect(targetRef.value).toBe(10)
+    wrapper.unmount()
+  })
+
+  it('keeps the concept search dialog in sync with its visibility changes', async () => {
+    const wrapper = mountEditor()
+    const search = wrapper.getComponent({ name: 'ConceptSearchDialog' })
+    search.vm.$emit('update:modelValue', true)
+    await wrapper.vm.$nextTick()
+    expect(search.props('modelValue')).toBe(true)
+    search.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(search.props('modelValue')).toBe(false)
     wrapper.unmount()
   })
 })
