@@ -44,7 +44,7 @@ import { logger } from '@/utils/logger'
 import { syncAssetTags } from '@/utils/asset-tags'
 import { toggleTagFilter } from '@/utils/asset-tags'
 import { debounce } from '@/utils/debounce'
-import { getSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import { useI18n } from '@/composables/useI18n'
 import { ConceptSetCreateError } from '@/services/concept-set-create-error'
 import { ApiError } from '@/services/api-error'
@@ -1012,7 +1012,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     }
     const sig = expressionSignature(items)
 
-    const key = sourceKey || useWebAPIStore().getValidVocabularySource() || getSourceKey()
+    const key = sourceKey || conceptVocabularyKey(useWebAPIStore())
     if (!key) {
       includedError.value = tv('conceptSets.noVocabularySource')
       return

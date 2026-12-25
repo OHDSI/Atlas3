@@ -294,7 +294,7 @@ import { isInvalidConcept } from '@/utils/api-mappers'
 import { useWebAPIStore } from '@/stores/webapi'
 import { useThemeStore } from '@/stores/theme'
 import { useConceptDetailDrawerStore } from '@/stores/concept-detail-drawer'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 
 const { t } = useI18n()
 const webapiStore = useWebAPIStore()
@@ -317,7 +317,7 @@ const props = defineProps<Props>()
 // fallback the row links silently disappear whenever the parent forgets to
 // pass `:source-key` (or passes empty during initial render).
 const resolvedSourceKey = computed(
-  () => props.sourceKey || webapiStore.getValidVocabularySource() || getDefaultSourceKey() || '',
+  () => props.sourceKey || conceptVocabularyKey(webapiStore),
 )
 
 const emit = defineEmits<{

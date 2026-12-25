@@ -28,7 +28,7 @@ import { useI18n } from '@/composables/useI18n'
 import { useConceptSearchStore } from '@/stores/concept-search'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import ConceptSearch from './ConceptSearch.vue'
 import type { Concept, ConceptAddFlags } from '@/models/concept-set.types'
 
@@ -47,7 +47,7 @@ function routeQueryValue(value: unknown): string {
 
 const routeQuery = computed(() => routeQueryValue(route?.query.query))
 const selectedSourceKey = computed(
-  () => webapiStore.getValidVocabularySource() || getSourceKey() || ''
+  () => conceptVocabularyKey(webapiStore)
 )
 const conceptsInSet = computed(() => {
   const ids = new Set<number>()

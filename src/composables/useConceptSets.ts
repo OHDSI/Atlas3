@@ -9,7 +9,7 @@ import type { Concept } from '@/models/concept-set.types'
 import { searchConcepts as searchConceptsApi } from '@/services/concept-search.service'
 import { logger } from '@/utils/logger'
 import { debounce } from '@/utils/debounce'
-import { getSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 
 export function useConceptSets() {
   const store = useConceptPickerStore()
@@ -31,7 +31,12 @@ export function useConceptSets() {
       store.setSearchQuery(query)
       store.setSearchError(null)
 
-      const sourceKey = webapiStore.getValidVocabularySource() || getSourceKey()
+      const sourceKey = conceptVocabularyKey(webapiStore)
+      if (!sourceKey) {
+        store.setSearchResults([])
+        store.setSearchError('No vocabulary source available.')
+        return
+      }
       const result = await searchConceptsApi(sourceKey, query, { domain })
 
       if (result?.success) {
