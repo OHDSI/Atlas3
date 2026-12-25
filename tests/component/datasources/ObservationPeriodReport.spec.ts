@@ -5,6 +5,7 @@ import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import { createPinia } from 'pinia'
 import ObservationPeriodReport from '@/components/datasources/ObservationPeriodReport.vue'
+import BoxPlotChart from '@/components/ui/charts/AtlasBoxPlotChart.vue'
 import type { ObservationPeriodReport as OPR } from '@/models/datasource.types'
 
 const vuetify = createVuetify({ components, directives })
@@ -58,6 +59,22 @@ describe('ObservationPeriodReport', () => {
     expect(wrapper.find('[data-testid=duration-by-age-decile-chart]').exists()).toBe(true)
     expect(wrapper.find('[data-testid=persons-continuous-by-year-chart]').exists()).toBe(true)
     expect(wrapper.find('[data-testid=observation-periods-per-person-chart]').exists()).toBe(true)
+  })
+
+  it('colours the gender box plots by category and keeps the age decile one single-coloured', () => {
+    const wrapper = mount(ObservationPeriodReport, {
+      global: { plugins: [vuetify, createPinia()] },
+      props: { data: makeData() }
+    })
+
+    const colorByCategory = (testId: string) =>
+      wrapper
+        .findAllComponents(BoxPlotChart)
+        .find(c => c.attributes('data-testid') === testId)
+        ?.props('colorByCategory')
+    expect(colorByCategory('age-by-gender-chart')).toBe(true)
+    expect(colorByCategory('duration-by-gender-chart')).toBe(true)
+    expect(colorByCategory('duration-by-age-decile-chart')).toBe(false)
   })
 
   it('hides chart sections when data is missing', () => {

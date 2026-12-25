@@ -143,6 +143,18 @@ describe('BoxPlotChart', () => {
       expect(opt).toEqual({})
     })
 
+    it('uses one shared box colour unless colorByCategory is set', () => {
+      type BoxOpt = { series: Array<{ data: unknown[] }> }
+      const shared = createWrapper().findComponent({ name: 'VChart' }).props('option') as BoxOpt
+      expect(shared.series[0]!.data[0]).toEqual([0, 15, 35, 55, 90])
+
+      const byCategory = createWrapper({ colorByCategory: true })
+        .findComponent({ name: 'VChart' })
+        .props('option') as BoxOpt
+      const boxes = byCategory.series[0]!.data as Array<{ itemStyle: { color: string } }>
+      expect(boxes[0]!.itemStyle.color).not.toBe(boxes[1]!.itemStyle.color)
+    })
+
     it('passes title through to chart options', () => {
       const w = createWrapper({ title: 'Demographic Distribution' })
       const opt = w.findComponent({ name: 'VChart' }).props('option') as Record<string, unknown>

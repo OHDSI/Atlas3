@@ -202,7 +202,8 @@ describe('defaultBarChartOptions', () => {
 })
 
 describe('defaultPieChartOptions', () => {
-  const data = Array.from({ length: 11 }, (_, i) => ({ name: `n${i}`, value: i + 1 }))
+  // Zero-padded so sorted name order (which assigns colours) is index order.
+  const data = Array.from({ length: 11 }, (_, i) => ({ name: `n${String(i).padStart(2, '0')}`, value: i + 1 }))
 
   it('formats the tooltip and lists every slice in the legend', () => {
     const opts = asOpts(defaultPieChartOptions(data))
