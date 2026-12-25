@@ -106,6 +106,26 @@ describe('CohortTable', () => {
     expect(wrapper.emitted('create-cohort')).toBeTruthy()
   })
 
+  it.each([
+    { searchQuery: 'asthma', selectedTags: [], message: 'No cohorts match "asthma".' },
+    { searchQuery: '', selectedTags: ['demo'], message: 'No cohorts match the selected tags.' },
+    { searchQuery: 'asthma', selectedTags: ['demo'], message: 'No cohorts match "asthma" with the selected tags.' },
+  ])('offers to clear filters when $message', async ({ searchQuery, selectedTags, message }) => {
+    const wrapper = makeWrapper({ searchQuery, selectedTags })
+    expect(wrapper.get('.cohort-table__empty-text').text()).toBe(message)
+    await wrapper.get('button').trigger('click')
+    expect(wrapper.emitted('clear-filters')).toEqual([[]])
+    expect(wrapper.emitted('create-cohort')).toBeUndefined()
+  })
+
+  it('shows a placeholder for absent and malformed dates', () => {
+    const wrapper = makeWrapper({
+      cohorts: [{ ...sampleCohorts[0]!, createdDate: undefined, modifiedDate: 'invalid' }],
+    })
+    const cells = wrapper.findAll('td.cohort-table__col-date')
+    expect(cells.map(cell => cell.text())).toEqual(['No data', 'No data'])
+  })
+
   it('emits action events from the row buttons without bubbling row click', async () => {
     // The action column contains Print Friendly, Copy, and Delete.
     const wrapper = makeWrapper({ cohorts: [sampleCohorts[0]!], canCopy: true })
@@ -243,14 +263,25 @@ describe('CohortTable', () => {
       expect(names(wrapper)).toEqual(['Aspirin', 'metformin', 'Zoledronic acid'])
     })
 
-    it('respects externally controlled sort state', () => {
+    it('requests sort changes and waits for the parent to update controlled state', async () => {
       const wrapper = makeWrapper({
         cohorts: rows,
         sortKey: 'id',
         sortOrder: 'asc',
       })
 
+      await wrapper.get('[data-testid=cohort-table-sort-id]').trigger('click')
+      expect(wrapper.emitted('update:sortOrder')).toEqual([['desc']])
+      expect(wrapper.emitted('update:sortKey')).toBeUndefined()
+      expect(wrapper.get('th').attributes('aria-sort')).toBe('ascending')
+
+      await wrapper.get('[data-testid=cohort-table-sort-modified]').trigger('click')
+      expect(wrapper.emitted('update:sortKey')).toEqual([['modifiedDate']])
+      expect(wrapper.emitted('update:sortOrder')).toEqual([['desc'], ['desc']])
       expect(names(wrapper)).toEqual(['Zoledronic acid', 'Aspirin', 'metformin'])
+      await wrapper.setProps({ sortKey: 'modifiedDate', sortOrder: 'desc', cohorts: [rows[1]!, rows[2]!, rows[0]!] })
+      expect(names(wrapper)).toEqual(['Aspirin', 'metformin', 'Zoledronic acid'])
+      expect(wrapper.get('th').attributes('aria-sort')).toBe('none')
     })
 
     it('sorts by author and by created date', async () => {

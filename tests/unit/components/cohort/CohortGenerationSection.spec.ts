@@ -9,6 +9,7 @@ import { createRouter, createMemoryHistory } from 'vue-router'
 
 import CohortGenerationSection from '@/components/cohort/CohortGenerationSection.vue'
 import { useWebAPIStore } from '@/stores/webapi'
+import { logger } from '@/utils/logger'
 import { tr } from '../../../helpers/i18n-mock'
 
 const mockSourceAccessFor = {
@@ -102,7 +103,7 @@ const sourceRunTableStub = {
     'runDisabledReason',
     'extraActions',
   ],
-  emits: ['run', 'show-history', 'extra-action'],
+  emits: ['run', 'cancel', 'show-history', 'extra-action'],
   template: `
     <div data-testid="run-table-stub">
       <button
@@ -170,6 +171,158 @@ describe('CohortGenerationSection', () => {
     mockSourceAccessFor.canRead.mockImplementation(() => true)
     mockSourceAccessFor.canWrite.mockImplementation(() => true)
     document.body.innerHTML = ''
+  })
+
+  const stubs = {
+    DataSourceRunTable: sourceRunTableStub,
+    CohortReportDrawer: cohortReportDrawerStub,
+    PreviousRunsDialog: previousRunsDialogStub,
+  }
+
+  it.each([
+    [30, '30s ago'],
+    [120, '2m ago'],
+    [7200, '2h ago'],
+    [172800, '2d ago'],
+  ] as const)('shows the most recent completed run as %s seconds old', async (seconds, time) => {
+    const now = Date.parse('2025-05-01T12:00:00Z')
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    try {
+      const job = { cohortDefinitionId: 1, status: 'COMPLETE' }
+      const wrapper = mountSection({}, [
+        { ...job, id: 1, sourceKey: 'CCAE', startTime: '2025-01-01T00:00:00Z' },
+        { ...job, id: 2, sourceKey: 'MDCR', startTime: new Date(now - seconds * 1000).toISOString() },
+      ], [], stubs)
+      await flushPromises()
+      const section = wrapper.getComponent({ name: 'AtlasCollapsibleSection' })
+      expect(section.props('meta')).toBe(tr('cohortDefinitions.generation.section.lastRunMeta', {
+        time, source: 'MDCR',
+      }))
+      expect(section.props('stateChip')).toMatchObject({ label: '2 / 2 generated' })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('uses source keys for unnamed datasets and exposes elapsed milliseconds in history', async () => {
+    const startTime = '2025-01-01T00:00:00Z'
+    const endTime = '2025-01-01T00:00:05Z'
+    const wrapper = mountSection({}, [
+      { id: 1, cohortDefinitionId: 1, sourceKey: 'CCAE', status: 'CANCELED', startTime, endTime },
+    ], [{ ...ccae, sourceName: undefined }], stubs)
+    await flushPromises()
+    const section = wrapper.getComponent({ name: 'AtlasCollapsibleSection' })
+    expect(section.props('stateChip')).toMatchObject({ tone: 'neutral' })
+    const table = wrapper.getComponent({ name: 'DataSourceRunTable' })
+    expect(table.props('sources')).toMatchObject([{ sourceName: 'CCAE' }])
+    await wrapper.get('[data-testid="history-btn"]').trigger('click')
+    const history = wrapper.getComponent({ name: 'PreviousRunsDialog' })
+    expect(history.props('sourceName')).toBe('CCAE')
+    expect(history.props('executions')).toMatchObject([{
+      startTime: Date.parse(startTime), endTime: Date.parse(endTime), duration: 5000,
+    }])
+    await wrapper.setProps({ cohortId: null })
+    expect(history.props('executions')).toEqual([])
+    history.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'PreviousRunsDialog' }).exists()).toBe(false)
+  })
+
+  it.each(['inclusion', 'samples'])('restores a linked %s report after the first save', async report => {
+    const { wrapper, router } = mountSectionWithRouter({ cohortId: null }, [], [ccae], stubs)
+    await router.push({ query: { report, source: 'CCAE' } })
+    const store = useWebAPIStore()
+    expect(store.fetchCohortGenerationInfo).not.toHaveBeenCalled()
+    await wrapper.setProps({ cohortId: 9 })
+    await flushPromises()
+    expect(store.fetchSources).toHaveBeenCalledTimes(2)
+    expect(store.fetchCohortGenerationInfo).toHaveBeenCalledWith(9)
+    expect(wrapper.getComponent({ name: 'CohortReportDrawer' }).props()).toMatchObject({
+      modelValue: true, sourceKey: 'CCAE', reportType: report,
+    })
+  })
+
+  it.each([
+    { report: 'samples', source: 'UNKNOWN' },
+    { report: 'inclusion' },
+    { report: 'profile', source: 'CCAE' },
+  ])('ignores invalid report links %o', async query => {
+    const { wrapper, router } = mountSectionWithRouter({ cohortId: null }, [], [ccae], stubs)
+    await router.push({ query })
+    await wrapper.setProps({ cohortId: 1 })
+    await flushPromises()
+    expect(wrapper.getComponent({ name: 'CohortReportDrawer' }).props('modelValue')).toBe(false)
+  })
+
+  it('returns from a patient profile to samples and preserves other query parameters', async () => {
+    const { wrapper, router } = mountSectionWithRouter({}, [], [ccae], stubs)
+    await router.push({ query: { tab: 'generation' } })
+    const table = wrapper.getComponent({ name: 'DataSourceRunTable' })
+    const drawer = wrapper.getComponent({ name: 'CohortReportDrawer' })
+    table.vm.$emit('extra-action', 'unknown', 'CCAE')
+    await flushPromises()
+    expect(drawer.props('modelValue')).toBe(false)
+    table.vm.$emit('extra-action', 'samples', 'CCAE')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ tab: 'generation', report: 'samples', source: 'CCAE' })
+    await drawer.get('[data-testid="drawer-open-profile"]').trigger('click')
+    expect(drawer.props()).toMatchObject({ reportType: 'profile', personId: '42' })
+    await drawer.get('[data-testid="drawer-back"]').trigger('click')
+    expect(drawer.props()).toMatchObject({ reportType: 'samples', personId: null })
+    await drawer.get('[data-testid="drawer-close"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ tab: 'generation' })
+  })
+
+  it('ignores pending table actions after switching to an unsaved cohort', async () => {
+    // Keep the callbacks a row captured while the original cohort was still selected.
+    const wrapper = mountSection({}, [], [ccae], {
+      ...stubs,
+      DataSourceRunTable: {
+        name: 'DataSourceRunTable',
+        props: ['onRun', 'onCancel'],
+        template: '<div />',
+      },
+    })
+    await flushPromises()
+    const store = useWebAPIStore()
+    const run = vi.spyOn(store, 'generateCohort').mockResolvedValue(undefined as never)
+    const cancel = vi.spyOn(store, 'cancelCohortGeneration').mockResolvedValue(undefined)
+    const { onRun, onCancel } = wrapper.getComponent({ name: 'DataSourceRunTable' }).props()
+    await wrapper.setProps({ cohortId: null })
+    await onRun('CCAE')
+    await onCancel('CCAE')
+    expect(run).not.toHaveBeenCalled()
+    expect(cancel).not.toHaveBeenCalled()
+  })
+
+  it('keeps history open when a selected run has no source key', async () => {
+    const wrapper = mountSection({}, [], [ccae], stubs)
+    await flushPromises()
+    wrapper.getComponent({ name: 'DataSourceRunTable' }).vm.$emit('show-history', '')
+    await flushPromises()
+    await wrapper.get('[data-testid="history-select"]').trigger('click')
+    expect(wrapper.findComponent({ name: 'PreviousRunsDialog' }).exists()).toBe(true)
+    expect(wrapper.getComponent({ name: 'CohortReportDrawer' }).props('modelValue')).toBe(false)
+  })
+
+  it.each([
+    ['run', 'generateCohort', 'generate'],
+    ['cancel', 'cancelCohortGeneration', 'cancel'],
+  ] as const)('logs the source when %s fails', async (event, method, action) => {
+    const wrapper = mountSection({}, [], [ccae], stubs)
+    await flushPromises()
+    const error = new Error('Unavailable')
+    const request = vi.spyOn(useWebAPIStore(), method).mockRejectedValueOnce(error)
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    try {
+      wrapper.getComponent({ name: 'DataSourceRunTable' }).vm.$emit(event, 'CCAE')
+      await flushPromises()
+      expect(request).toHaveBeenCalledWith(1, 'CCAE')
+      expect(log).toHaveBeenCalledWith('CohortGenerationSection', `${action} failed for CCAE`, error)
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it('shows "Save cohort to generate" chip when cohortId is null', async () => {
