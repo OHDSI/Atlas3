@@ -18,18 +18,6 @@ export class PluginLoader {
     this.registry = registry
   }
 
-  private extractPathFromLocation(location: Location): string {
-    const hash = location.hash || ''
-
-    // Routes are hash-based: #/path or #/path?query. Normalize to path only.
-    if (!hash.startsWith('#/')) {
-      return '/'
-    }
-    const hashRoute = hash.slice(1)
-    const queryIndex = hashRoute.indexOf('?')
-    return queryIndex >= 0 ? hashRoute.slice(0, queryIndex) : hashRoute
-  }
-
   private getUrlParams(): URLSearchParams {
     const hash = window.location.hash || ''
     const queryIndex = hash.indexOf('?')
@@ -122,11 +110,10 @@ export class PluginLoader {
       registerApplication({
         name: registration.id,
         app: () => Promise.resolve(pluginModule),
-        activeWhen: location => {
-          const pluginPath = `/plugins/${registration.id}/`
-          const currentPath = this.extractPathFromLocation(location)
-          return currentPath.startsWith(pluginPath)
-        },
+        // Back/Forward changes the URL before Vue Router finishes its guards.
+        // Keep the current plugin active until Vue actually replaces its host.
+        activeWhen: () =>
+          document.getElementById(`plugin-${registration.id}`)?.hasAttribute('data-plugin-host') ?? false,
         customProps: () => {
           const containerId = `plugin-${registration.id}`
           const domElement = document.getElementById(containerId)

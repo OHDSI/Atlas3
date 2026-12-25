@@ -345,44 +345,25 @@ describe('PluginLoader', () => {
     });
 
     describe('activeWhen function', () => {
-      it('should return true when hash path matches plugin path', async () => {
+      it('waits for the Vue host even when browser history already points to the plugin', async () => {
         await loader.loadPlugin(mockPlugin);
-
-        const registerCall = (registerApplication as Mock).mock.calls[0][0];
-        const activeWhen = registerCall.activeWhen;
-
-        const result = activeWhen({ hash: '#/plugins/test-plugin/dashboard' });
-        expect(result).toBe(true);
+        const { activeWhen } = (registerApplication as Mock).mock.calls[0][0];
+        const location = { hash: '#/plugins/test-plugin/dashboard' };
+        const host = document.getElementById('plugin-test-plugin')!;
+        vi.mocked(document.getElementById).mockReturnValueOnce(null);
+        expect(activeWhen(location)).toBe(false);
+        expect(activeWhen(location)).toBe(false);
+        host.setAttribute('data-plugin-host', '');
+        expect(activeWhen(location)).toBe(true);
       });
 
-      it('should return false when hash path does not match plugin path', async () => {
+      it('keeps the plugin mounted while a leave guard is pending', async () => {
         await loader.loadPlugin(mockPlugin);
-
-        const registerCall = (registerApplication as Mock).mock.calls[0][0];
-        const activeWhen = registerCall.activeWhen;
-
-        const result = activeWhen({ hash: '#/other/path' });
-        expect(result).toBe(false);
-      });
-
-      it('should handle plugin root hash route', async () => {
-        await loader.loadPlugin(mockPlugin);
-
-        const registerCall = (registerApplication as Mock).mock.calls[0][0];
-        const activeWhen = registerCall.activeWhen;
-
-        const result = activeWhen({ hash: '#/plugins/test-plugin/' });
-        expect(result).toBe(true);
-      });
-
-      it('should return false when location has no hash route', async () => {
-        await loader.loadPlugin(mockPlugin);
-
-        const registerCall = (registerApplication as Mock).mock.calls[0][0];
-        const activeWhen = registerCall.activeWhen;
-
-        const result = activeWhen({ pathname: '/plugins/test-plugin/' });
-        expect(result).toBe(false);
+        const { activeWhen } = (registerApplication as Mock).mock.calls[0][0];
+        document.getElementById('plugin-test-plugin')!.setAttribute('data-plugin-host', '');
+        expect(activeWhen({ hash: '#/other/path' })).toBe(true);
+        vi.mocked(document.getElementById).mockReturnValue(null);
+        expect(activeWhen({ hash: '#/other/path' })).toBe(false);
       });
     });
 
