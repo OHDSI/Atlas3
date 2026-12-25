@@ -387,20 +387,22 @@ async function handleImport() {
   try {
     const result = await importRole(jsonData.value)
 
-    if (result) {
-      emit('success', result.name)
-      handleClose()
-    } else {
+    if (!result) {
       errorMessage.value = tv('components.config.permissions.importRoleRetry')
+      return
     }
+    emit('success', result.name)
   } catch (error) {
     errorMessage.value =
       error instanceof Error
         ? error.message
         : tv('components.config.permissions.importRoleError')
+    return
   } finally {
     importing.value = false
   }
+
+  handleClose()
 }
 
 /**

@@ -225,7 +225,7 @@ describe('RoleImportDialog', () => {
   })
 
   describe('file / validation error handlers', () => {
-    it.each([null, []] as const)('clears a file error when selection becomes %j', async selection => {
+    it.each([[null], [[]]] as const)('clears a file error when selection becomes %j', async selection => {
       const wrapper = mountDialog()
       const input = wrapper.getComponent({ name: 'VFileInput' })
       input.vm.$emit('update:modelValue', new File([], 'role.txt'))
@@ -419,15 +419,28 @@ describe('RoleImportDialog', () => {
     it('emits success and closes on a successful import', async () => {
       const wrapper = mountDialog()
       const vm = wrapper.vm as unknown as Vm
-      importRole.mockResolvedValueOnce({ id: 99, name: 'Analyst' })
+      let finish!: () => void
+      const pending = new Promise<void>(resolve => { finish = resolve })
+      importRole.mockImplementationOnce(async () => {
+        await pending
+        return { id: 99, name: 'Analyst' }
+      })
 
       await reachPreview(vm)
-      await vm.handleImport()
+      const importing = vm.handleImport()
+      wrapper.getComponent({ name: 'AtlasDialog' }).vm.$emit('close')
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+      expect(vm.validationComplete).toBe(true)
+      finish()
+      await importing
       await flushPromises()
 
       expect(importRole).toHaveBeenCalledOnce()
       expect(wrapper.emitted('success')).toBeTruthy()
       expect(wrapper.emitted('success')![0]).toEqual(['Analyst'])
+      expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+      expect(vm.validationComplete).toBe(false)
+      expect(vm.jsonData).toBeNull()
       expect(vm.errorMessage).toBeNull()
     })
 
@@ -441,6 +454,8 @@ describe('RoleImportDialog', () => {
       await flushPromises()
 
       expect(vm.errorMessage).toMatch(/Failed to import role/i)
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+      expect(vm.validationComplete).toBe(true)
       expect(wrapper.emitted('success')).toBeFalsy()
     })
 
@@ -466,6 +481,8 @@ describe('RoleImportDialog', () => {
       await flushPromises()
 
       expect(vm.errorMessage).toMatch(/Failed to import role/i)
+      expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+      expect(vm.validationComplete).toBe(true)
     })
 
     it('no-ops when there is no JSON to import', async () => {
