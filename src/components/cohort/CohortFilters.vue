@@ -299,7 +299,17 @@ const modifiedToLabel = t('common.modifiedTo')
 const clearAllLabel = t('search.clearAllSelections')
 
 const filtersMenuOpen = ref(false)
-const localFilters = ref<FilterState>({ ...props.filters })
+// Nested edits must not trigger the prop watcher and suppress update:filters.
+function copyFilters(filters: FilterState): FilterState {
+  return {
+    ...filters,
+    selectedTags: [...filters.selectedTags],
+    createdDateRange: { ...filters.createdDateRange },
+    modifiedDateRange: { ...filters.modifiedDateRange },
+  }
+}
+
+const localFilters = ref(copyFilters(props.filters))
 
 const showCreatedFromPicker = ref(false)
 const showCreatedToPicker = ref(false)
@@ -329,7 +339,7 @@ watch(
   () => props.filters,
   async newFilters => {
     isInternalUpdate = true
-    localFilters.value = { ...newFilters }
+    localFilters.value = copyFilters(newFilters)
     createdFromDate.value = newFilters.createdDateRange.from
     createdToDate.value = newFilters.createdDateRange.to
     modifiedFromDate.value = newFilters.modifiedDateRange.from
