@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import { createPinia, setActivePinia } from 'pinia'
 import * as components from 'vuetify/components'
@@ -370,41 +370,64 @@ describe('TagGroupDialog.vue', () => {
   })
 
   describe('Form submission', () => {
-    it('should emit save event with tagGroup data on submit', async () => {
+    it('saves edited fields and preserves the record ID', async () => {
       wrapper = mount(TagGroupDialog, {
-        props: {
-          modelValue: true,
-          tagGroup: mockTagGroup
-        },
-        global: {
-          plugins: [vuetify]
-        }
+        props: { modelValue: true, tagGroup: mockTagGroup },
+        global: { plugins: [vuetify] }
       })
 
-      await wrapper.vm.$nextTick()
+      const [name, color, icon, description] = wrapper.findAllComponents({ name: 'AtlasTextField' })
+      await name.get('input').setValue('Updated')
+      await color.get('input').setValue('#abcdef')
+      await icon.get('input').setValue('mdi-heart')
+      await description.get('textarea').setValue('Updated description')
+      const checkboxes = wrapper.findAllComponents({ name: 'AtlasCheckbox' })
+      const toggle = (label: string) => checkboxes.find(box => box.props('label') === label)!
+        .get('input').trigger('click')
+      await toggle('Mandatory')
+      await toggle('Show as Column')
+      await toggle('Allow Multiple')
+      await toggle('Free-form')
+      await flushPromises()
 
-      const buttons = wrapper.findAllComponents({ name: 'VBtn' })
-      const saveButton = buttons.find(btn => btn.text() === 'Save' && btn.props('color') === 'primary')
-
-      // Check that save button exists
-      expect(saveButton).toBeDefined()
+      const save = wrapper.findAllComponents({ name: 'AtlasButton' }).find(btn => btn.text() === 'Save')!
+      expect(save.props('disabled')).toBe(false)
+      await save.trigger('click')
+      expect(wrapper.emitted('save')).toEqual([[{
+        ...mockTagGroup,
+        name: 'Updated',
+        color: '#abcdef',
+        icon: 'mdi-heart',
+        description: 'Updated description',
+        mandatory: false,
+        showGroup: false,
+        multiSelection: true,
+        allowCustom: true
+      }]])
+      expect(save.props('loading')).toBe(false)
     })
 
-    it('should show loading state while saving', () => {
+    it('rejects an overlong name and clears the field error when corrected', async () => {
       wrapper = mount(TagGroupDialog, {
-        props: {
-          modelValue: true,
-          tagGroup: mockTagGroup
-        },
-        global: {
-          plugins: [vuetify]
-        }
+        props: { modelValue: true, tagGroup: null },
+        global: { plugins: [vuetify] }
       })
 
-      const buttons = wrapper.findAllComponents({ name: 'VBtn' })
-      const saveButton = buttons.find(btn => btn.text() === 'Save')
+      const name = wrapper.getComponent({ name: 'AtlasTextField' })
+      const form = wrapper.getComponent({ name: 'VForm' })
+      const create = wrapper.findAllComponents({ name: 'AtlasButton' }).find(btn => btn.text() === 'Create')!
+      await name.get('input').setValue('a'.repeat(256))
+      await flushPromises()
+      expect(create.props('disabled')).toBe(true)
+      await form.trigger('submit')
+      expect(wrapper.emitted('save')).toBeUndefined()
+      expect(name.props('error')).toContain('255')
 
-      expect(saveButton?.props()).toHaveProperty('loading')
+      const validName = 'a'.repeat(255)
+      await name.get('input').setValue(validName)
+      await form.trigger('submit')
+      expect(name.props('error')).toBeUndefined()
+      expect(wrapper.emitted('save')).toEqual([[expect.objectContaining({ name: validName, groups: [] })]])
     })
   })
 
@@ -441,7 +464,7 @@ describe('TagGroupDialog.vue', () => {
       })
 
       const dialog = wrapper.findComponent({ name: 'VDialog' })
-      await dialog.vm.$emit('update:model-value', false)
+      await dialog.vm.$emit('update:modelValue', false)
 
       expect(wrapper.emitted('update:modelValue')).toBeTruthy()
       expect(wrapper.emitted('update:modelValue')![0]).toEqual([false])

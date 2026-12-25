@@ -7,12 +7,16 @@
  * it (#155).
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import { createPinia, setActivePinia } from 'pinia'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 
+import { useWebAPIStore } from '@/stores/webapi'
+import type { FacetDefinition } from '@/composables/useConceptFacets'
+import ConceptTable from '@/components/concepts/ConceptTable.vue'
 import RecommendTab from '@/components/concepts/RecommendTab.vue'
 import ConceptFacetFilters from '@/components/concepts/ConceptFacetFilters.vue'
 import ConceptAddOptions from '@/components/concepts/ConceptAddOptions.vue'
@@ -32,11 +36,12 @@ global.ResizeObserver = vi.fn().mockImplementation(() => ({
   disconnect: vi.fn(),
 }))
 
-function mountTab() {
+function mountTab(active = false, sourceKey = ref('SYNPUF1K')) {
   return mount(RecommendTab, {
+    props: { active },
     global: {
       plugins: [vuetify],
-      provide: { sourceKey: { value: 'SYNPUF1K' } },
+      provide: { sourceKey },
     },
   })
 }
@@ -168,6 +173,9 @@ describe('RecommendTab derivation and filters (#509)', () => {
       'conceptClassId',
       'relationships',
     ])
+    const relationships = (filters.props('facets') as FacetDefinition[]).find(f => f.key === 'relationships')!
+    expect(relationships.display(concept(4))).toBe('')
+    expect(relationships.display(concept(5, { relationships: ['A', 'A', 'B'] }))).toBe('A, B')
     const options = filters.props('facetOptions') as Record<string, { value: string; count: number }[]>
     expect(options.relationships.map(o => [o.value, o.count])).toEqual([
       ['Lexical via standard', 2],
@@ -187,6 +195,11 @@ describe('RecommendTab derivation and filters (#509)', () => {
     filters.vm.$emit('update:facet', { key: 'domainId', values: ['Observation'] })
     await wrapper.vm.$nextTick()
     expect(rowIds(wrapper)).toEqual([2])
+
+    filters.vm.$emit('clear')
+    await wrapper.vm.$nextTick()
+    expect(filters.props('activeFilterCount')).toBe(0)
+    expect(rowIds(wrapper).sort()).toEqual([1, 2, 3])
   })
 
   it('adds only the selected recommendations', async () => {
@@ -194,10 +207,134 @@ describe('RecommendTab derivation and filters (#509)', () => {
     const wrapper = mountTab()
 
     await wrapper.find('[data-testid="concept-table-row-checkbox-2"] input').setValue(true)
-    wrapper.findComponent(ConceptAddOptions).vm.$emit('add')
+    await wrapper.get('[data-testid="add-option-descendants"] input').setValue(true)
+    await wrapper.get('[data-testid="add-selected"]').trigger('click')
     await wrapper.vm.$nextTick()
 
     expect(store.currentSet!.items.map(i => i.conceptId)).toEqual([100, 2])
+    expect(store.currentSet!.items[1]).toMatchObject({ includeDescendants: true })
+    expect(wrapper.emitted('concepts-added')).toEqual([[1]])
     expect(store.recommendedConcepts.map(c => c.conceptId)).toEqual([1, 3])
+  })
+})
+
+describe('RecommendTab loading and selection', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('waits for a source and reloads on activation, source change and refresh', async () => {
+    const store = primeRecommendations()
+    const load = vi.spyOn(store, 'loadRecommendedConcepts').mockResolvedValue()
+    const source = ref('')
+    const wrapper = mountTab(true, source)
+    const refresh = wrapper.get('.recommend-tab__bar-left button')
+    await refresh.trigger('click')
+    expect(load).not.toHaveBeenCalled()
+
+    source.value = 'A'
+    await wrapper.vm.$nextTick()
+    await wrapper.get('[data-testid="recommend-result-filter"] input').setValue('Wheezing')
+    await wrapper.setProps({ active: false })
+    await wrapper.setProps({ active: true })
+    expect(rowIds(wrapper)).toEqual([2])
+    source.value = 'B'
+    await wrapper.vm.$nextTick()
+    expect(rowIds(wrapper).sort()).toEqual([1, 2, 3])
+    await refresh.trigger('click')
+    expect(load.mock.calls).toEqual([['A'], ['A'], ['B'], ['B']])
+  })
+
+  it('prefers the resolved vocabulary and drops filters when the seed changes', async () => {
+    const store = primeRecommendations()
+    vi.spyOn(useWebAPIStore(), 'getValidVocabularySource').mockReturnValue('VOCAB')
+    const load = vi.spyOn(store, 'loadRecommendedConcepts').mockResolvedValue()
+    const wrapper = mountTab(true)
+    await wrapper.get('[data-testid="recommend-result-filter"] input').setValue('Asthma')
+    store.addConceptToSet(concept(99))
+    await wrapper.vm.$nextTick()
+    expect(load.mock.calls).toEqual([['VOCAB'], ['VOCAB']])
+    expect(rowIds(wrapper).sort()).toEqual([1, 2, 3])
+
+    store.currentSet!.items.forEach(item => (item.isExcluded = true))
+    await wrapper.vm.$nextTick()
+    expect(store.recommendedConcepts).toEqual([])
+    expect(wrapper.find('[data-testid="recommend-no-seed"]').exists()).toBe(true)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows a spinner for the first load and retains the table during refresh', async () => {
+    const store = primeRecommendations()
+    store.recommendedConcepts = []
+    store.loadingRecommended = true
+    const wrapper = mountTab()
+    expect(wrapper.find('[data-testid="recommend-loading"]').exists()).toBe(true)
+    expect(wrapper.findComponent(ConceptTable).exists()).toBe(false)
+    store.recommendedConcepts = [concept(1)]
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[data-testid="recommend-loading"]').exists()).toBe(false)
+    expect(wrapper.getComponent(ConceptTable).props('loading')).toBe(true)
+    expect(wrapper.getComponent(ConceptAddOptions).props('disabled')).toBe(true)
+  })
+
+  it('dismisses a load error without clearing the results', async () => {
+    const store = primeRecommendations()
+    store.recommendedError = 'Refresh failed'
+    const wrapper = mountTab()
+    expect(wrapper.text()).toContain('Refresh failed')
+    wrapper.getComponent({ name: 'AtlasAlert' }).vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(store.recommendedError).toBeNull()
+    expect(wrapper.text()).not.toContain('Refresh failed')
+    expect(rowIds(wrapper).sort()).toEqual([1, 2, 3])
+  })
+
+  it('resets pagination when the page size or search changes', async () => {
+    const store = primeRecommendations()
+    store.recommendedConcepts = Array.from({ length: 12 }, (_, i) => concept(i + 1))
+    const wrapper = mountTab()
+    const table = wrapper.getComponent(ConceptTable)
+    table.vm.$emit('update:itemsPerPage', 5)
+    await wrapper.vm.$nextTick()
+    table.vm.$emit('update:page', 2)
+    await wrapper.vm.$nextTick()
+    expect(table.props()).toMatchObject({ page: 2, itemsPerPage: 5 })
+    table.vm.$emit('update:itemsPerPage', 10)
+    await wrapper.vm.$nextTick()
+    expect(table.props()).toMatchObject({ page: 1, itemsPerPage: 10 })
+    table.vm.$emit('update:page', 2)
+    await wrapper.vm.$nextTick()
+    await wrapper.get('[data-testid="recommend-result-filter"] input').setValue('Concept 12')
+    expect(table.props('page')).toBe(1)
+    expect(rowIds(wrapper)).toEqual([12])
+  })
+
+  it('ignores empty selections and exact duplicates without announcing additions', async () => {
+    const store = primeRecommendations()
+    const wrapper = mountTab()
+    const options = wrapper.getComponent(ConceptAddOptions)
+    const add = vi.spyOn(store, 'addConceptToSet')
+    options.vm.$emit('add')
+    expect(add).not.toHaveBeenCalled()
+    await wrapper.get('[data-testid="concept-table-row-checkbox-2"] input').setValue(true)
+    store.addConceptToSet(concept(2))
+    options.vm.$emit('add')
+    await wrapper.vm.$nextTick()
+    expect(options.props('selectedCount')).toBe(0)
+    expect(store.currentSet!.items.map(i => i.conceptId)).toEqual([100, 2])
+    expect(wrapper.emitted('concepts-added')).toBeUndefined()
+  })
+
+  it('ignores a pending addition when the set has just closed', async () => {
+    const store = primeRecommendations()
+    const wrapper = mountTab()
+    await wrapper.get('[data-testid="concept-table-row-checkbox-2"] input').setValue(true)
+    const options = wrapper.getComponent(ConceptAddOptions)
+    store.currentSet = null
+    options.vm.$emit('add')
+    await wrapper.vm.$nextTick()
+    expect(store.currentSet).toBeNull()
+    expect(wrapper.emitted('concepts-added')).toBeUndefined()
+    expect(wrapper.find('[data-testid="recommend-no-seed"]').exists()).toBe(true)
   })
 })
