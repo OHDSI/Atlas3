@@ -65,7 +65,7 @@ describe('CharacterizationPerAnalysisView', () => {
     expect(firstTable.props('expanded')).toBe(false)
   })
 
-  it('places an analysis distribution table after its prevalence table', () => {
+  it('links expansion for both tables of an analysis and forwards exploration', async () => {
     const prevalence = {
       analysisId: 1, analysisName: 'Measures', covariateId: 11, covariateName: 'Weight', conceptId: 0,
       cohorts: COHORTS, count: { overall: { '1': 1, '2': 1 } }, pct: { overall: { '1': 50, '2': 50 } },
@@ -89,6 +89,12 @@ describe('CharacterizationPerAnalysisView', () => {
     expect(distributionTable.exists()).toBe(true)
     expect(prevalenceTable.element.compareDocumentPosition(distributionTable.element)
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    prevalenceTable.vm.$emit('explore', prevalence)
+    expect(w.emitted('explore')).toEqual([[prevalence]])
+    distributionTable.vm.$emit('update:expanded', false)
+    await w.vm.$nextTick()
+    expect(prevalenceTable.props('expanded')).toBe(false)
+    expect(distributionTable.props('expanded')).toBe(false)
   })
 
   it('filters groups by analysis, domain, cohort, and threshold', () => {

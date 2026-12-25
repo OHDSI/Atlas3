@@ -18,6 +18,45 @@ const baseProps = () => ({
 describe('ConfigureInspector', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  it.each([
+    ['group-by-analysis', 'groupByAnalysis'],
+    ['show-counts', 'showCounts'],
+    ['show-percent', 'showPercent'],
+    ['stddiff', 'showStdDiff'],
+    ['stddiff-ci', 'showStdDiffCI'],
+    ['strata-as-cols', 'strataAsCols'],
+  ] as const)('changes only the %s setting', async (id, field) => {
+    const props = baseProps()
+    const w = mount(ConfigureInspector, { global: { plugins: [vuetify] }, props })
+    const enabled = !props.config[field]
+    await w.get(`[data-testid="configure-${id}"] input`).setValue(enabled)
+    expect(w.emitted('update:config')).toEqual([[{ ...props.config, [field]: enabled }]])
+    expect(props.config[field]).toBe(!enabled)
+  })
+
+  it('keeps the chosen top K when enabling pinning and enforces a minimum of one', async () => {
+    const props = baseProps()
+    const w = mount(ConfigureInspector, { global: { plugins: [vuetify] }, props })
+    await w.get('[data-testid="configure-pin-topk"] input').setValue(true)
+    const config = { ...props.config, pinTopK: { enabled: true, k: 10 } }
+    expect(w.emitted('update:config')).toEqual([[config]])
+    await w.setProps({ config })
+    const input = w.get('input[type="number"]')
+    await input.setValue('25')
+    expect(w.emitted('update:config')?.at(-1)).toEqual([{ ...config, pinTopK: { enabled: true, k: 25 } }])
+    await input.setValue('')
+    expect(w.emitted('update:config')?.at(-1)).toEqual([{ ...config, pinTopK: { enabled: true, k: 1 } }])
+  })
+
+  it('changes continuous formatting independently of binary formatting', () => {
+    const props = baseProps()
+    const w = mount(ConfigureInspector, { global: { plugins: [vuetify] }, props })
+    const format = w.findAllComponents({ name: 'AtlasSelect' })
+      .find(select => select.attributes('data-testid') === 'configure-continuous-format')!
+    format.vm.$emit('update:modelValue', 'median-iqr')
+    expect(w.emitted('update:config')).toEqual([[{ ...props.config, continuousFormat: 'median-iqr' }]])
+  })
+
   it('does not render when closed', () => {
     const w = mount(ConfigureInspector, {
       global: { plugins: [vuetify] },

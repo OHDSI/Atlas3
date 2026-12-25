@@ -43,7 +43,13 @@ describe('LinkedCohortPicker', () => {
     await wrapper.find('[data-testid="linked-cohort-picker-add"]').trigger('click')
     expect(wrapper.findComponent({ name: 'CohortPickerDialog' }).props('modelValue')).toBe(true)
 
-    await wrapper.findComponent({ name: 'CohortPickerDialog' }).vm.$emit('select', [
+    const picker = wrapper.getComponent({ name: 'CohortPickerDialog' })
+    picker.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(false)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    await wrapper.get('[data-testid="linked-cohort-picker-add"]').trigger('click')
+    await picker.vm.$emit('select', [
       { id: 1, name: 'Target cohort' },
       { id: 2, name: 'Outcome cohort' },
     ])
