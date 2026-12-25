@@ -147,7 +147,8 @@ export async function httpClient<T>(endpoint: string, options: HttpClientOptions
           const text = await response.text()
           if (text) {
             try {
-              detail = (JSON.parse(text) as { message?: string }).message ?? text
+              const parsed = JSON.parse(text) as { message?: unknown } | null
+              detail = typeof parsed?.message === 'string' ? parsed.message : text
             } catch {
               detail = text
             }

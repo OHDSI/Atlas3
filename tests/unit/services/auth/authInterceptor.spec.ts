@@ -37,6 +37,7 @@ vi.mock('@/config/webapi', () => ({
   getWebAPIBaseUrl: () => webApiBaseUrl.value,
 }))
 
+import * as authConfig from '@/config/auth.config'
 import { setupAuthInterceptor, addBearerToken } from '@/services/auth/authInterceptor'
 import { useAuthStore } from '@/stores/auth'
 import { tokenManager } from '@/services/auth/tokenManager'
@@ -98,6 +99,35 @@ describe('AuthInterceptor', () => {
         'http://api.example.com/data',
         undefined
       )
+    })
+
+    it('preserves a 401 when the configured base URL cannot be parsed', async () => {
+      webApiBaseUrl.value = 'http://['
+      const clear = vi.spyOn(useAuthStore(), 'clearAuth')
+      setupAuthInterceptor()
+      const response = new Response(null, { status: 401 })
+      mockFetch.mockResolvedValueOnce(response)
+      expect(await window.fetch('/WebAPI/cohorts')).toBe(response)
+      expect(clear).not.toHaveBeenCalled()
+    })
+
+    it.each([true, false])('handles session expiry with authentication enabled = %s', async enabled => {
+      const config = authConfig.getAuthConfig()
+      const store = useAuthStore()
+      const open = vi.spyOn(store, 'openLoginModal')
+      vi.spyOn(authConfig, 'getAuthConfig').mockReturnValue({ ...config, userAuthenticationEnabled: enabled })
+      setupAuthInterceptor()
+      mockFetch.mockResolvedValueOnce(new Response(null, { status: 401 }))
+      await window.fetch(new URL(webApiBaseUrl.value))
+      expect(open).toHaveBeenCalledTimes(enabled ? 1 : 0)
+    })
+
+    it('returns the original 401 even when session cleanup fails', async () => {
+      vi.spyOn(useAuthStore(), 'clearAuth').mockImplementationOnce(() => { throw new Error('Unavailable') })
+      setupAuthInterceptor()
+      const response = new Response(null, { status: 401 })
+      mockFetch.mockResolvedValueOnce(response)
+      expect(await window.fetch(webApiBaseUrl.value)).toBe(response)
     })
 
     it('should clear auth on 401 response from the WebAPI', async () => {
