@@ -72,6 +72,13 @@ describe('ConceptSetSelectionDialog', () => {
       expect(wrapper.exists()).toBe(true)
     })
 
+    it('forwards dialog dismissal without selecting a concept set', () => {
+      const wrapper = mountComponent()
+      wrapper.getComponent({ name: 'AtlasDialog' }).vm.$emit('update:modelValue', false)
+      expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+      expect(wrapper.emitted('concept-set-selected')).toBeUndefined()
+    })
+
     it('should render the modernised eyebrow + accent rule + title block', () => {
       const wrapper = mountComponent()
       expect(wrapper.find('.cs-picker__eyebrow-row').exists()).toBe(true)
@@ -165,15 +172,25 @@ describe('ConceptSetSelectionDialog', () => {
       expect(vm.filteredSets.map(set => set.name)).toEqual(['Hypertension'])
     })
 
-    it('should show the filtered-empty container when nothing matches', async () => {
+    it('restores all rows with the chosen sort after clearing an empty search', async () => {
       const wrapper = mountComponent()
-      const searchInput = wrapper.findComponent({ name: 'VTextField' })
+      const table = wrapper.getComponent({ name: 'AtlasDataTable' })
+      expect(table.props('sortBy')).toEqual([{ key: 'modifiedDate', order: 'desc' }])
+      const byName = [{ key: 'name', order: 'asc' }]
+      table.vm.$emit('update:sortBy', byName)
+      await nextTick()
+      const searchInput = wrapper.getComponent({ name: 'VTextField' })
 
       await searchInput.vm.$emit('update:modelValue', 'nonexistent')
       await nextTick()
 
       expect(wrapper.find('.cs-picker__empty').exists()).toBe(true)
       expect(wrapper.text().toLowerCase()).toMatch(/no concept sets|no results/)
+      await wrapper.get('.cs-picker__empty button').trigger('click')
+      const restored = wrapper.getComponent({ name: 'AtlasDataTable' })
+      expect(restored.props('items')).toHaveLength(4)
+      expect(restored.props('sortBy')).toEqual(byName)
+      expect(searchInput.props('modelValue')).toBe('')
     })
   })
 

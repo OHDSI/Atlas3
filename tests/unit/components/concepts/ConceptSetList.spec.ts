@@ -86,6 +86,7 @@ describe('ConceptSetList', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setActivePinia(createPinia())
+    vi.spyOn(useConceptSetsStore(), 'fetchAll').mockResolvedValue()
     // Grant create/write access to concept sets so the add and edit
     // action buttons render enabled by default.
     const authStore = useAuthStore()
@@ -142,12 +143,11 @@ describe('ConceptSetList', () => {
 
   it('should fetch concept sets on mount', async () => {
     const store = useConceptSetsStore()
-    const fetchAllSpy = vi.spyOn(store, 'fetchAll').mockResolvedValue()
 
     mountComponent()
     await flushPromises()
 
-    expect(fetchAllSpy).toHaveBeenCalled()
+    expect(store.fetchAll).toHaveBeenCalledOnce()
   })
 
   it('should display concept sets in table', async () => {
@@ -209,6 +209,31 @@ describe('ConceptSetList', () => {
     expect(routerPush).not.toHaveBeenCalled()
   })
 
+  it('rejects blank names and discards the draft name when the dialog is dismissed', async () => {
+    const store = useConceptSetsStore()
+    const wrapper = mountComponent()
+    const add = wrapper.findAllComponents({ name: 'AtlasButton' })
+      .find(b => b.text().includes('New Concept Set'))!
+    await add.trigger('click')
+    const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' }).find(d => d.props('modelValue'))!
+    const name = () => dialog.findAllComponents({ name: 'AtlasTextField' })
+      .find(f => f.attributes('data-testid') === 'new-concept-set-name')!
+    name().vm.$emit('update:modelValue', '  ')
+    await wrapper.vm.$nextTick()
+    await vm(wrapper).confirmCreate()
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(store.currentSet).toBeNull()
+    name().vm.$emit('update:modelValue', 'Unfinished draft')
+    await wrapper.vm.$nextTick()
+    expect(name().props('modelValue')).toBe('Unfinished draft')
+    dialog.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(dialog.props('modelValue')).toBe(false)
+    await add.trigger('click')
+    expect(name().props('modelValue')).toBe('')
+    expect(routerPush).not.toHaveBeenCalled()
+  })
+
   it('disables the add button with a reason when the user cannot create', async () => {
     useAuthStore().setUser({
       login: 'tester',
@@ -223,6 +248,10 @@ describe('ConceptSetList', () => {
       .find(btn => btn.text().includes('New Concept Set'))
     expect(addBtn!.props('disabled')).toBe(true)
     expect(wrapper.find('[data-testid="disabled-reason-wrap"]').exists()).toBe(true)
+    const add = wrapper.findAllComponents({ name: 'AtlasButton' })
+      .find(b => b.text().includes('New Concept Set'))!
+    add.vm.$emit('click')
+    expect(vm(wrapper).showNewDialog).toBe(false)
   })
 
   describe('new concept set dialog', () => {
@@ -346,7 +375,7 @@ describe('ConceptSetList', () => {
       const field = wrapper.findAllComponents({ name: 'AtlasTextField' })
         .find(f => f.attributes('data-testid') === 'new-concept-set-search-terms')
       expect(field).toBeDefined()
-      field!.vm.$emit('update:model-value', 'new terms')
+      field!.vm.$emit('update:modelValue', 'new terms')
       await wrapper.vm.$nextTick()
 
       expect(vm(wrapper).createError).toBe('')
@@ -366,6 +395,14 @@ describe('ConceptSetList', () => {
       expect(vm(wrapper).createError).not.toBe('')
       expect(routerPush).not.toHaveBeenCalled()
     })
+  })
+
+  it('reports a failed import without opening an editor', async () => {
+    const wrapper = mountComponent()
+    wrapper.getComponent({ name: 'EntityImportButton' }).vm.$emit('failed', 'Invalid concept set')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="atlas-feedback"]').text()).toContain('Invalid concept set')
+    expect(routerPush).not.toHaveBeenCalled()
   })
 
   it('should display error alert when store has error', async () => {
@@ -398,7 +435,6 @@ describe('ConceptSetList', () => {
 
   it('should duplicate a concept set when the duplicate button is clicked', async () => {
     const store = useConceptSetsStore()
-    vi.spyOn(store, 'fetchAll').mockResolvedValue()
     const copySpy = vi.spyOn(store, 'copy').mockResolvedValue({ id: 789 } as never)
     const wrapper = mountComponent()
     store.conceptSets = mockConceptSets
@@ -417,10 +453,53 @@ describe('ConceptSetList', () => {
     })
   })
 
-  it('should delete a concept set after list confirmation', async () => {
+  it('keeps the list open when copying fails', async () => {
     const store = useConceptSetsStore()
-    vi.spyOn(store, 'fetchAll').mockResolvedValue()
-    const removeSpy = vi.spyOn(store, 'remove').mockResolvedValue(true)
+    const copy = vi.spyOn(store, 'copy').mockResolvedValue(null)
+    store.conceptSets = mockConceptSets
+    const wrapper = mountComponent()
+    await wrapper.get('[title="Clone"]').trigger('click')
+    await flushPromises()
+    expect(copy).toHaveBeenCalledWith(123)
+    expect(routerPush).not.toHaveBeenCalled()
+  })
+
+  it('opens the clicked concept set and ignores a row without an id', async () => {
+    const store = useConceptSetsStore()
+    store.conceptSets = mockConceptSets
+    const wrapper = mountComponent()
+    await wrapper.get('tbody tr').trigger('click')
+    expect(routerPush).toHaveBeenCalledWith({ name: 'conceptset-edit', params: { id: '123' } })
+    store.conceptSets = [{ name: 'Missing ID' } as ConceptSetListItem]
+    await wrapper.vm.$nextTick()
+    await wrapper.get('tbody tr').trigger('click')
+    expect(routerPush).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the user cancel or dismiss a deletion without removing the set', async () => {
+    const store = useConceptSetsStore()
+    const remove = vi.spyOn(store, 'remove')
+    store.conceptSets = mockConceptSets
+    const wrapper = mountComponent()
+    const button = wrapper.findAllComponents({ name: 'VBtn' }).find(b => b.props('icon') === 'mdi-delete-outline')!
+    await button.trigger('click')
+    const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' }).find(d => d.props('modelValue'))!
+    const cancel = dialog.findAllComponents({ name: 'AtlasButton' }).find(b => b.text() === 'Cancel')!
+    await cancel.trigger('click')
+    expect(dialog.props('modelValue')).toBe(false)
+    await button.trigger('click')
+    expect(dialog.props('modelValue')).toBe(true)
+    dialog.vm.$emit('update:modelValue', false)
+    dialog.vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(dialog.props('modelValue')).toBe(false)
+    expect(remove).not.toHaveBeenCalled()
+    expect(routerPush).not.toHaveBeenCalled()
+  })
+
+  it('keeps confirmation open after a failed deletion and ignores duplicate confirmation after success', async () => {
+    const store = useConceptSetsStore()
+    const removeSpy = vi.spyOn(store, 'remove').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     const wrapper = mountComponent()
     store.conceptSets = mockConceptSets
     await wrapper.vm.$nextTick()
@@ -431,11 +510,21 @@ describe('ConceptSetList', () => {
 
     expect(deleteButtons).toHaveLength(2)
     await deleteButtons[0].trigger('click')
-    expect((wrapper.vm as unknown as { showDeleteDialog: boolean }).showDeleteDialog).toBe(true)
+    const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' }).find(d => d.props('modelValue'))!
+    const { confirmDelete } = wrapper.vm as unknown as { confirmDelete: () => Promise<void> }
+    await confirmDelete()
+    expect(dialog.props('modelValue')).toBe(true)
+    await confirmDelete()
+    expect(dialog.props('modelValue')).toBe(false)
+    await confirmDelete()
+    expect(removeSpy.mock.calls).toEqual([[123], [123]])
+  })
 
-    await (wrapper.vm as unknown as { confirmDelete: () => Promise<void> }).confirmDelete()
-    expect(removeSpy).toHaveBeenCalledWith(123)
-    expect((wrapper.vm as unknown as { showDeleteDialog: boolean }).showDeleteDialog).toBe(false)
+  it('leaves the author cell blank if both name and login are empty', async () => {
+    const store = useConceptSetsStore()
+    store.conceptSets = [{ id: 1, name: 'Orphaned', createdBy: { id: 42, name: null, login: '' } }]
+    const wrapper = mountComponent()
+    expect(wrapper.get('tbody tr').findAll('td').at(-2)!.text()).toBe('')
   })
 
   it('should format author name from object', async () => {
@@ -464,7 +553,6 @@ describe('ConceptSetList', () => {
 
   it('sorts by the author name shown in the cell', async () => {
     const store = useConceptSetsStore()
-    vi.spyOn(store, 'fetchAll').mockResolvedValue()
     const wrapper = mountComponent()
     store.conceptSets = [
       { id: 1, name: 'A', createdBy: { id: 1, name: 'Zoe Admin', login: 'zoe' } },
@@ -472,14 +560,15 @@ describe('ConceptSetList', () => {
       { id: 3, name: 'C', createdBy: { id: 3, name: null, login: 'carl' } },
     ]
     store.filterTerm = ''
-    const sortBy = (wrapper.vm as unknown as { sortBy: Array<{ key: string; order: 'asc' | 'desc' }> }).sortBy
+    await wrapper.vm.$nextTick()
+    const table = wrapper.getComponent({ name: 'AtlasDataTable' })
     const authors = () => wrapper.findAll('tbody tr').map(row => row.findAll('td').at(-2)!.text())
 
-    sortBy.splice(0, sortBy.length, { key: 'createdBy', order: 'asc' })
+    table.vm.$emit('update:sortBy', [{ key: 'createdBy', order: 'asc' }])
     await flushPromises()
     expect(authors()).toEqual(['bob', 'carl', 'Zoe Admin'])
 
-    sortBy.splice(0, sortBy.length, { key: 'createdBy', order: 'desc' })
+    table.vm.$emit('update:sortBy', [{ key: 'createdBy', order: 'desc' }])
     await flushPromises()
     expect(authors()).toEqual(['Zoe Admin', 'carl', 'bob'])
   })
@@ -561,6 +650,7 @@ describe('ConceptSetList', () => {
   })
 
   it('should set items per page', async () => {
+    useConceptSetsStore().conceptSets = mockConceptSets
     const wrapper = mountComponent()
     await wrapper.vm.$nextTick()
 
