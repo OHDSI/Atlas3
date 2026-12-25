@@ -95,6 +95,44 @@ test.describe('Concept Set list', () => {
     ).toHaveCount(0)
   })
 
+  test('retries a failed read after create on the same record and persists the edited name', async ({ page }) => {
+    const writes: string[] = []
+    let savedName = ''
+    let failRead = true
+    await page.route('**/WebAPI/conceptset', route => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      writes.push('POST')
+      savedName = route.request().postDataJSON().name
+      return route.fulfill({ json: { id: 1, name: savedName } })
+    })
+    await page.route('**/WebAPI/conceptset/1', route => {
+      if (route.request().method() === 'PUT') {
+        writes.push('PUT 1')
+        savedName = route.request().postDataJSON().name
+      } else if (failRead) {
+        failRead = false
+        return route.fulfill({ status: 400, json: { message: 'Failed to reload' } })
+      }
+      return route.fulfill({ json: { id: 1, name: savedName } })
+    })
+
+    await createNewConceptSet(page)
+    const save = page.getByTestId('cs-editor-primary-btn')
+    await save.click()
+    await expect(save).toHaveText('Save')
+    await expect(save).toBeEnabled()
+    const title = page.locator('.cs-editor__title-input')
+    await expect(title).toHaveValue('New test set')
+    await title.fill('Recovered concept set')
+    await save.click()
+    await expect(page).toHaveURL(/conceptset\/1$/)
+    expect(writes).toEqual(['POST', 'PUT 1'])
+    await page.reload()
+    await expect(title).toHaveValue('Recovered concept set')
+    await page.getByTestId('cs-editor-close-btn').click()
+    await expect(page.locator('.concept-set-list table tbody tr')).toHaveCount(MOCKED_SETS.length)
+  })
+
   test('opens the editor for an existing concept set', async ({ page }) => {
     // Rows open the editor on click; the list has no separate Edit button.
     await page

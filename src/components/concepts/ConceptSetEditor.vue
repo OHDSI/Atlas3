@@ -1470,8 +1470,10 @@ async function onSave() {
         emit('update:modelValue', false)
       }
     } else {
+      const partiallyCreated = !updating && original?.id != null
+      if (partiallyCreated) hasUnsavedChanges.value = true
       notify.danger(
-        tv(updating ? 'conceptSets.updateFailed' : 'conceptSets.createFailed'),
+        tv(updating || partiallyCreated ? 'conceptSets.updateFailed' : 'conceptSets.createFailed'),
         { message: store.error ?? undefined }
       )
     }

@@ -18,6 +18,7 @@ import {
 } from '@/utils/api-mappers'
 import { logger } from '@/utils/logger'
 import { httpGet, httpPost, httpPostRead, httpPut, httpDelete } from '@/services/http-client'
+import { ConceptSetCreateError } from '@/services/concept-set-create-error'
 import { ApiError } from '@/services/api-error'
 import { getConceptsByIds } from '@/services/concept-search.service'
 import { getSourceKey } from '@/config/webapi'
@@ -169,6 +170,7 @@ export async function getConceptSetById(
 export async function createConceptSet(
   conceptSet: Omit<ConceptSet, 'id' | 'createdDate' | 'createdBy' | 'modifiedDate' | 'modifiedBy'>
 ): Promise<ConceptSet> {
+  let createdId: number | undefined
   try {
     const authStore = useAuthStore()
     const metadataPayload = {
@@ -179,6 +181,7 @@ export async function createConceptSet(
     const data = await authStore.executeWithUserRefresh(async () => {
       const created = await httpPost<ConceptSetAPIResponse>('/conceptset', metadataPayload)
 
+      createdId = created.id
       if ((conceptSet.items?.length || 0) > 0 && created.id) {
         const itemsPayload = (conceptSet.items || []).map(item => ({
           conceptId: item.conceptId,
@@ -187,7 +190,16 @@ export async function createConceptSet(
           includeMapped: item.includeMapped ? 1 : 0,
         }))
 
-        await httpPut(`/conceptset/${created.id}/items`, itemsPayload)
+        try {
+          await httpPut(`/conceptset/${created.id}/items`, itemsPayload)
+        } catch (error) {
+          // The normal refresh only runs on success. Fetch the new owner's
+          // write grant so the editor can retry the item write on this id.
+          await authStore.refreshUser().catch(err => {
+            logger.warn('ConceptSet', 'Failed to refresh permissions after creation', err)
+          })
+          throw error
+        }
       }
 
       return created
@@ -198,6 +210,7 @@ export async function createConceptSet(
     return mapConceptSetFromAPI(data)
   } catch (error) {
     logger.error('ConceptSet', 'Failed to create concept set', error)
+    if (createdId) throw new ConceptSetCreateError(createdId, error)
     throw error
   }
 }

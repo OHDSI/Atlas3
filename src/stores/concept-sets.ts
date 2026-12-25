@@ -46,6 +46,7 @@ import { toggleTagFilter } from '@/utils/asset-tags'
 import { debounce } from '@/utils/debounce'
 import { getSourceKey } from '@/config/webapi'
 import { useI18n } from '@/composables/useI18n'
+import { ConceptSetCreateError } from '@/services/concept-set-create-error'
 import { ApiError } from '@/services/api-error'
 
 export interface ConceptSetFilterState {
@@ -338,6 +339,13 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       return saved
     } catch (err) {
       if (!isCurrent()) return null
+      if (action === 'create' && err instanceof ConceptSetCreateError && editor &&
+          editingRows && editor.id == null) {
+        // Adopt the server id in place. Replacing the draft would reset the
+        // editor's pending rows, title and tags, and a second POST may conflict.
+        editor.id = err.createdId
+        editor.name = submitted.name
+      }
       const fallback = action === 'create' ? tv('conceptSets.createFailed') : tv('conceptSets.updateFailed')
       error.value = saveErrorMessage(err, fallback)
       logger.error('ConceptSetsStore', 'Save concept set error', err)
