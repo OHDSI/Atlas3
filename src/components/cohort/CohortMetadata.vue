@@ -42,7 +42,7 @@
         >
           <AtlasChip
             v-for="(tag, index) in localTags"
-            :key="index"
+            :key="tag.id ?? tag.name"
             :color="tag.color || 'var(--atlas-color-primary)'"
             closable
             class="metadata-tags__chip"
@@ -183,7 +183,7 @@ function addTag() {
     color: newTagColor.value !== '#1f425a' ? newTagColor.value : undefined,
   }
 
-  localTags.value.push(newTag)
+  localTags.value = [...localTags.value, newTag]
   emit('update:tags', localTags.value)
 
   // Reset input
@@ -194,7 +194,7 @@ function addTag() {
 
 // Remove tag
 function removeTag(index: number) {
-  localTags.value.splice(index, 1)
+  localTags.value = localTags.value.filter((_, i) => i !== index)
   emit('update:tags', localTags.value)
 }
 
