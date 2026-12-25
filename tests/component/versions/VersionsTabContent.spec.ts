@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, ref } from 'vue'
+import { defineComponent, ref, type PropType } from 'vue'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import type { VersionsConfig, VersionsTableItem } from '@/components/versions/types'
 
@@ -29,11 +29,6 @@ const copyPathway = vi.fn()
 const copyIR = vi.fn()
 const copyCharacterization = vi.fn()
 const getPathwayVersions = vi.fn()
-const saveCohortPreview = vi.fn()
-const saveConceptSetPreview = vi.fn()
-const savePathwayPreview = vi.fn()
-const saveIRPreview = vi.fn()
-const saveCharacterizationPreview = vi.fn()
 
 vi.mock('@/services/cohort-definition-versions.service', () => ({
   getVersions: vi.fn().mockResolvedValue([]),
@@ -62,27 +57,11 @@ vi.mock('@/services/characterization-versions.service', () => ({
   copyVersion: (...args: unknown[]) => copyCharacterization(...args),
 }))
 
-vi.mock('@/stores/cohort', () => ({
-  useCohortStore: () => ({ savePreviewAsCurrent: saveCohortPreview }),
-}))
-vi.mock('@/stores/concept-sets', () => ({
-  useConceptSetsStore: () => ({ savePreviewAsCurrent: saveConceptSetPreview }),
-}))
-vi.mock('@/stores/pathway', () => ({
-  usePathwayStore: () => ({ savePreviewAsCurrent: savePathwayPreview }),
-}))
-vi.mock('@/stores/incidence-rate', () => ({
-  useIncidenceRateStore: () => ({ savePreviewAsCurrent: saveIRPreview }),
-}))
-vi.mock('@/stores/characterization', () => ({
-  useCharacterizationStore: () => ({ savePreviewAsCurrent: saveCharacterizationPreview }),
-}))
-
 const VersionsTableStub = defineComponent({
   name: 'VersionsTable',
   props: {
     filteredVersions: {
-      type: Array,
+      type: Array as PropType<VersionsTableItem[]>,
       default: () => [],
     },
   },
@@ -101,17 +80,6 @@ const VersionCommentDialogStub = defineComponent({
   },
   emits: ['saved', 'update:modelValue'],
   template: '<div data-testid="comment-dialog" />',
-})
-
-const AtlasDialogStub = defineComponent({
-  name: 'AtlasDialog',
-  template: '<div><slot /><slot name="actions" /></div>',
-})
-
-const AtlasButtonStub = defineComponent({
-  name: 'AtlasButton',
-  emits: ['click'],
-  template: '<button @click="$emit(\'click\')"><slot /></button>',
 })
 
 function makeConfig(assetType: VersionsConfig['assetType']): VersionsConfig {
@@ -160,11 +128,6 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     copyIR.mockResolvedValue({ id: 104 })
     copyCharacterization.mockResolvedValue({ id: 105 })
     getPathwayVersions.mockResolvedValue([])
-    saveCohortPreview.mockResolvedValue(true)
-    saveConceptSetPreview.mockResolvedValue(true)
-    savePathwayPreview.mockResolvedValue(true)
-    saveIRPreview.mockResolvedValue(true)
-    saveCharacterizationPreview.mockResolvedValue(true)
   })
 
   for (const assetType of Object.keys(copyServices) as (keyof typeof copyServices)[]) {
@@ -175,9 +138,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
           stubs: {
             VersionsTable: VersionsTableStub,
             VersionCommentDialog: true,
-            AtlasDialog: true,
             AtlasSnackbar: true,
-            AtlasButton: true,
           },
         },
       })
@@ -206,9 +167,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
         stubs: {
           VersionsTable: VersionsTableStub,
           VersionCommentDialog: VersionCommentDialogStub,
-          AtlasDialog: true,
           AtlasSnackbar: true,
-          AtlasButton: true,
         },
       },
     })
@@ -242,7 +201,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     }])
     const wrapper = mount(VersionsTabContent, {
       props: { config: makeConfig('pathway-analysis') },
-      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: VersionCommentDialogStub, AtlasDialog: true, AtlasSnackbar: true, AtlasButton: true } },
+      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: VersionCommentDialogStub, AtlasSnackbar: true } },
     })
     await flushAsync()
     wrapper.findComponent(VersionCommentDialogStub).vm.$emit('saved', { version: 4, comment })
@@ -263,7 +222,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     vi.stubGlobal('confirm', vi.fn(() => false))
     const wrapper = mount(VersionsTabContent, {
       props: { config },
-      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasDialog: true, AtlasSnackbar: true, AtlasButton: true } },
+      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasSnackbar: true } },
     })
     await flushAsync()
     wrapper.findComponent(VersionsTableStub).vm.$emit('preview', 5)
@@ -282,7 +241,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     try {
       const wrapper = mount(VersionsTabContent, {
         props: { config },
-        global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasDialog: true, AtlasSnackbar: true, AtlasButton: true } },
+        global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasSnackbar: true } },
       })
       await flushAsync()
       wrapper.getComponent(VersionsTableStub).vm.$emit('copy', 5)
@@ -301,7 +260,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     copyIR.mockRejectedValueOnce(new Error('copy failed'))
     const wrapper = mount(VersionsTabContent, {
       props: { config: makeConfig('ir') },
-      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasDialog: true, AtlasSnackbar: true, AtlasButton: true } },
+      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasSnackbar: true } },
     })
     await flushAsync()
     wrapper.findComponent(VersionsTableStub).vm.$emit('copy', 3)
@@ -317,7 +276,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     config.clearPreview = vi.fn()
     const wrapper = mount(VersionsTabContent, {
       props: { config },
-      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasDialog: true, AtlasSnackbar: true, AtlasButton: true } },
+      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasSnackbar: true } },
     })
     await flushAsync()
     wrapper.findComponent(VersionsTableStub).vm.$emit('copy', 3)
@@ -336,7 +295,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     vi.stubGlobal('confirm', vi.fn(() => true))
     const wrapper = mount(VersionsTabContent, {
       props: { config },
-      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasDialog: true, AtlasSnackbar: true, AtlasButton: true } },
+      global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasSnackbar: true } },
     })
     await flushAsync()
     wrapper.findComponent(VersionsTableStub).vm.$emit('copy', 3)
@@ -347,30 +306,30 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     vi.unstubAllGlobals()
   })
 
-  it('saves preview versions through the matching asset store and reports failures', async () => {
-    savePathwayPreview.mockResolvedValueOnce(false)
-    saveIRPreview.mockRejectedValueOnce(new Error('save failed'))
-    const cases: Array<[VersionsConfig['assetType'], ReturnType<typeof vi.fn>, 'success' | 'danger']> = [
-      ['cohortdefinition', saveCohortPreview, 'success'],
-      ['conceptset', saveConceptSetPreview, 'success'],
-      ['pathway-analysis', savePathwayPreview, 'danger'],
-      ['ir', saveIRPreview, 'danger'],
-      ['characterization', saveCharacterizationPreview, 'success'],
-    ]
+  it('keeps the current row visible while filtering history and restores all rows on clear', async () => {
+    const snapshot = { assetId: 42, createdDate: 1704067200000, archived: false }
+    getPathwayVersions.mockResolvedValueOnce([
+      { ...snapshot, version: 1, createdBy: { id: 1, name: 'Ada' } },
+      { ...snapshot, version: 2, createdBy: { id: 2, name: 'Grace' } },
+    ])
+    const wrapper = mount(VersionsTabContent, {
+      props: { config: makeConfig('pathway-analysis') },
+      global: {
+        stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasSnackbar: true },
+      },
+    })
+    await flushAsync()
+    const table = wrapper.getComponent(VersionsTableStub)
+    const displayed = () => table.props('filteredVersions').map(row => row.version)
+    expect(displayed()).toEqual([0, 2, 1])
 
-    for (const [assetType, save, severity] of cases) {
-      const wrapper = mount(VersionsTabContent, {
-        props: { config: makeConfig(assetType) },
-        global: { stubs: { VersionsTable: VersionsTableStub, VersionCommentDialog: true, AtlasDialog: AtlasDialogStub, AtlasSnackbar: true, AtlasButton: AtlasButtonStub } },
-      })
-      await flushAsync()
-      await wrapper.findAll('button').at(-1)!.trigger('click')
-      await vi.dynamicImportSettled()
-      await flushAsync()
+    table.vm.$emit('author-filter', 'Ada')
+    await flushAsync()
+    expect(displayed()).toEqual([0, 1])
 
-      expect(save).toHaveBeenCalledOnce()
-      expect(wrapper.findComponent({ name: 'AtlasSnackbar' }).props('severity')).toBe(severity)
-      wrapper.unmount()
-    }
+    table.vm.$emit('clear-filters')
+    await flushAsync()
+    expect(displayed()).toEqual([0, 2, 1])
+    expect(getPathwayVersions).toHaveBeenCalledOnce()
   })
 })

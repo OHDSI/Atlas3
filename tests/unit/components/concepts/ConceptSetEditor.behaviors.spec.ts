@@ -930,11 +930,16 @@ describe('ConceptSetEditor behaviors', () => {
       expect(primary(w).classes()).not.toContain('v-btn--loading')
     })
 
-    it('cancels the save-as-current confirmation', async () => {
+    it('cancels the save-as-current confirmation without leaving preview', async () => {
       const w = mountPreview()
+      const store = useConceptSetsStore()
+      const save = vi.spyOn(store, 'savePreviewAsCurrent')
       await nextTick()
       await primary(w).trigger('click')
       await buttonIn(w, 'Save as current version', 'Cancel').trigger('click')
+      expect(save).not.toHaveBeenCalled()
+      expect(w.emitted('save')).toBeUndefined()
+      expect(store.previewVersion).toEqual(previewVersion)
       expect(dialog(w, 'Save as current version').exists()).toBe(false)
     })
   })

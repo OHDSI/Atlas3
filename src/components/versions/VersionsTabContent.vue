@@ -28,37 +28,11 @@
       :text="snackbar.message"
       :timeout="3000"
     />
-
-    <!-- Save Preview as Current Confirmation Dialog (T064) -->
-    <AtlasDialog
-      v-model="saveConfirmDialogOpen"
-      eyebrow="VERSIONS"
-      :title="t('common.saveAsCurrentVersion').value"
-      max-width="500"
-      persistent
-      @close="saveConfirmDialogOpen = false"
-    >
-      {{ t('common.savePreviewWarning') }}
-      <template #actions>
-        <AtlasButton
-          variant="ghost"
-          @click="saveConfirmDialogOpen = false"
-        >
-          {{ t('common.cancel') }}
-        </AtlasButton>
-        <AtlasButton
-          :loading="savingPreview"
-          @click="handleSavePreviewAsCurrent"
-        >
-          {{ t('common.save') }}
-        </AtlasButton>
-      </template>
-    </AtlasDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasDialog, AtlasSnackbar } from '@/components/ui'
+import { AtlasSnackbar } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import { logger } from '@/utils/logger'
 import { onMounted, ref, reactive } from 'vue'
@@ -82,14 +56,12 @@ const props = defineProps<{
 
 // Composables
 const router = useRouter()
-const { t, tv } = useI18n()
+const { tv } = useI18n()
 const versionManager = useVersions(props.config)
 
 // Local state
 const commentDialogOpen = ref(false)
 const selectedVersion = ref<Version | null>(null)
-const saveConfirmDialogOpen = ref(false)
-const savingPreview = ref(false)
 const snackbar = reactive({
   show: false,
   message: '',
@@ -213,62 +185,6 @@ async function handleCopy(versionNumber: number): Promise<void> {
   } catch (error) {
     logger.error('VersionsTabContent', 'Failed to copy version', error)
     showSnackbar(tv('versions.copyError'), 'error')
-  }
-}
-
-/**
- * Handle save preview as current
- * User Story 5 implementation (T065-T067)
- */
-async function handleSavePreviewAsCurrent(): Promise<void> {
-  saveConfirmDialogOpen.value = false
-  savingPreview.value = true
-
-  try {
-    // T065: Call the appropriate store action to save preview as current
-    // This will save the current preview state as the new current version
-    const success = await savePreviewAsCurrent()
-
-    if (success) {
-      // The store's own savePreviewAsCurrent already nulls previewVersion on
-      // success, which flows back here through the shared ref.
-      showSnackbar(tv('versions.saveSuccess'), 'success')
-
-      // T067: Refresh the versions list to show the new version
-      await versionManager.loadVersions()
-    } else {
-      showSnackbar(tv('versions.saveError'), 'error')
-    }
-  } catch (error) {
-    logger.error('VersionsTabContent', 'Failed to save preview as current', error)
-    showSnackbar(tv('versions.saveError'), 'error')
-  } finally {
-    savingPreview.value = false
-  }
-}
-
-/**
- * Get the appropriate save function based on asset type
- */
-async function savePreviewAsCurrent(): Promise<boolean> {
-  // Use dynamic imports to avoid circular dependencies
-  if (props.config.assetType === 'cohortdefinition') {
-    const { useCohortStore } = await import('@/stores/cohort')
-    const cohortStore = useCohortStore()
-    return cohortStore.savePreviewAsCurrent()
-  } else if (props.config.assetType === 'pathway-analysis') {
-    const { usePathwayStore } = await import('@/stores/pathway')
-    return usePathwayStore().savePreviewAsCurrent()
-  } else if (props.config.assetType === 'ir') {
-    const { useIncidenceRateStore } = await import('@/stores/incidence-rate')
-    return useIncidenceRateStore().savePreviewAsCurrent()
-  } else if (props.config.assetType === 'characterization') {
-    const { useCharacterizationStore } = await import('@/stores/characterization')
-    return useCharacterizationStore().savePreviewAsCurrent()
-  } else {
-    const { useConceptSetsStore } = await import('@/stores/concept-sets')
-    const conceptSetStore = useConceptSetsStore()
-    return conceptSetStore.savePreviewAsCurrent()
   }
 }
 
