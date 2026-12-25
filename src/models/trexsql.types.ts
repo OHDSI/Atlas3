@@ -48,6 +48,20 @@ export type TrexSQLCacheStatus = z.infer<typeof TrexSQLCacheStatusSchema>
 // Patient Count Types
 // ============================================================================
 
+/** 95% range [low, high] of a count or share estimated on a sampled cache */
+export const EstimateRangeSchema = z.tuple([z.number(), z.number()])
+
+export type EstimateRange = z.infer<typeof EstimateRangeSchema>
+
+/**
+ * Present when the cache keeps only a sample of patients: counts are scaled
+ * to the full dataset and come with 95% ranges. Absent for a full cache.
+ */
+const SampledEstimateFields = {
+  approximate: z.boolean().optional(),
+  sampleRate: z.number().positive().max(1).optional(),
+}
+
 /**
  * Response from the patient count endpoint
  */
@@ -61,6 +75,9 @@ export const PatientCountResultSchema = z
 
     /** Query execution time in milliseconds */
     executionTimeMs: z.number().int().nonnegative(),
+
+    ...SampledEstimateFields,
+    cohortPatientCountRange: EstimateRangeSchema.optional(),
   })
   .refine(data => data.cohortPatientCount <= data.totalPatientCount, {
     message: 'cohortPatientCount cannot exceed totalPatientCount',
@@ -150,6 +167,10 @@ export const InclusionRuleStatsRowSchema = z.object({
   ruleIndex: z.number().int().min(0),
   ruleName: z.string(),
   cumulativeCount: z.number().int().min(0),
+  /** Share kept from the previous step (entry events for the first rule) */
+  retainedFraction: z.number().min(0).max(1).nullable().optional(),
+  cumulativeCountRange: EstimateRangeSchema.optional(),
+  retainedFractionRange: EstimateRangeSchema.nullable().optional(),
 })
 
 export const InclusionStatsResultSchema = z.object({
@@ -158,6 +179,9 @@ export const InclusionStatsResultSchema = z.object({
   finalCount: z.number().int().min(0),
   ruleCounts: z.array(InclusionRuleStatsRowSchema),
   executionTimeMs: z.number().int().min(0),
+  ...SampledEstimateFields,
+  entryEventCountRange: EstimateRangeSchema.optional(),
+  finalCountRange: EstimateRangeSchema.optional(),
 })
 
 export type InclusionRuleStatsRow = z.infer<typeof InclusionRuleStatsRowSchema>
