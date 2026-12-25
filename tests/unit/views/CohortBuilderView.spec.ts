@@ -29,7 +29,15 @@ vi.mock('@/components/cohort/CohortBuilder.vue', () => ({
   default: {
     name: 'CohortBuilder',
     template: '<div class="cohort-builder-mock">CohortBuilder Mock</div>',
-    props: ['id']
+    props: ['id'],
+    setup: () => ({
+      totalConceptSets: 0,
+      unusedConceptSetCount: 0,
+      validationCount: 0,
+      validationColor: 'success',
+      isValidating: false,
+      canSave: false,
+    })
   }
 }))
 
