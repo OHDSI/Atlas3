@@ -153,6 +153,22 @@ describe('TagGroupTable.vue', () => {
     })
   })
 
+  it('shows placeholders for missing metadata and disabled options in a minimal group', () => {
+    const group: TagGroup = { id: 3, name: 'Minimal', showGroup: false, groups: [] }
+    wrapper = mount(TagGroupTable, {
+      props: { items: [group], loading: false },
+      global: { plugins: [vuetify] }
+    })
+
+    const row = wrapper.get('tbody tr')
+    const cells = row.findAll('td').map(cell => cell.text())
+    expect(cells[0]).toBe('Minimal')
+    // Color, icon, four flags, creation date, author and description.
+    expect(cells.slice(1, 10)).toEqual(Array(9).fill('—'))
+    expect(row.find('.color-swatch').exists()).toBe(false)
+    expect(row.findComponent({ name: 'AtlasChip' }).exists()).toBe(false)
+  })
+
   describe('Color swatch display', () => {
     it('should render color swatch for items with color', () => {
       wrapper = mount(TagGroupTable, {
@@ -276,6 +292,23 @@ describe('TagGroupTable.vue', () => {
   })
 
   describe('Date formatting', () => {
+    it('keeps the original timestamp visible if locale formatting fails', () => {
+      const timestamp = '2024-03-11T04:00:00Z'
+      const formatter = vi.spyOn(Date.prototype, 'toLocaleDateString').mockImplementation(() => {
+        throw new RangeError('Unsupported locale')
+      })
+      try {
+        wrapper = mount(TagGroupTable, {
+          props: { items: [{ ...mockTagGroups[0], createdDate: timestamp }], loading: false },
+          global: { plugins: [vuetify] }
+        })
+        expect(wrapper.get('tbody tr').text()).toContain(timestamp)
+      } finally {
+        formatter.mockRestore()
+      }
+    })
+
+
     it('should format created date', () => {
       wrapper = mount(TagGroupTable, {
         props: {
