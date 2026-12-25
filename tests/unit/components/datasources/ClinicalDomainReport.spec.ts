@@ -2,7 +2,7 @@
  * ClinicalDomainReport Component Tests
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
@@ -11,6 +11,7 @@ import ClinicalDomainReport from '@/components/datasources/ClinicalDomainReport.
 import DomainPrevalenceTreemap from '@/components/datasources/DomainPrevalenceTreemap.vue'
 import DomainPrevalenceTable from '@/components/datasources/DomainPrevalenceTable.vue'
 import { useDataSourcesStore } from '@/stores/datasources'
+import { ApiError } from '@/services/api-error'
 import { getCDMDrilldown } from '@/services/report.service'
 import type { ClinicalDomainReport as ClinicalDomainReportData } from '@/models/datasource.types'
 
@@ -69,7 +70,14 @@ function mountComponent(props = {}) {
       ...props
     },
     global: {
-      plugins: [vuetify]
+      plugins: [vuetify],
+      stubs: {
+        DrilldownDetails: {
+          name: 'DrilldownDetails',
+          props: ['loading', 'data', 'conceptName', 'conceptPath'],
+          template: '<div />',
+        },
+      }
     }
   })
 }
@@ -78,6 +86,7 @@ describe('ClinicalDomainReport', () => {
   let wrapper: VueWrapper
 
   beforeEach(() => {
+    vi.clearAllMocks()
     // Pinia is required by useDataSourcesStore() inside the component.
     setActivePinia(createPinia())
     wrapper = mountComponent()
@@ -156,5 +165,100 @@ describe('ClinicalDomainReport', () => {
     await wrapper.vm.$nextTick()
 
     expect(getCDMDrilldown).toHaveBeenCalledWith('SYNPUF1K', 'condition', 1)
+  })
+
+  it('synchronizes the tab selection when the report window changes', async () => {
+    const window = wrapper.getComponent({ name: 'VWindow' })
+    const tabs = wrapper.getComponent({ name: 'VTabs' })
+    window.vm.$emit('update:modelValue', 'table')
+    await wrapper.vm.$nextTick()
+    expect(tabs.props('modelValue')).toBe('table')
+    window.vm.$emit('update:modelValue', 'treemap')
+    await wrapper.vm.$nextTick()
+    expect(tabs.props('modelValue')).toBe('treemap')
+  })
+
+  describe('treemap drilldown', () => {
+    const select = (id: number) => wrapper.getComponent(DomainPrevalenceTreemap)
+      .vm.$emit('node-click', id, `Concept ${id}`, `Parent||Concept ${id}`)
+    const details = () => wrapper.findComponent({ name: 'DrilldownDetails' })
+
+    function deferDrilldown() {
+      let finish!: () => void
+      vi.mocked(getCDMDrilldown).mockReturnValueOnce(new Promise(resolve => {
+        finish = () => resolve({ success: true, data: {} })
+      }))
+      return finish
+    }
+
+    beforeEach(() => {
+      const store = useDataSourcesStore()
+      store.sources = [{ sourceId: 1, sourceName: 'Registry', sourceKey: 'REG', sourceDialect: 'postgresql', daimons: [] }]
+      store.selectedSourceId = 1
+    })
+
+    it('skips requests until a source is selected', async () => {
+      useDataSourcesStore().selectedSourceId = null
+      select(1)
+      await flushPromises()
+      expect(getCDMDrilldown).not.toHaveBeenCalled()
+      expect(details().exists()).toBe(false)
+    })
+
+    it('recovers from service and network failures on the next selection', async () => {
+      vi.mocked(getCDMDrilldown)
+        .mockResolvedValueOnce({ success: false, error: new ApiError('Unavailable', 503, null) })
+        .mockRejectedValueOnce(new Error('Offline'))
+      select(1)
+      await flushPromises()
+      expect(details().exists()).toBe(false)
+      select(2)
+      await flushPromises()
+      expect(details().exists()).toBe(false)
+      select(3)
+      await flushPromises()
+      expect(details().props()).toMatchObject({
+        loading: false, conceptName: 'Concept 3', conceptPath: 'Parent||Concept 3',
+      })
+      details().vm.$emit('close')
+      await wrapper.vm.$nextTick()
+      expect(details().exists()).toBe(false)
+    })
+
+    it('keeps the most recent concept when responses arrive out of order', async () => {
+      const finish = deferDrilldown()
+      select(1)
+      await wrapper.vm.$nextTick()
+      expect(details().props('loading')).toBe(true)
+      select(2)
+      await flushPromises()
+      expect(details().props('data')).toMatchObject({ conceptId: 2 })
+      finish()
+      await flushPromises()
+      expect(details().props('data')).toMatchObject({ conceptId: 2 })
+    })
+
+    it('keeps the newer request loading when the previous one finishes first', async () => {
+      const first = deferDrilldown()
+      const second = deferDrilldown()
+      select(1)
+      select(2)
+      first()
+      await flushPromises()
+      expect(details().props()).toMatchObject({ loading: true, data: null, conceptName: 'Concept 2' })
+      second()
+      await flushPromises()
+      expect(details().props()).toMatchObject({ loading: false, data: { conceptId: 2 } })
+    })
+
+    it('does not reopen when a pending drilldown is closed', async () => {
+      const finish = deferDrilldown()
+      select(1)
+      await wrapper.vm.$nextTick()
+      details().vm.$emit('close')
+      finish()
+      await flushPromises()
+      expect(details().exists()).toBe(false)
+    })
   })
 })
