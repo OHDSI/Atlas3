@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { nextTick, reactive } from 'vue'
+import { nextTick, reactive, ref } from 'vue'
 import { InlineAtlasMenuStub, mountComponent } from '../../../../helpers/component-wrapper'
 import { removeActiveAttribute, selectMenuItem } from './criteria-editor-test-helpers'
 
@@ -12,14 +12,14 @@ vi.mock('@/composables/useI18n', async () => {
 
 type CustomEraModel = Record<string, any>
 
-function mountCustomEraEditor() {
+function mountCustomEraEditor(stubRenderer = false) {
   const criteria = reactive({}) as { CustomEra?: CustomEraModel }
   const wrapper = mountComponent(CustomEra, {
     props: {
       criteria,
       conceptSets: [{ id: 42, name: 'Custom era concept set' }],
     },
-    stubs: { AtlasMenu: InlineAtlasMenuStub },
+    stubs: { AtlasMenu: InlineAtlasMenuStub, CriteriaRenderer: stubRenderer },
   })
 
   return { wrapper, criteria }
@@ -34,6 +34,59 @@ describe('CustomEra', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
+
+  it('resets the gap to zero when the day count is cleared', async () => {
+    const { wrapper, criteria } = mountCustomEraEditor()
+    await wrapper.get('.custom-era-editor__gap-days-chip').trigger('click')
+    const input = wrapper.get('.custom-era-editor__gap-days-popover input')
+    await input.setValue('14')
+    expect(criteria.CustomEra?.GapDays).toBe(14)
+    await input.setValue('')
+    expect(criteria.CustomEra?.GapDays).toBe(0)
+    expect(wrapper.get('.custom-era-editor__gap-days-chip').text()).toContain('0 days')
+  })
+
+  it('removes only the chosen criterion and emits remove only for the whole era', async () => {
+    const { wrapper, criteria } = mountCustomEraEditor(true)
+    criteria.CustomEra = { CriteriaList: [{ ConditionEra: {} }, { DrugEra: {} }] }
+    await nextTick()
+    wrapper.findAllComponents({ name: 'CriteriaRenderer' })[1].vm.$emit('remove')
+    await nextTick()
+    expect(criteria.CustomEra.CriteriaList).toEqual([{ ConditionEra: {} }])
+    expect(wrapper.emitted('remove')).toBeUndefined()
+    await wrapper.get('.custom-era-editor__header button.v-btn--variant-text').trigger('click')
+    expect(wrapper.emitted('remove')).toEqual([[]])
+  })
+
+  it('ignores a pending removal after the parent resets the criteria list', async () => {
+    const { wrapper, criteria } = mountCustomEraEditor(true)
+    criteria.CustomEra = { CriteriaList: [{ ConditionEra: {} }] }
+    await nextTick()
+    const child = wrapper.getComponent({ name: 'CriteriaRenderer' })
+    criteria.CustomEra = { GapDays: 3 }
+    child.vm.$emit('remove')
+    await nextTick()
+    expect(criteria.CustomEra).toEqual({ GapDays: 3 })
+    expect(wrapper.findComponent({ name: 'CriteriaRenderer' }).exists()).toBe(false)
+  })
+
+  it.each(['CriteriaRenderer', 'CriteriaAttributes'])(
+    'preserves concept set actions from %s',
+    async name => {
+      const { wrapper, criteria } = mountCustomEraEditor(true)
+      criteria.CustomEra = { CriteriaList: [{ DrugEra: {} }] }
+      await nextTick()
+      const child = wrapper.getComponent({ name })
+      const target = { targetRef: ref<number>() }
+      child.vm.$emit('select-concept-set', target)
+      expect(wrapper.emitted('select-concept-set')?.[0][0]).toBe(target)
+      target.targetRef.value = 42
+      child.vm.$emit('edit-concept-set', target)
+      expect(wrapper.emitted('edit-concept-set')?.[0][0]).toBe(target)
+      child.vm.$emit('clear-concept-set')
+      expect(wrapper.emitted('clear-concept-set')).toEqual([[]])
+    }
+  )
 
   it('renders the fixed criteria-list and gap-days sections', async () => {
     const { wrapper } = mountCustomEraEditor()
