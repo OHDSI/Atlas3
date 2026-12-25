@@ -1045,6 +1045,30 @@ describe('ConceptSetEditor behaviors', () => {
       expect(save).not.toHaveBeenCalled()
     })
 
+    it('prevents read-only users from restoring a version', async () => {
+      setUser({ write: [] })
+      const w = mountPreview()
+      await nextTick()
+      expect(primary(w).attributes('disabled')).toBeDefined()
+      await primary(w).trigger('click')
+      expect(dialog(w, 'Save as current version').exists()).toBe(false)
+    })
+
+    it('rechecks write permission if access changes during confirmation', async () => {
+      const w = mountPreview()
+      await nextTick()
+      const save = vi.spyOn(useConceptSetsStore(), 'savePreviewAsCurrent').mockResolvedValue(true)
+      await primary(w).trigger('click')
+      const confirm = buttonIn(w, 'Save as current version', 'Save')
+      setUser({ write: [] })
+      // A click can arrive before Vue renders the disabled state.
+      await confirm.trigger('click')
+      await flushPromises()
+      expect(save).not.toHaveBeenCalled()
+      expect(confirm.attributes('disabled')).toBeDefined()
+      expect(w.emitted('save')).toBeUndefined()
+    })
+
     it('saves the previewed version as current after confirmation', async () => {
       const w = mountPreview()
       await nextTick()
