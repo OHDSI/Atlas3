@@ -3,6 +3,7 @@
  * T088: Test role CRUD operations, permission/user assignments, export/import
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { logger } from '@/utils/logger'
 import * as roleService from '@/services/role.service'
 import type { Role, RoleCreate, RoleUpdate, Permission, User } from '@/models/role.types'
 
@@ -531,6 +532,48 @@ describe('role.service', () => {
       // WebAPI stores no role description, so a description in the file is not sent
       expect(httpPost).toHaveBeenCalledWith('/role/', { name: 'Imported Role' })
       expect(httpPut).toHaveBeenCalledTimes(3)
+    })
+
+    it('rolls back the role and stops assigning users after a permission failure', async () => {
+      vi.mocked(httpPost).mockResolvedValueOnce(mockRole)
+      vi.mocked(httpPut).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
+      vi.mocked(httpDelete).mockResolvedValueOnce(undefined)
+
+      const result = await roleService.importRole(JSON.stringify({
+        role: { name: mockRole.name, permissions: [{ id: 7 }, { id: 8 }], users: [{ id: 9 }] },
+      }))
+
+      expect(httpPut).toHaveBeenCalledTimes(2)
+      expect(httpPut).toHaveBeenLastCalledWith('/role/1/permissions/8')
+      expect(httpDelete).toHaveBeenCalledWith('/role/1')
+      expect(result).toMatchObject({
+        success: false,
+        error: { message: expect.stringMatching(/Failed to assign permission 8: .*removed .*1 permission.*0 user/) },
+      })
+      expect(logger.error).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('Role import failed'),
+        expect.objectContaining({ operation: 'IMPORT', rolledBack: true, permissionsAssigned: 1, usersAssigned: 0 }))
+    })
+
+    it('identifies the partially configured role when user assignment and rollback fail', async () => {
+      vi.mocked(httpPost).mockResolvedValueOnce(mockRole)
+      vi.mocked(httpPut)
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('user missing'))
+      vi.mocked(httpDelete).mockRejectedValueOnce(new Error('cannot remove role'))
+
+      const result = await roleService.importRole(JSON.stringify({
+        role: { name: mockRole.name, permissions: [{ id: 7 }], users: [{ id: 8 }, { id: 9 }] },
+      }))
+
+      expect(httpPut).toHaveBeenLastCalledWith('/role/1/users/9')
+      expect(httpDelete).toHaveBeenCalledWith('/role/1')
+      expect(result).toMatchObject({
+        success: false,
+        error: { message: expect.stringMatching(/Failed to assign user 9: .*Admin.*ID: 1.*half-configured/) },
+      })
+      expect(logger.error).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('Role import failed'),
+        expect.objectContaining({ roleId: 1, rolledBack: false, permissionsAssigned: 1, usersAssigned: 1 }))
     })
 
     it('should handle invalid JSON', async () => {
