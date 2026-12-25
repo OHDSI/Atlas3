@@ -36,6 +36,8 @@ describe('list-filters', () => {
       expect(getUserString({ name: 'Ada', login: 'ada1', id: 7 })).toBe('ada')
       expect(getUserString({ login: 'Ada1', id: 7 })).toBe('ada1')
       expect(getUserString({ id: 'U7' })).toBe('u7')
+      expect(getUserString({ name: null, login: '', id: 42 })).toBe('42')
+      expect(getUserString({ id: 0 })).toBe('0')
       expect(getUserString({})).toBe('')
     })
   })
