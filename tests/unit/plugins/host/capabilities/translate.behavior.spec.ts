@@ -396,6 +396,134 @@ describe('update_* builders', () => {
   })
 })
 
+describe('partial proposal updates', () => {
+  it('saves supplied cohort metadata while ignoring non-text names and descriptions', () => {
+    expect(t('save_cohort', { name: 'Cases', description: 'New diagnoses' })).toEqual({
+      kind: 'saveCohort', name: 'Cases', description: 'New diagnoses',
+    })
+    expect(t('save_cohort', { name: 123, description: false })).toEqual({ kind: 'saveCohort' })
+  })
+
+  it('can clear a concept set description without replacing its members', () => {
+    expect(t('update_concept_set', { id: 5, description: '' })).toEqual({
+      kind: 'updateConceptSet', payload: { id: 5, description: '' },
+    })
+  })
+
+  it('updates the feature description without coercing malformed metadata', () => {
+    expect(t('update_feature_analysis', { id: 6, description: 'Baseline age', name: 1, domain: [] }))
+      .toEqual({ kind: 'updateFeatureAnalysis', payload: { id: 6, description: 'Baseline age' } })
+  })
+
+  it('retains characterization metadata and omits empty or invalid replacement lists', () => {
+    const metadata = { id: 4, name: 'Adults', description: 'Age distribution' }
+    expect(t('update_characterization', { ...metadata, cohorts: [{ id: 1 }], featureAnalyses: [] }))
+      .toEqual({ kind: 'updateCharacterization', payload: metadata })
+  })
+
+  it('appends pathway targets and events without overwriting existing cohorts or settings', () => {
+    const target = { id: 1, name: 'Cases' }
+    const event = { id: 2, name: 'Follow-up' }
+    const metadata = { id: 4, name: 'Care pathway', description: 'After diagnosis' }
+    const proposal = t('update_pathway', {
+      ...metadata,
+      targetCohortsToAdd: [target, { name: 'Incomplete' }],
+      eventCohortsToAdd: [event, { id: 3 }],
+      combinationWindow: '30',
+      minCellCount: null,
+      maxDepth: false,
+      allowRepeats: 'false',
+    })
+    expect(proposal).toEqual({
+      kind: 'updatePathway',
+      payload: { ...metadata, targetCohortsToAdd: [target], eventCohortsToAdd: [event] },
+    })
+  })
+
+  it('leaves time at risk unset when creating an incidence rate without bounds', () => {
+    expect(t('create_incidence_rate', { name: 'Incident events' })).toEqual({
+      kind: 'createIncidenceRate',
+      payload: { name: 'Incident events', targetIds: [], outcomeIds: [] },
+    })
+  })
+
+  it('defaults each missing time-at-risk bound independently on an incidence rate update', () => {
+    const metadata = { id: 8, name: 'New cases', description: 'Among adults' }
+    const start = { DateField: 'StartDate', Offset: 0 }
+    const end = { DateField: 'EndDate', Offset: 0 }
+    const proposal = t('update_incidence_rate', { ...metadata, timeAtRisk: {} })
+    expect(proposal).toEqual({
+      kind: 'updateIncidenceRate', payload: { ...metadata, timeAtRisk: { start, end } },
+    })
+    const earlyStart = { DateField: 'EndDate', Offset: -30 }
+    expect(t('update_incidence_rate', { id: 8, timeAtRisk: { start: earlyStart } })?.payload.timeAtRisk)
+      .toEqual({ start: earlyStart, end })
+  })
+})
+
+describe('event restrictions and concept lists', () => {
+  const measurement = { conceptId: 1, conceptName: 'Glucose', domain: 'Measurement' }
+
+  it('keeps an upper age bound and a lower date bound on the event itself', () => {
+    const proposal = t('add_criterion', { ...measurement, maxAge: 65, startDateAfter: '2021-01-01' })
+    expect(proposal?.event.criteriaFields).toEqual({
+      Age: { Op: 'lte', Value: 65 },
+      OccurrenceStartDate: { Op: 'gte', Value: '2021-01-01' },
+    })
+  })
+
+  it('encodes an upper date bound without introducing a lower date', () => {
+    expect(t('add_criterion', { ...measurement, startDateBefore: '2021-12-31' })?.event.criteriaFields)
+      .toEqual({ OccurrenceStartDate: { Op: 'lte', Value: '2021-12-31' } })
+  })
+
+  it.each([
+    { maxAge: '65' },
+    { maxAge: Number.POSITIVE_INFINITY },
+    { operator: 'approximately', value: 5 },
+  ])('rejects a criterion with an invalid measurement restriction %o', restriction => {
+    expect(t('add_criterion', { ...measurement, ...restriction })).toBeNull()
+  })
+
+  it.each([
+    { count: 2 },
+    { type: 'at_least', count: '2' },
+    { type: 'exactly', count: -1 },
+  ])('refuses the whole entry event for a malformed related occurrence %o', occurrence => {
+    expect(t('set_entry_event', {
+      conceptId: 2,
+      conceptName: 'Diabetes',
+      domain: 'Condition',
+      relatedEvents: [measurement, { ...measurement, occurrence }],
+    })).toBeNull()
+  })
+
+  it('supplies fallback names and zero cardinality for an anonymous exclusion list', () => {
+    const proposal = t('add_criterion', {
+      group: 'exclusion',
+      domain: 'Drug',
+      concepts: [{ conceptId: 1, conceptName: 'Excluded drug', isExcluded: true }],
+    })
+    expect(proposal?.rule).toMatchObject({
+      name: 'Exclusion',
+      criteriaGroups: [{ events: [{
+        cardinality: ZERO,
+        conceptSet: {
+          name: 'Concept set',
+          items: [{ conceptId: 1, isExcluded: true }],
+        },
+      }] }],
+    })
+  })
+
+  it('rejects a continuous drug exit if any ingredient lacks a name', () => {
+    expect(t('add_exit_criterion', {
+      strategy: 'continuous_drug',
+      concepts: [{ conceptId: 1, conceptName: 'A' }, { conceptId: 2 }],
+    })).toBeNull()
+  })
+})
+
 describe('set_censor_window', () => {
   it('accepts a single valid bound and nulls the other', () => {
     expect(t('set_censor_window', { startDate: '2020-01-01' })).toEqual({
