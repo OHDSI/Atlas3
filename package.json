@@ -43,7 +43,7 @@
     "i18n:prune": "node scripts/i18n-refactor.mjs prune",
     "i18n:rename": "node scripts/i18n-refactor.mjs rename",
     "test:no-conditional-assertions": "node scripts/find-conditional-assertions.mjs tests",
-    "prebuild": "npm run tokens:build && npm run vendor:build && npm run generate:routes",
+    "prebuild": "npm run tokens:build && npm run vendor:build -- --production && npm run generate:routes",
     "ui:dev": "histoire dev",
     "ui:build": "histoire build",
     "lib:build": "npm run tokens:build && vite build --config vite.lib.config.ts"
