@@ -15,6 +15,7 @@
 export type HostMessageType =
   | 'navigation:request' // Plugin requests navigation to a route
   | 'navigation:back' // Plugin requests back navigation
+  | 'navigation:setDirty' // Plugin reports whether it holds unsaved changes
   | 'auth:refresh' // Plugin requests auth token refresh
   | 'auth:check' // Plugin requests current auth status
   | 'notification:show' // Plugin requests to show notification
@@ -96,6 +97,14 @@ export interface NavigationRequestPayload {
 
   /** Optional state to pass with navigation */
   state?: Record<string, unknown>
+}
+
+/**
+ * Payload for navigation:setDirty messages
+ */
+export interface NavigationSetDirtyPayload {
+  /** True while the plugin holds unsaved changes */
+  dirty: boolean
 }
 
 /**

@@ -14,6 +14,7 @@ export type PluginLifecycleState =
 export type HostMessageType =
   | 'navigation:request'
   | 'navigation:back'
+  | 'navigation:setDirty'
   | 'auth:refresh'
   | 'notification:show'
   | 'data:request'

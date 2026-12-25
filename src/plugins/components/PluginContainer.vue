@@ -21,18 +21,49 @@
     >
       <PluginLoadingState />
     </div>
+    <AtlasDialog
+      v-model="showLeaveDialog"
+      :title="t('common.unsavedChanges').value"
+      max-width="440"
+      @close="stayOnPage"
+    >
+      {{ t('common.unsavedWarning').value }}
+      <template #actions>
+        <AtlasButton
+          variant="ghost"
+          data-test="plugin-leave-cancel"
+          @click="stayOnPage"
+        >
+          {{ t('common.cancel').value }}
+        </AtlasButton>
+        <AtlasButton
+          variant="danger"
+          data-test="plugin-leave-confirm"
+          @click="leavePage"
+        >
+          {{ t('common.discard').value }}
+        </AtlasButton>
+      </template>
+    </AtlasDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, onErrorCaptured } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 import { pluginRegistry, whenPluginFrameworkReady } from '@/plugins/index'
+import { AtlasButton, AtlasDialog } from '@/components/ui'
+import { useI18n } from '@/composables/useI18n'
+import { usePluginUnsavedChangesStore } from '@/stores/plugin-unsaved-changes'
 import { logger } from '@/utils/logger'
 import PluginErrorUI from './PluginErrorUI.vue'
 import PluginLoadingState from './PluginLoadingState.vue'
 
 const route = useRoute()
+const router = useRouter()
+const { t } = useI18n()
+const unsavedChanges = usePluginUnsavedChangesStore()
 const pluginId = computed(() => route.params.pluginId as string)
 const pluginContainerId = computed(() => `plugin-${pluginId.value}`)
 
@@ -108,15 +139,99 @@ async function attach(id: string) {
   })
 }
 
+const showLeaveDialog = ref(false)
+let pendingLeavePath: string | null = null
+
+function askToLeave(path: string) {
+  pendingLeavePath = path
+  showLeaveDialog.value = true
+}
+
+function stayOnPage() {
+  showLeaveDialog.value = false
+  pendingLeavePath = null
+}
+
+function leavePage() {
+  showLeaveDialog.value = false
+  const path = pendingLeavePath
+  pendingLeavePath = null
+  unsavedChanges.setDirty(pluginId.value, false)
+  if (path !== null) void router.push(path)
+}
+
+function guardLeave(
+  leavingPluginId: string,
+  to: RouteLocationNormalized,
+  next: NavigationGuardNext
+) {
+  if (!unsavedChanges.isDirty(leavingPluginId)) {
+    next()
+    return
+  }
+  askToLeave(to.fullPath)
+  next(false)
+}
+
+onBeforeRouteLeave((to, from, next) => guardLeave(String(from.params.pluginId), to, next))
+
+onBeforeRouteUpdate((to, from, next) => {
+  if (to.params.pluginId === from.params.pluginId) {
+    next()
+    return
+  }
+  guardLeave(String(from.params.pluginId), to, next)
+})
+
+interface SingleSpaRoutingDetail {
+  newUrl: string
+  appsByNewStatus?: { NOT_MOUNTED?: string[] }
+  cancelNavigation?: () => void
+}
+
+// Back, Forward and a typed URL change the location before the router sees it,
+// and single-spa unmounts the plugin before it hands the event on to the
+// router, so the route guards above would run too late. Cancelling here makes
+// single-spa restore the old URL and keep the plugin mounted.
+function onSingleSpaBeforeRouting(event: Event) {
+  const detail = (event as CustomEvent<SingleSpaRoutingDetail>).detail
+  const id = pluginId.value
+  if (!detail?.cancelNavigation || !unsavedChanges.isDirty(id)) return
+  if (!detail.appsByNewStatus?.NOT_MOUNTED?.includes(id)) return
+  detail.cancelNavigation()
+  askToLeave(new URL(detail.newUrl).hash.slice(1) || '/')
+}
+
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (!unsavedChanges.isDirty(pluginId.value)) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
 onMounted(() => {
   if (pluginId.value) attach(pluginId.value)
+  window.addEventListener('single-spa:before-routing-event', onSingleSpaBeforeRouting)
+  window.addEventListener('beforeunload', onBeforeUnload)
 })
+
+// The route has already moved on by the time the container unmounts, so the
+// id to clear is kept from before it changed.
+let lastPluginId = pluginId.value
 
 watch(pluginId, (id, previousId) => {
-  if (id && id !== previousId) attach(id)
+  if (id && id !== previousId) {
+    if (previousId) unsavedChanges.setDirty(previousId, false)
+    lastPluginId = id
+    attach(id)
+  }
 })
 
-onUnmounted(detach)
+onUnmounted(() => {
+  detach()
+  window.removeEventListener('single-spa:before-routing-event', onSingleSpaBeforeRouting)
+  window.removeEventListener('beforeunload', onBeforeUnload)
+  if (lastPluginId) unsavedChanges.setDirty(lastPluginId, false)
+})
 
 onErrorCaptured(err => {
   logger.error('PluginContainer', `Error captured for plugin ${pluginId.value}`, err)
