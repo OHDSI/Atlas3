@@ -175,6 +175,41 @@ describe('CohortExpressionEditor', () => {
     expect(wrapper.findComponent(CriteriaGroup).exists()).toBe(false)
   })
 
+  it('creates missing lists and limits only when editing a sparse expression', async () => {
+    const wrapper = mountExpressionEditor({
+      PrimaryCriteria: {},
+      AdditionalCriteria: { Type: 'ALL', CriteriaList: [], Groups: [] },
+    })
+    const expression = wrapper.props('expression')
+    const limits = wrapper.get('[data-step="1"]').findAllComponents({ name: 'VBtnToggle' })
+    expect(limits.map(limit => limit.props('modelValue'))).toEqual(['First', 'First'])
+    expect(expression.PrimaryCriteria).toEqual({})
+    expect(expression.QualifiedLimit).toBeUndefined()
+    expect(expression.InclusionRules).toBeUndefined()
+
+    limits[0]!.vm.$emit('update:modelValue', 'Last')
+    limits[1]!.vm.$emit('update:modelValue', 'All')
+    wrapper.getComponent({ name: 'AtlasListItem' }).vm.$emit('click')
+    await wrapper.vm.$nextTick()
+    expect(expression.PrimaryCriteria?.PrimaryCriteriaLimit).toEqual({ Type: 'Last' })
+    expect(expression.QualifiedLimit).toEqual({ Type: 'All' })
+    expect(expression.PrimaryCriteria?.CriteriaList).toHaveLength(1)
+    await wrapper.get('[data-testid="inclusion-empty-add"]').trigger('click')
+    expect(expression.InclusionRules).toHaveLength(1)
+    expect(expression.InclusionRules?.[0]?.expression?.Type).toBe('ALL')
+  })
+
+  it('ignores a removal from an entry event that was just cleared', async () => {
+    const wrapper = mountExpressionEditor({ PrimaryCriteria: { CriteriaList: [{ Observation: {} }] } })
+    const renderer = wrapper.getComponent({ name: 'CriteriaRenderer' })
+    const expression = wrapper.props('expression')
+    delete expression.PrimaryCriteria
+    renderer.vm.$emit('remove')
+    await wrapper.vm.$nextTick()
+    expect(expression.PrimaryCriteria).toBeUndefined()
+    expect(wrapper.findComponent({ name: 'CriteriaRenderer' }).exists()).toBe(false)
+  })
+
   it('renders populated state and switches the primary and qualified limit toggles', async () => {
     const wrapper = mountExpressionEditor({
       PrimaryCriteria: {
