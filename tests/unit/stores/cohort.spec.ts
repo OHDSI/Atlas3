@@ -898,6 +898,27 @@ describe('Cohort Store', () => {
   })
 
   describe('savePreviewAsCurrent', () => {
+    it.each([{ error: 'Write denied' }, {}, { id: 8 }])('keeps the preview without a matching save acknowledgement %j', async result => {
+      const store = useCohortStore()
+      store.setCohort({ id: 7, name: 'Restored' })
+      store.previewVersion = { version: 3 } as never
+      const pending = store.savePreviewAsCurrent()
+      store.notifySaved(result)
+      expect(await pending).toBe(false)
+      expect(store.previewVersion?.version).toBe(3)
+    })
+
+    it('does not clear a newer preview when the previous save completes', async () => {
+      const store = useCohortStore()
+      store.setCohort({ id: 7, name: 'Restored' })
+      store.previewVersion = { version: 3 } as never
+      const pending = store.savePreviewAsCurrent()
+      store.previewVersion = { version: 4 } as never
+      store.notifySaved({ id: 7 })
+      expect(await pending).toBe(false)
+      expect(store.previewVersion?.version).toBe(4)
+    })
+
     it('persists through the editor save path and reports the server result', async () => {
       const store = useCohortStore()
       store.setCohort({ id: 7, name: 'Restored', entryEvents: [] } as never)

@@ -672,14 +672,20 @@ export const useCohortStore = defineStore('cohort', () => {
       }
     } catch (error) {
       logger.error('CohortStore', 'Failed to restore draft:', error)
-      sessionStorage.removeItem(STORAGE_KEY)
+      // A blocked read says nothing about whether the stored draft is valid.
+      if (error instanceof SyntaxError) clearDraft()
     }
     return false
   }
 
   function clearDraft() {
-    sessionStorage.removeItem(STORAGE_KEY)
-    lastAutoSave.value = null
+    try {
+      sessionStorage.removeItem(STORAGE_KEY)
+      lastAutoSave.value = null
+    } catch (error) {
+      // Local cleanup can fail after WebAPI has already committed the save.
+      logger.error('CohortStore', 'Failed to clear draft:', error)
+    }
   }
 
   function startAutoSave() {
@@ -902,9 +908,14 @@ export const useCohortStore = defineStore('cohort', () => {
 
     try {
       // Ask the mounted editor to persist the current view of the cohort.
+      const preview = previewVersion.value
+      const id = currentCohort.value.id
       const result = await requestSave()
 
-      if (result.timedOut) {
+      if (
+        result.timedOut || result.error || result.id == null || result.id !== id ||
+        currentCohort.value?.id !== id || previewVersion.value !== preview
+      ) {
         return false
       }
 
