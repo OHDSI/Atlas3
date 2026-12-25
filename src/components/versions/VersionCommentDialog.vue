@@ -1,6 +1,6 @@
 <template>
   <AtlasDialog
-    v-model="isOpen"
+    :model-value="modelValue"
     eyebrow="VERSIONS"
     :title="t('components.versions.editComment').value"
     max-width="600"
@@ -88,11 +88,6 @@ const error = ref<string | null>(null)
 const formRef = ref<HTMLFormElement | null>(null)
 
 // Computed
-const isOpen = computed({
-  get: () => props.modelValue,
-  set: value => emit('update:modelValue', value),
-})
-
 const isCommentChanged = computed(() => {
   return commentText.value !== originalComment.value
 })
@@ -182,7 +177,7 @@ function handleClose(): void {
   error.value = null
 
   // Close dialog
-  isOpen.value = false
+  emit('update:modelValue', false)
 }
 </script>
 
