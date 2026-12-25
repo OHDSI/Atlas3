@@ -537,6 +537,65 @@ describe('ConceptSetEditor behaviors', () => {
   })
 
   describe('primary button', () => {
+    it('save race: rapid submissions send only one create and one close', async () => {
+      const w = await mountReady({ conceptSet: { name: 'New', items: [] } })
+      const store = useConceptSetsStore()
+      const create = vi.spyOn(store, 'create').mockResolvedValue(existingSet())
+      vi.spyOn(store, 'syncTags').mockResolvedValue({ success: true })
+      const button = primary(w)
+      await Promise.all([button.trigger('click'), button.trigger('click')])
+      await flushPromises()
+      expect(create).toHaveBeenCalledOnce()
+      expect(w.emitted('save')).toHaveLength(1)
+      expect(w.emitted('update:modelValue')).toEqual([[false]])
+    })
+
+    it('save race: an exclusion changed during tag sync stays dirty and is sent on retry', async () => {
+      const w = await mountReady()
+      const store = useConceptSetsStore()
+      const update = vi.spyOn(store, 'update').mockResolvedValue(existingSet())
+      let finish!: () => void
+      const sync = vi.spyOn(store, 'syncTags').mockImplementationOnce(
+        () => new Promise(resolve => { finish = () => resolve({ success: true }) })
+      ).mockResolvedValue({ success: true })
+      await primary(w).trigger('click')
+      await flushPromises()
+      expect(sync).toHaveBeenCalledOnce()
+      const vm = w.vm as unknown as { onToggleExclude: (row: ConceptSetItem) => void }
+      vm.onToggleExclude(store.currentSet!.items[0]!)
+      finish()
+      await flushPromises()
+      expect(w.emitted('save')).toBeUndefined()
+      expect(w.emitted('update:modelValue')).toBeUndefined()
+      await expectCloseAsksToConfirm(w)
+      await dismissDialog(w)
+      await primary(w).trigger('click')
+      await flushPromises()
+      expect(update.mock.calls[1]![0].items[0]!.isExcluded).toBe(true)
+      expect(w.emitted('save')).toHaveLength(1)
+    })
+
+    it('save race: retries only missing tag assignments after a partial failure', async () => {
+      const w = await mountReady()
+      const store = useConceptSetsStore()
+      const a = { id: 4, name: 'Assigned' }
+      const b = { id: 5, name: 'Retry' }
+      vi.spyOn(store, 'update').mockResolvedValue(existingSet())
+      const sync = vi.spyOn(store, 'syncTags').mockImplementationOnce(async () => {
+        store.currentSet!.tags = [a]
+        return { success: false, error: 'Offline' }
+      }).mockResolvedValue({ success: true })
+      w.getComponent({ name: 'TagSelectionDialog' }).vm.$emit('update:selected-tags', [a, b])
+      await primary(w).trigger('click')
+      await flushPromises()
+      expect(w.emitted('save')).toBeUndefined()
+      expect(w.emitted('update:modelValue')).toBeUndefined()
+      await primary(w).trigger('click')
+      await flushPromises()
+      expect(sync).toHaveBeenLastCalledWith(123, [a], [a, b])
+      expect(w.emitted('save')).toHaveLength(1)
+    })
+
     it('reads Create for a new set and calls store.create with the name and items', async () => {
       const newSet: ConceptSet = { name: 'New', items: [item(1, 'a')] }
       const w = await mountReady({ conceptSet: newSet })

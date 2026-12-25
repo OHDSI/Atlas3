@@ -881,7 +881,7 @@ import { logger } from '@/utils/logger'
 import { assignedTags } from '@/utils/asset-tags'
 import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
 import AssetAuthorship from '@/components/shared/AssetAuthorship.vue'
-import { ref, computed, inject, watch, toRef } from 'vue'
+import { ref, computed, getCurrentScope, inject, watch, toRef } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard'
 import { useConceptSetsStore } from '@/stores/concept-sets'
@@ -991,6 +991,15 @@ const notify = useNotifications()
 const formValid = ref(false)
 const loading = ref(false)
 const hasUnsavedChanges = ref(false)
+const editorScope = getCurrentScope()
+const editorClosed = () => editorScope?.active === false
+let editRevision = 0
+
+function markEdited() {
+  editRevision++
+  hasUnsavedChanges.value = true
+}
+
 const activeTab = ref<string>('selected') // Tab state for concept building - default to selected
 
 // Inline concept detail view state. When set, the editor body swaps from the
@@ -1399,7 +1408,9 @@ watch(
 // ============================================================================
 
 async function onSave() {
-  if (!formValid.value) return
+  if (loading.value || !formValid.value || isPreviewing.value) return
+  const submittedRevision = editRevision
+  const original = store.currentSet
 
   loading.value = true
 
@@ -1427,16 +1438,31 @@ async function onSave() {
       })
     }
 
+    if (editorClosed() || (!result && original !== store.currentSet)) return
     if (result) {
       const savedId = result?.id
       if (savedId !== undefined && savedId !== null) {
+        const savedEditor = store.currentSet
         const tagResult = await store.syncTags(savedId, tagsBeforeSave, tagsToPersist)
+        if (editorClosed() || savedEditor !== store.currentSet) return
+        selectedTags.value = [...tagsToPersist]
         if (!tagResult.success) {
+          // Some assignments may have succeeded. Retry against the confirmed
+          // subset while keeping the user's requested tags in the editor.
+          loadedTags.value = assignedTags(store.currentSet?.tags)
+          hasUnsavedChanges.value = true
           notify.danger(tv('conceptSets.tagUpdateFailed'), {
             message: tagResult.error,
           })
+          return
         }
         loadedTags.value = [...tagsToPersist]
+      }
+      // The parent reloads or closes on save. Keep newer edits in place
+      // even if the persisted-set watcher reset the dirty flag meanwhile.
+      if (editRevision !== submittedRevision) {
+        hasUnsavedChanges.value = true
+        return
       }
       hasUnsavedChanges.value = false
       emit('save', result)
@@ -1486,7 +1512,7 @@ function onApply() {
 function onTitleInput(event: Event) {
   const target = event.target as HTMLInputElement
   form.value.name = target.value
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onClose() {
@@ -1546,7 +1572,7 @@ function onAddConcept(concept: Concept, flags?: ConceptAddFlags) {
   if (isPreviewing.value) return
   const wasEmpty = (store.currentSet?.items.length ?? 0) === 0
   store.addConceptToSet(concept, flags)
-  hasUnsavedChanges.value = true
+  markEdited()
   showResultAfterFirstAdd(wasEmpty)
 }
 
@@ -1556,7 +1582,7 @@ function onAddConcepts(concepts: Concept[], flags?: ConceptAddFlags) {
   for (const concept of concepts) {
     store.addConceptToSet(concept, flags)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   showResultAfterFirstAdd(wasEmpty)
 }
 
@@ -1577,7 +1603,7 @@ function onAddFromResolved(concepts: Concept[], flags?: ConceptAddFlags) {
 function onRemoveConcept(concept: Concept) {
   if (isPreviewing.value) return
   store.removeConceptFromSet(concept.conceptId)
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 // These address one row rather than a concept id: the same concept can hold
@@ -1586,29 +1612,29 @@ function onRemoveConcept(concept: Concept) {
 function onRemoveFromSet(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.removeConceptItem(item)
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleDescendants(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'includeDescendants')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleMapped(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'includeMapped')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleExclude(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'isExcluded')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onRecommendedConceptsAdded(count: number) {
-  hasUnsavedChanges.value = true
+  markEdited()
   // Same rule as onAddConcept: only jump to Selected when this batch is
   // what populated a previously-empty set, not on every recommend-add (#210).
   if (count > 0 && store.currentSet?.items.length === count) {
@@ -1640,7 +1666,7 @@ function applyExpressionJson(items: ConceptSetItem[]) {
   if (isPreviewing.value || !store.currentSet) return
 
   store.currentSet.items = items.map(item => ({ ...item }))
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   showExpressionJsonDialog.value = false
 }
@@ -1655,7 +1681,7 @@ function applyConceptsToSet(concepts: Concept[], flags?: ConceptAddFlags) {
   for (const concept of concepts) {
     store.addConceptToSet(concept, flags)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
 }
 
@@ -1859,7 +1885,7 @@ function applyJsonItems(mode: 'append' | 'overwrite') {
     )
     store.currentSet.items.push(...additions)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   closeJsonDialog()
 }
@@ -1875,7 +1901,7 @@ function sameConceptSetItem(a: ConceptSetItem, b: ConceptSetItem) {
 
 function onOptimizeOverwrite(items: ConceptSetItem[]) {
   store.applyProposal({ items })
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   showOptimizeDialog.value = false
 }
@@ -1961,7 +1987,7 @@ function applyRepositoryImport(mode: 'append' | 'overwrite') {
     })
   }
 
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   cancelRepositoryImport()
 }
