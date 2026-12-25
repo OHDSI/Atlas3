@@ -122,7 +122,10 @@ export const useReportsStore = defineStore('reports', () => {
   ): Promise<void> {
     const cacheKey = getCacheKey(cohortId, sourceKey, reportType)
 
-    // Check cache first
+    // A cached selection also supersedes an in-flight request.
+    cancelPendingRequest()
+    error.value = null
+
     if (reportData.value.has(cacheKey)) {
       const cached = reportData.value.get(cacheKey)!
       const cacheAge = Date.now() - cached.fetchedAt.getTime()
@@ -130,15 +133,11 @@ export const useReportsStore = defineStore('reports', () => {
       // Use cached data if less than 5 minutes old
       if (cacheAge < 5 * 60 * 1000) {
         logger.debug('ReportsStore', 'Using cached data for', cacheKey)
-        currentReportType.value = reportType
-        currentSourceKey.value = sourceKey
-        currentCohortId.value = cohortId
+        loading.value = false
+        setCurrentReport(cohortId, sourceKey, reportType)
         return
       }
     }
-
-    // Cancel any previous pending request to prevent stale data
-    cancelPendingRequest()
 
     // Create new controller and unique request ID
     const controller = new AbortController()
@@ -146,7 +145,6 @@ export const useReportsStore = defineStore('reports', () => {
     currentRequest.value = { controller, requestId }
 
     loading.value = true
-    error.value = null
 
     try {
       // Fetch specific report data based on type and map to internal format
