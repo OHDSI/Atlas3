@@ -147,6 +147,10 @@ describe('Config Validator', () => {
     })
   })
 
+  it('accepts an individual concept attribute without a recommended domain filter', () => {
+    expect(validateAttribute('conditionOccurrence', { id: 'condition', type: 'concept' })).toEqual([])
+  })
+
   describe('validateAttribute', () => {
     it('should return empty errors for valid attribute', () => {
       const validAttribute = {
