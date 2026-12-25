@@ -337,7 +337,7 @@ describe('TagManagementSection.vue', () => {
 
       // Navigate to tags view
       const table = wrapper.findComponent({ name: 'TagGroupTable' })
-      await table.vm.$emit('showTags', mockTagGroup)
+      await table.vm.$emit('showTags', { ...mockTagGroup, allowCustom: true })
       await wrapper.vm.$nextTick()
     })
 
@@ -354,6 +354,8 @@ describe('TagManagementSection.vue', () => {
       await wrapper.vm.$nextTick()
 
       const dialog = wrapper.findComponent({ name: 'TagDialog' })
+      expect(dialog.props('modelValue')).toBe(true)
+      expect(dialog.props('tag')).toBeNull()
       const newTag = { ...mockTag }
       delete (newTag as { id?: number }).id
       await dialog.vm.$emit('save', newTag)
@@ -406,6 +408,9 @@ describe('TagManagementSection.vue', () => {
       const snackbars = wrapper.findAllComponents({ name: 'AtlasSnackbar' })
       const successSnackbar = snackbars.find(s => s.props('severity') === 'success')
       expect(successSnackbar?.props('modelValue')).toBe(true)
+      successSnackbar!.vm.$emit('update:modelValue', false)
+      await wrapper.vm.$nextTick()
+      expect(successSnackbar!.props('modelValue')).toBe(false)
     })
 
     it('should show error toast on failure', async () => {
@@ -422,6 +427,9 @@ describe('TagManagementSection.vue', () => {
       const snackbars = wrapper.findAllComponents({ name: 'AtlasSnackbar' })
       const errorSnackbar = snackbars.find(s => s.props('severity') === 'danger')
       expect(errorSnackbar?.props('modelValue')).toBe(true)
+      errorSnackbar!.vm.$emit('update:modelValue', false)
+      await wrapper.vm.$nextTick()
+      expect(errorSnackbar!.props('modelValue')).toBe(false)
     })
   })
 
@@ -441,6 +449,10 @@ describe('TagManagementSection.vue', () => {
       const dialog = wrapper.findComponent({ name: 'TagGroupDialog' })
       expect(dialog.exists()).toBe(true)
       expect(dialog.props('modelValue')).toBe(true)
+      dialog.vm.$emit('update:modelValue', false)
+      await wrapper.vm.$nextTick()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(configStore.createTagGroup).not.toHaveBeenCalled()
     })
 
     it('should show TagDialog only when group is selected', async () => {
@@ -460,8 +472,63 @@ describe('TagManagementSection.vue', () => {
 
       // Now TagDialog component should exist (but not visible)
       const tagDialog = wrapper.findComponent({ name: 'TagDialog' })
-      expect(tagDialog.exists()).toBe(true)
+      expect(tagDialog.props('modelValue')).toBe(false)
+      wrapper.getComponent({ name: 'TagTable' }).vm.$emit('edit', mockTag)
+      await wrapper.vm.$nextTick()
+      expect(tagDialog.props('modelValue')).toBe(true)
+      tagDialog.vm.$emit('update:modelValue', false)
+      await wrapper.vm.$nextTick()
+      expect(tagDialog.props('modelValue')).toBe(false)
+      expect(configStore.updateTag).not.toHaveBeenCalled()
     })
+  })
+
+  describe.each([
+    { subject: 'group', table: 'TagGroupTable', item: mockTagGroup },
+    { subject: 'tag', table: 'TagTable', item: mockTag }
+  ])('$subject deletion', ({ table, item }) => {
+    async function requestDeletion(target: Partial<Tag | TagGroup>) {
+      wrapper = mount(TagManagementSection, { global: { plugins: [vuetify] } })
+      if (table === 'TagTable') {
+        wrapper.getComponent({ name: 'TagGroupTable' }).vm.$emit('showTags', mockTagGroup)
+        await wrapper.vm.$nextTick()
+      }
+      wrapper.getComponent({ name: table }).vm.$emit('delete', target)
+      await wrapper.vm.$nextTick()
+      const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' })
+        .find(candidate => candidate.props('modelValue'))
+      expect(dialog).toBeDefined()
+      return dialog!
+    }
+
+    it.each(['cancel', 'close'])('dismisses via %s without deleting', async action => {
+      const dialog = await requestDeletion(item)
+      const button = action === 'close'
+        ? dialog.getComponent({ name: 'AtlasIconButton' })
+        : dialog.findAllComponents({ name: 'AtlasButton' }).find(btn => btn.text() === 'Cancel')!
+      await button.trigger('click')
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(configStore.deleteTagGroup).not.toHaveBeenCalled()
+      expect(configStore.deleteTag).not.toHaveBeenCalled()
+    })
+
+    it('ignores confirmation for an unsaved item without an ID', async () => {
+      const dialog = await requestDeletion({})
+      const button = dialog.findAllComponents({ name: 'AtlasButton' })
+        .find(btn => btn.text() === 'Delete')
+      await button!.trigger('click')
+      expect(dialog.props('modelValue')).toBe(true)
+      expect(configStore.deleteTagGroup).not.toHaveBeenCalled()
+      expect(configStore.deleteTag).not.toHaveBeenCalled()
+    })
+  })
+
+  it('shows no tags for a group without an ID', async () => {
+    wrapper = mount(TagManagementSection, { global: { plugins: [vuetify] } })
+    wrapper.getComponent({ name: 'TagGroupTable' }).vm.$emit('showTags', { ...mockTagGroup, id: undefined })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.getComponent({ name: 'TagTable' }).props('items')).toEqual([])
+    expect(configStore.getTagsForGroup).not.toHaveBeenCalled()
   })
 
   describe('Error and toast branches', () => {
