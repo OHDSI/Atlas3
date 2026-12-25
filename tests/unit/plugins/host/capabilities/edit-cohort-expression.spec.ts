@@ -5,7 +5,7 @@
  * Fixture: OHDSI Phenotype Library v3.37.0 #1263 (COPD).
  */
 import { describe, it, expect } from 'vitest'
-import { applyJsonPatch, checkCohortExpression, parsePatchOperations } from '@/plugins/host/capabilities/cohort-expression'
+import { applyJsonPatch, checkCohortExpression, parsePatchOperations, withConceptDisplayFields } from '@/plugins/host/capabilities/cohort-expression'
 import { translateCapability } from '@/plugins/host/capabilities/translate'
 import type { PatchOperation } from '@/models/agent.types'
 import p1263 from './__fixtures__/phenotype-library/1263.json'
@@ -13,7 +13,68 @@ import p1263 from './__fixtures__/phenotype-library/1263.json'
 const copd = () => structuredClone(p1263) as any
 const patch = (doc: unknown, ops: unknown[]) => applyJsonPatch(doc, ops as PatchOperation[])
 
+describe('concept display fields', () => {
+  it('fills missing captions without changing authored labels or the input', () => {
+    const original = { ConceptSets: [{ expression: { items: [
+      { concept: { STANDARD_CONCEPT: 'S', INVALID_REASON: 'V' } },
+      { concept: { STANDARD_CONCEPT: 'C', INVALID_REASON: 'D' } },
+      { concept: { CONCEPT_CODE: 'A1' } },
+      { concept: { STANDARD_CONCEPT_CAPTION: 'Custom', INVALID_REASON_CAPTION: 'Retired' } },
+    ] } }] }
+    const before = structuredClone(original)
+    expect(withConceptDisplayFields(original)).toMatchObject({ ConceptSets: [{ expression: { items: [
+      { concept: { STANDARD_CONCEPT_CAPTION: 'Standard', INVALID_REASON_CAPTION: 'Valid' } },
+      { concept: { STANDARD_CONCEPT_CAPTION: 'Classification', INVALID_REASON_CAPTION: 'Invalid' } },
+      { concept: { CONCEPT_CODE: 'A1', STANDARD_CONCEPT_CAPTION: 'Non-Standard' } },
+      { concept: { STANDARD_CONCEPT_CAPTION: 'Custom', INVALID_REASON_CAPTION: 'Retired' } },
+    ] } }] })
+    expect(original).toEqual(before)
+  })
+
+  it('leaves malformed entries intact for validation to report', () => {
+    const malformed = { ConceptSets: [null, {}, { expression: { items: [null, {}, { concept: 'invalid' }] } }] }
+    expect(withConceptDisplayFields(malformed)).toEqual(malformed)
+    expect(withConceptDisplayFields(null)).toBeNull()
+    expect(checkCohortExpression(malformed)).toEqual({ problem: expect.stringContaining('ConceptSets') })
+  })
+})
+
 describe('applyJsonPatch', () => {
+  it('copies an array item, moves a property, and replaces an existing index', () => {
+    const doc = { rules: [{ name: 'First' }], label: 'Cohort' }
+    expect(patch(doc, [
+      { op: 'copy', from: '/rules/0', path: '/rules/-' },
+      { op: 'replace', path: '/rules/0', value: { name: 'Second' } },
+      { op: 'move', from: '/label', path: '/name' },
+      { op: 'test', path: '/rules', value: [{ name: 'Second' }, { name: 'First' }] },
+    ])).toEqual({ doc: { rules: [{ name: 'Second' }, { name: 'First' }], name: 'Cohort' } })
+    expect(doc).toEqual({ rules: [{ name: 'First' }], label: 'Cohort' })
+  })
+
+  it('can test and then replace the root document', () => {
+    const doc = { rules: [1, 2] }
+    expect(patch(doc, [{ op: 'test', path: '', value: doc }, { op: 'replace', path: '', value: {} }]))
+      .toEqual({ doc: {} })
+  })
+
+  it.each([
+    [{ op: 'test', path: '/rules/1', value: {} }, 'out of range'],
+    [{ op: 'test', path: '/rules', value: [] }, 'test failed'],
+    [{ op: 'test', path: '/rules', value: {} }, 'test failed'],
+    [{ op: 'copy', from: '/rules/5/name', path: '/copy' }, 'an array of 1'],
+    [{ op: 'copy', from: '/rules/0/name', path: '/copy' }, 'keys (none)'],
+    [{ op: 'copy', from: '/rules/0', path: '/missing/0' }, 'nothing at "missing"'],
+    [{ op: 'remove', path: '/rules/0/name' }, 'no "name" to remove'],
+    [{ op: 'remove', path: '/missing/0' }, 'nothing at "missing"'],
+    [{ op: 'replace', path: '/rules/-', value: {} }, 'not an array index'],
+  ])('reports the first failing operation without applying prior edits: %j', (operation, reason) => {
+    const doc = { rules: [{}] }
+    const result = patch(doc, [{ op: 'add', path: '/temp', value: true }, operation])
+    expect(result).toEqual({ problem: expect.stringContaining('operation 1') })
+    expect(result).toEqual({ problem: expect.stringContaining(reason) })
+    expect(doc).toEqual({ rules: [{}] })
+  })
+
   it('adds, replaces and removes parts of a library definition', () => {
     const before = copd()
     const r = patch(before, [

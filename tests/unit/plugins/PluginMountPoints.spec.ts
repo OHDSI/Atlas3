@@ -13,6 +13,17 @@ function plugin(id: string, mountPoints: unknown[], state = 'mounted', menuItems
 describe('PluginMountPoints', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  it('resolves declared navigation without legacy menu items or a permission callback', () => {
+    vi.mocked(pluginRegistry.getAllPlugins).mockReturnValue([
+      { state: 'loaded', registration: {
+        id: 'audit',
+        mountPoints: [{ id: 'history', surface: 'main-nav', name: 'History', requiredPermissions: ['read'] }],
+      } } as never,
+    ])
+    expect(getMountItems('main-nav')).toMatchObject([{ key: 'plugin:audit:history', name: 'History' }])
+    expect(getMountItems('main-nav', () => false)).toEqual([])
+  })
+
   it('builds a namespaced key', () => {
     expect(mountKey('p1', 'a')).toBe('plugin:p1:a')
   })

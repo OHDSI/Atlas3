@@ -41,6 +41,33 @@ describe('PluginRegistry', () => {
     registry = new PluginRegistry();
   });
 
+  it('returns only the requested floating buttons with their owning plugin IDs', () => {
+    const first = { id: 'help', label: 'Support', icon: 'mdi-help' };
+    const second = { id: 'help', label: 'Docs', icon: 'mdi-book' };
+    registry.registerPlugin(mockRegistration, mockAuthContext, mockMessageBus);
+    registry.registerPlugin({
+      ...mockRegistration, id: 'support', fabMounts: [first, { ...first, id: 'other' }],
+    }, mockAuthContext, mockMessageBus);
+    registry.registerPlugin({
+      ...mockRegistration, id: 'docs', fabMounts: [second],
+    }, mockAuthContext, mockMessageBus);
+
+    expect(registry.getFabPlugins('help')).toEqual([
+      { pluginId: 'support', fab: first },
+      { pluginId: 'docs', fab: second },
+    ]);
+    expect(registry.getFabPlugins('missing')).toEqual([]);
+  });
+
+  it('removes a recovered plugin from the failed list', () => {
+    const instance = registry.registerPlugin(mockRegistration, mockAuthContext, mockMessageBus);
+    registry.setPluginError(mockRegistration.id, new Error('offline'));
+    expect(registry.getFailedPlugins()).toEqual([instance]);
+    registry.updatePluginState(mockRegistration.id, 'loaded');
+    expect(registry.getFailedPlugins()).toEqual([]);
+    expect(registry.getAllPlugins()).toEqual([instance]);
+  });
+
   describe('registerPlugin', () => {
     it('should register a new plugin', () => {
       const instance = registry.registerPlugin(
