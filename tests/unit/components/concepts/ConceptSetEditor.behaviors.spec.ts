@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { createVuetify } from 'vuetify'
 import { createPinia, setActivePinia } from 'pinia'
 import * as components from 'vuetify/components'
@@ -189,6 +190,7 @@ const RecommendStub = defineComponent({
 const FacetFiltersStub = defineComponent({
   name: 'ConceptFacetFilters',
   props: { facetOptions: { type: Object, default: () => ({}) } },
+  emits: ['update:facet'],
   template: '<div class="facet-stub" />',
 })
 
@@ -219,7 +221,7 @@ interface MountOptions {
   sourceKey?: string
 }
 
-function mountEditor(options: MountOptions = {}) {
+function editorOptions(options: MountOptions) {
   const store = useConceptSetsStore()
   const conceptSet = options.conceptSet === undefined ? existingSet() : options.conceptSet
   store.currentSet =
@@ -228,7 +230,7 @@ function mountEditor(options: MountOptions = {}) {
         ? { ...conceptSet, items: [...conceptSet.items] }
         : null
       : options.currentSet
-  return mount(ConceptSetEditor, {
+  return {
     props: {
       modelValue: options.modelValue ?? true,
       conceptSet,
@@ -261,7 +263,11 @@ function mountEditor(options: MountOptions = {}) {
         EntityAccessLockButton: true,
       },
     },
-  })
+  }
+}
+
+function mountEditor(options: MountOptions = {}) {
+  return mount(ConceptSetEditor, editorOptions(options))
 }
 
 async function mountReady(options: MountOptions = {}) {
@@ -279,6 +285,15 @@ const setActiveTab = async (w: Editor, tab: string) => {
 }
 const primary = (w: Editor) => w.get('[data-testid="cs-editor-primary-btn"]')
 const dialog = (w: Editor, title: string) => w.find(`.dialog-stub[data-title="${title}"]`)
+async function dismissDialog(w: Editor) {
+  // AtlasDialog emits both events when its close button is clicked.
+  const open = w.findAllComponents(DialogStub).filter(d => d.props('modelValue'))
+  expect(open).toHaveLength(1)
+  open[0]!.vm.$emit('update:modelValue', false)
+  open[0]!.vm.$emit('close')
+  await nextTick()
+  expect(open[0]!.props('modelValue')).toBe(false)
+}
 const buttonIn = (w: Editor, title: string, label: string) => {
   const btn = dialog(w, title)
     .findAll('button')
@@ -460,10 +475,10 @@ describe('ConceptSetEditor behaviors', () => {
 
     it('passes the active state to the tabs that load lazily', async () => {
       const w = mountEditor()
-      await setActiveTab(w, 'recommend')
+      w.getComponent({ name: 'AtlasTabs' }).vm.$emit('update:modelValue', 'recommend')
       await flushPromises()
       expect(w.getComponent(RecommendStub).props('active')).toBe(true)
-      await setActiveTab(w, 'source-codes')
+      w.getComponent({ name: 'VWindow' }).vm.$emit('update:modelValue', 'source-codes')
       await flushPromises()
       expect(w.getComponent(SourceCodesTabStub).props('active')).toBe(true)
       expect(w.getComponent(RecommendStub).props('active')).toBe(false)
@@ -471,6 +486,17 @@ describe('ConceptSetEditor behaviors', () => {
   })
 
   describe('name validation', () => {
+    it('disables saving while the form is invalid', async () => {
+      const w = await mountReady()
+      const form = w.getComponent({ name: 'VForm' })
+      form.vm.$emit('update:modelValue', false)
+      await nextTick()
+      expect(primary(w).attributes('disabled')).toBeDefined()
+      form.vm.$emit('update:modelValue', true)
+      await nextTick()
+      expect(primary(w).attributes('disabled')).toBeUndefined()
+    })
+
     it('reports a blank name and disables the primary button', async () => {
       const w = mountEditor()
       await typeTitle(w, '   ')
@@ -657,11 +683,18 @@ describe('ConceptSetEditor behaviors', () => {
       const store = useConceptSetsStore()
       vi.spyOn(store, 'update').mockResolvedValue(existingSet())
       const syncSpy = vi.spyOn(store, 'syncTags').mockResolvedValue({ success: true })
-      ;(w.vm as unknown as { selectedTags: typeof tag[] }).selectedTags = [tag]
+      await menuItem(w, 'cs-editor-tags-btn').trigger('click')
+      const tags = w.getComponent({ name: 'TagSelectionDialog' })
+      expect(tags.props('modelValue')).toBe(true)
+      tags.vm.$emit('update:selected-tags', [tag])
+      tags.vm.$emit('update:modelValue', false)
+      await nextTick()
+      expect(tags.props('modelValue')).toBe(false)
       await primary(w).trigger('click')
       await flushPromises()
       await primary(w).trigger('click')
       await flushPromises()
+      expect(syncSpy.mock.calls[0]).toEqual([123, [], [tag]])
       expect(syncSpy.mock.calls[1]).toEqual([123, [tag], [tag]])
     })
 
@@ -720,8 +753,79 @@ describe('ConceptSetEditor behaviors', () => {
     })
   })
 
+  describe('dismissing tools without making changes', () => {
+    it.each([
+      ['cs-editor-paste-ids', 'Paste concept IDs'],
+      ['cs-editor-import-source-codes', 'Import by source code'],
+      ['cs-editor-import-json', 'Import concept set JSON'],
+    ])('dismisses %s and keeps the editor clean', async (action, title) => {
+      const w = await mountReady()
+      await menuItem(w, action).trigger('click')
+      await dialog(w, title).get('textarea').setValue('123')
+      await dismissDialog(w)
+      await menuItem(w, action).trigger('click')
+      expect((dialog(w, title).get('textarea').element as HTMLTextAreaElement).value).toBe('')
+      await dismissDialog(w)
+      await expectCloseClosesImmediately(w)
+    })
+
+    it.each([
+      ['cs-editor-view-json', 'ConceptSetJsonDialog'],
+      ['cs-editor-optimize-menu-item', 'ConceptSetOptimizeDialog'],
+      ['cs-editor-import-repository', 'ConceptSetSelectionDialog'],
+    ])('dismisses %s without modifying items', async (action, name) => {
+      const set = existingSet({ items: [item(1, 'a'), item(2, 'b')] })
+      const w = await mountReady({ conceptSet: set, embedded: action === 'cs-editor-import-repository' })
+      await menuItem(w, action).trigger('click')
+      const tool = w.getComponent({ name })
+      expect(tool.props('modelValue')).toBe(true)
+      tool.vm.$emit('update:modelValue', false)
+      await nextTick()
+      const remaining = w.findAllComponents({ name }).map(dialog => dialog.props('modelValue'))
+      expect(remaining).toEqual(name === 'ConceptSetJsonDialog' ? [false] : [])
+      expect(useConceptSetsStore().currentSet?.items).toEqual(set.items)
+    })
+
+    it.each(['close', 'update:modelValue'])('dismisses access settings on %s', async event => {
+      const w = await mountReady()
+      await menuItem(w, 'cs-editor-access-btn').trigger('click')
+      const access = w.getComponent({ name: 'EntityAccessDialog' })
+      expect(access.props()).toMatchObject({ modelValue: true, entityId: 123 })
+      access.vm.$emit(event, false)
+      await nextTick()
+      expect(access.props('modelValue')).toBe(false)
+      await expectCloseClosesImmediately(w)
+    })
+  })
+
   describe('versions', () => {
     const historyButton = (w: Editor) => w.get('[data-testid="cs-editor-versions-btn"]')
+
+    it('drops the previous history identity when the editor switches to an unsaved set', async () => {
+      const w = await mountReady()
+      await historyButton(w).trigger('click')
+      const config = w.getComponent(VersionsStub).props('config') as VersionsConfig
+      await w.setProps({ conceptSet: existingSet({ id: 'local' }) })
+      const local = w.getComponent(VersionsStub).props('config') as VersionsConfig
+      expect(local.assetId).toBe(0)
+      expect(local.currentVersion().assetId).toBe(0)
+      await w.setProps({ conceptSet: null })
+      expect(w.findComponent(VersionsStub).exists()).toBe(false)
+      expect(config.currentVersion()).toMatchObject({
+        assetId: 0,
+        createdBy: { id: 0, name: 'Unknown' },
+        isCurrent: true,
+      })
+    })
+
+    it('unmounts history when dismissed without closing the editor', async () => {
+      const w = await mountReady()
+      await historyButton(w).trigger('click')
+      expect(w.findComponent(VersionsStub).exists()).toBe(true)
+      await dismissDialog(w)
+      expect(w.findComponent(VersionsStub).exists()).toBe(false)
+      expect(w.emitted('update:modelValue')).toBeUndefined()
+    })
 
     it('counts the versions of a saved set on the history badge', async () => {
       vi.mocked(getVersions).mockResolvedValue([{}, {}, {}] as unknown as Version[])
@@ -871,6 +975,17 @@ describe('ConceptSetEditor behaviors', () => {
       expect(useConceptSetsStore().currentSet!.items.map(i => i.conceptId)).toEqual([316139])
     })
 
+    it('keeps the preview without saving when the confirmation is dismissed', async () => {
+      const w = mountPreview()
+      const store = useConceptSetsStore()
+      const save = vi.spyOn(store, 'savePreviewAsCurrent')
+      await nextTick()
+      await primary(w).trigger('click')
+      await dismissDialog(w)
+      expect(store.previewVersion).toEqual(previewVersion)
+      expect(save).not.toHaveBeenCalled()
+    })
+
     it('saves the previewed version as current after confirmation', async () => {
       const w = mountPreview()
       await nextTick()
@@ -945,6 +1060,34 @@ describe('ConceptSetEditor behaviors', () => {
   })
 
   describe('unsaved-changes tracking', () => {
+    it('keeps edits on cancelled page navigation and clears them after confirmed navigation', async () => {
+      const { props, global } = editorOptions({ presentation: 'page' })
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/edit', component: ConceptSetEditor, props },
+          { path: '/list', component: { template: '<div />' } },
+        ],
+      })
+      await router.push('/edit')
+      const root = mount(RouterView, { global: { ...global, plugins: [...global.plugins, router] } })
+      const w = root.getComponent(ConceptSetEditor)
+      await flushPromises()
+      await typeTitle(w, 'Updated name')
+      await router.push('/list')
+      expect(router.currentRoute.value.path).toBe('/edit')
+      expect(w.find('[data-testid="cs-editor-discard-changes"]').exists()).toBe(true)
+      await dismissDialog(w)
+      expect(useConceptSetsStore().currentSet?.id).toBe(123)
+
+      await router.push('/list')
+      await w.get('[data-testid="cs-editor-discard-changes"]').trigger('click')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/list')
+      expect(useConceptSetsStore().currentSet).toBeNull()
+      root.unmount()
+    })
+
     it('marks the set dirty after each kind of edit from the tables', async () => {
       const store = useConceptSetsStore()
       for (const event of ['toggle:descendants', 'toggle:mapped', 'toggle:exclude', 'remove'] as const) {
@@ -1380,6 +1523,53 @@ describe('ConceptSetEditor behaviors', () => {
       expect(w.findComponent(ConceptTableStub).exists()).toBe(false)
     })
 
+    it.each(['success', 'failure'])('ignores a superseded mapping request on %s', async outcome => {
+      let finish!: () => void
+      const pending = new Promise<void>(resolve => (finish = resolve))
+      vi.mocked(conceptSearchService.getConceptsBySourceCodes)
+        .mockResolvedValueOnce([concept(1)])
+        .mockResolvedValueOnce([concept(2)])
+      vi.mocked(conceptSearchService.getStandardConceptMappings)
+        .mockImplementationOnce(async () => {
+          await pending
+          if (outcome === 'failure') throw new Error('Late error')
+          return []
+        })
+        .mockResolvedValueOnce([{ concept: concept(3), mappedFromIds: [2] }])
+      const w = await mountReady()
+      await openCodes(w)
+      for (const code of ['1', '2']) {
+        await textarea(w).setValue(code)
+        await buttonIn(w, title, 'Resolve').trigger('click')
+        await flushPromises()
+      }
+      expect(menuItem(w, 'source-code-mapping-row').text()).toContain('Concept 3')
+      finish()
+      await flushPromises()
+      expect(menuItem(w, 'source-code-mapping-row').text()).toContain('Concept 3')
+    })
+
+    it('imports the mapped standard concept for a result filtered by vocabulary', async () => {
+      const source = concept(1, { vocabularyId: 'ICD10CM', standardConcept: null })
+      vi.mocked(conceptSearchService.getConceptsBySourceCodes).mockResolvedValueOnce([source, concept(2)])
+      vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValueOnce([
+        { concept: concept(3), mappedFromIds: [1] },
+      ])
+      const w = await mountReady()
+      await openCodes(w)
+      await textarea(w).setValue('1, 2')
+      await buttonIn(w, title, 'Resolve').trigger('click')
+      await flushPromises()
+      w.getComponent(FacetFiltersStub).vm.$emit('update:facet', { key: 'vocabularyId', values: ['ICD10CM'] })
+      await nextTick()
+      const table = w.getComponent(ConceptTableStub)
+      expect(table.props('concepts')).toEqual([source])
+      table.vm.$emit('update:selected', [1])
+      await menuItem(w, 'source-code-import-target-standard').get('input').setValue(true)
+      await buttonIn(w, title, 'Add').trigger('click')
+      expect(useConceptSetsStore().currentSet?.items.map(i => i.conceptId)).toEqual([316139, 3])
+    })
+
     it('matches codes case-insensitively and adds only the selected concepts', async () => {
       vi.mocked(conceptSearchService.getConceptsBySourceCodes).mockResolvedValue([
         concept(1, { conceptCode: 'E11.9', vocabularyId: 'ICD10CM', domainId: 'Condition' }),
@@ -1743,6 +1933,27 @@ describe('ConceptSetEditor behaviors', () => {
       await buttonIn(w, CONFIRM, 'Cancel').trigger('click')
       expect(useConceptSetsStore().currentSet!.items.map(i => i.conceptId)).toEqual([316139])
       await expectCloseClosesImmediately(w)
+    })
+
+    it('keeps the original set when dismissing an unnamed import', async () => {
+      const w = await mountReady({ embedded: true })
+      await pick(w, { ...repoSet([]), name: '' })
+      expect(dialog(w, CONFIRM).text()).toContain('Repo set')
+      await dismissDialog(w)
+      expect(useConceptSetsStore().currentSet?.items).toEqual(existingSet().items)
+    })
+
+    it('ignores an import if the current set was closed during loading', async () => {
+      const w = await mountReady({ embedded: true })
+      vi.mocked(getConceptSetById).mockImplementationOnce(async () => {
+        useConceptSetsStore().closeEditor()
+        return repoSet([item(1, 'a')])
+      })
+      await menuItem(w, importItem).trigger('click')
+      w.getComponent(RepositoryPickerStub).vm.$emit('concept-set-selected', { id: 77, name: 'Repo set' })
+      await flushPromises()
+      expect(dialog(w, CONFIRM).exists()).toBe(false)
+      expect(useConceptSetsStore().currentSet).toBeNull()
     })
 
     it('overwrites an empty set without asking', async () => {

@@ -22,7 +22,7 @@ describe('Window', () => {
       UseIndexEnd: false,
     })
 
-    const wrapper = mountComponent(Window as never, {
+    const wrapper = mountComponent(Window, {
       props: { window },
       stubs: { AtlasMenu: InlineAtlasMenuStub },
     })
@@ -77,7 +77,7 @@ describe('Window', () => {
       UseIndexEnd: false,
     }) as any
 
-    const wrapper = mountComponent(Window as never, {
+    const wrapper = mountComponent(Window, {
       props: { window },
       stubs: { AtlasMenu: InlineAtlasMenuStub },
     })
@@ -93,5 +93,44 @@ describe('Window', () => {
     await wrapper.findAllComponents({ name: 'AtlasTextField' })[1].vm.$emit('update:modelValue', '9')
     await nextTick()
     expect(window.End).toStrictEqual({ Days: 9, Coeff: 1 })
+  })
+
+  it('defaults missing anchors, reverses directions and preserves days on invalid input', async () => {
+    const window = reactive({
+      Start: { Days: 4, Coeff: 1 },
+      End: { Days: 7, Coeff: -1 },
+    })
+    const wrapper = mountComponent(Window, {
+      props: { window },
+      stubs: { AtlasMenu: InlineAtlasMenuStub },
+    })
+    const [event, startDays, startDirection, , endDirection, index] = wrapper.findAll('.window-editor__chip')
+    await event.trigger('click')
+    await index.trigger('click')
+    await startDirection.trigger('click')
+    await endDirection.trigger('click')
+    expect(window).toMatchObject({
+      UseEventEnd: true, UseIndexEnd: true,
+      Start: { Coeff: -1 }, End: { Coeff: 1 },
+    })
+
+    const menus = wrapper.findAllComponents({ name: 'AtlasMenu' })
+    const fields = wrapper.findAllComponents({ name: 'AtlasTextField' })
+    await startDays.trigger('click')
+    expect(menus[0].props('modelValue')).toBe(true)
+    fields[0].vm.$emit('update:modelValue', 'invalid')
+    fields[0].vm.$emit('blur')
+    await nextTick()
+    expect(window.Start.Days).toBe(4)
+    expect(menus[0].props('modelValue')).toBe(false)
+
+    for (const menu of menus) {
+      menu.vm.$emit('update:modelValue', true)
+      await nextTick()
+      expect(menu.props('modelValue')).toBe(true)
+      menu.vm.$emit('update:modelValue', false)
+      await nextTick()
+      expect(menu.props('modelValue')).toBe(false)
+    }
   })
 })
