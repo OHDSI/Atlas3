@@ -233,6 +233,23 @@ describe('DataSourceDialog new vs edit', () => {
     wrapper.unmount()
   })
 
+  it('keeps a server-specific dialect selectable and saves its original key', async () => {
+    getSourceDetails.mockResolvedValueOnce({ ...FULL_DETAILS, sourceDialect: 'trexdb' })
+    const wrapper = await openDialog('IMP', 42)
+    expect(select(wrapper).props('modelValue')).toBe('trexdb')
+    await select(wrapper).setValue('postgresql')
+    expect(select(wrapper).props('items')).toContainEqual({ title: 'TrexDB', value: 'trexdb' })
+    await select(wrapper).setValue('trexdb')
+    await clickSave(wrapper)
+    expect(updateSource).toHaveBeenCalledWith(42, expect.objectContaining({ dialect: 'trexdb' }), undefined)
+
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ sourceKey: null, sourceId: null, modelValue: true })
+    await flushPromises()
+    expect(select(wrapper).props('items')).toHaveLength(SUPPORTED_DIALECTS.length)
+    wrapper.unmount()
+  })
+
   it('does not load details without a source id', async () => {
     const wrapper = await openDialog('IMP', null)
     expect(getSourceDetails).not.toHaveBeenCalled()
