@@ -11,6 +11,7 @@ import { routeLocationKey } from 'vue-router'
 import ConceptSearch from '@/components/concepts/ConceptSearchPage.vue'
 import ConceptTable from '@/components/concepts/ConceptTable.vue'
 import { useConceptSetsStore } from '@/stores/concept-sets'
+import { useConceptSearchStore } from '@/stores/concept-search'
 import { AtlasSnackbar } from '@/components/ui'
 import type { Concept } from '@/models/concept-set.types'
 
@@ -59,7 +60,10 @@ function mountSearch() {
 }
 
 describe('ConceptSearch — add to concept set', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    useConceptSearchStore().searchTerm = 'atrial'
+  })
 
   it('does not show the per-row Add button column in the results table', () => {
     const wrapper = mountSearch()
