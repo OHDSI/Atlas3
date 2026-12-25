@@ -140,7 +140,7 @@ async function mountEditor(path: string, options: MountOptions = {}) {
         ConceptSetsListDialog: {
           name: 'ConceptSetsListDialog',
           props: ['modelValue', 'conceptSets', 'usedConceptSets'],
-          emits: ['delete', 'view'],
+          emits: ['delete', 'view', 'update:modelValue'],
           template:
             '<div v-if="modelValue" data-testid="concept-sets-dialog"><slot name="actions" /></div>',
         },
@@ -153,13 +153,13 @@ async function mountEditor(path: string, options: MountOptions = {}) {
         EntityAccessDialog: {
           name: 'EntityAccessDialog',
           props: ['modelValue', 'entityType', 'entityId', 'title', 'subtitle', 'canRevokeRole'],
-          emits: ['close'],
+          emits: ['close', 'update:modelValue'],
           template: '<div v-if="modelValue" data-testid="entity-access-dialog" />',
         },
         AtlasDialog: {
           name: 'AtlasDialog',
           props: ['modelValue', 'title', 'eyebrow'],
-          emits: ['close'],
+          emits: ['close', 'update:modelValue'],
           template:
             '<div v-if="modelValue" data-testid="atlas-dialog" :data-title="title"><slot /><slot name="actions" /></div>',
         },
@@ -323,6 +323,9 @@ describe('FeatureAnalysisEditorView behavior', () => {
       mounted = await mountEditor('/feature-analyses/new?type=CUSTOM_FE')
 
       await mounted.wrapper.get('[data-testid="feature-analysis-editor-name"] input').setValue('  My FA  ')
+      await mounted.wrapper.get('[data-testid="feature-analysis-editor-description"] textarea').setValue('My SQL')
+      mounted.wrapper.getComponent(AtlasSelect).vm.$emit('update:modelValue', 'DEMOGRAPHICS')
+      await flushPromises()
       await mounted.wrapper.get('[data-testid="feature-analysis-editor-custom-sql"] textarea').setValue('SELECT 1')
       const pushSpy = vi.spyOn(mounted.router, 'push')
       saveButton(mounted.wrapper).click()
@@ -333,8 +336,8 @@ describe('FeatureAnalysisEditorView behavior', () => {
       expect(vi.mocked(createFeatureAnalysis).mock.calls[0][0]).toEqual({
         id: undefined,
         name: 'My FA',
-        description: '',
-        domain: 'CONDITION',
+        description: 'My SQL',
+        domain: 'DEMOGRAPHICS',
         type: 'CUSTOM_FE',
         design: 'SELECT 1',
       })
@@ -483,7 +486,11 @@ describe('FeatureAnalysisEditorView behavior', () => {
       await flushPromises()
 
       expect(mounted.wrapper.findComponent(AtlasSnackbar).props('modelValue')).toBe(false)
-      expect(mounted.wrapper.findComponent(AnalysisBuilderShell).props('error')).toBe('Server rejected it')
+      const shell = mounted.wrapper.getComponent(AnalysisBuilderShell)
+      expect(shell.props('error')).toBe('Server rejected it')
+      shell.vm.$emit('clear-error')
+      await flushPromises()
+      expect(store.error).toBeFalsy()
       expect(mounted.router.currentRoute.value.name).toBe('feature-analysis-new')
     })
 
@@ -519,6 +526,9 @@ describe('FeatureAnalysisEditorView behavior', () => {
       const snackbar = mounted.wrapper.findComponent(AtlasSnackbar)
       expect(snackbar.props('modelValue')).toBe(true)
       expect(snackbar.props('text')).toBe('Copied To Clipboard!')
+      snackbar.vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(snackbar.props('modelValue')).toBe(false)
       expect(snackbar.props('severity')).toBe('success')
       expect(snackbar.props('timeout')).toBe(3000)
     })
@@ -587,6 +597,28 @@ describe('FeatureAnalysisEditorView behavior', () => {
       expect(mounted.wrapper.findComponent(DisabledReasonTooltip).props('reason')).toBe(
         'You do not have permission to create a feature analysis.'
       )
+    })
+
+    it('protects administrator roles and handles both access dialog dismissal events', async () => {
+      vi.mocked(getFeatureAnalysis).mockResolvedValue(success(distributionFA()))
+      mounted = await mountEditor('/feature-analyses/42', { props: { id: '42' } })
+      const lock = mounted.wrapper.getComponent(EntityAccessLockButton)
+      const access = mounted.wrapper.getComponent({ name: 'EntityAccessDialog' })
+      lock.vm.$emit('click')
+      await flushPromises()
+      expect(access.props('modelValue')).toBe(true)
+      const canRevoke = access.props('canRevokeRole')
+      expect(canRevoke({ name: 'Atlas ADMIN' })).toBe(false)
+      expect(canRevoke({ name: 'Researcher' })).toBe(true)
+      access.vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(access.props('modelValue')).toBe(false)
+      lock.vm.$emit('click')
+      await flushPromises()
+      expect(access.props('modelValue')).toBe(true)
+      access.vm.$emit('close')
+      await flushPromises()
+      expect(access.props('modelValue')).toBe(false)
     })
 
     it('keeps the access lock disabled for an unsaved analysis', async () => {
@@ -862,6 +894,40 @@ describe('FeatureAnalysisEditorView behavior', () => {
       expect(() => conceptSetsDialog(mounted!.wrapper).vm.$emit('delete', { id: 1, name: 'x', items: [] })).not.toThrow()
       await flushPromises()
       expect(dialogByTitle(mounted.wrapper, 'Delete concept set?').exists()).toBe(false)
+    })
+
+    it('retains referenced concept sets and unsaved work after dismissing prompts', async () => {
+      vi.mocked(getFeatureAnalysis).mockResolvedValue(success(distributionFA({
+        design: [windowed(11)],
+        conceptSets: [{ id: 11, name: 'Used', expression: { items: [] } }],
+      })))
+      mounted = await mountEditor('/feature-analyses/42', { props: { id: '42' } })
+      const { wrapper } = mounted
+      const sets = conceptSetsDialog(wrapper)
+      const dismiss = async (title: string) => {
+        const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' })
+          .find(item => item.props('title') === title)!
+        expect(dialog.props('modelValue')).toBe(true)
+        dialog.vm.$emit('update:modelValue', false)
+        dialog.vm.$emit('close')
+        await flushPromises()
+        expect(dialog.props('modelValue')).toBe(false)
+      }
+      await wrapper.get('[data-testid="feature-analysis-editor-conceptsets-icon"]').trigger('click')
+      sets.vm.$emit('delete', { id: 11, name: 'Used', items: [] })
+      await flushPromises()
+      await dismiss('Delete concept set?')
+      expect(sets.props('usedConceptSets')).toHaveLength(1)
+      sets.vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(sets.props('modelValue')).toBe(false)
+      const input = wrapper.get('[data-testid="feature-analysis-editor-name"] input')
+      await input.setValue('Revised')
+      await flushPromises()
+      expect(runGuard('/elsewhere')).toHaveBeenCalledWith(false)
+      await flushPromises()
+      await dismiss('Unsaved changes')
+      expect((input.element as HTMLInputElement).value).toBe('Revised')
     })
 
     it('asks before deleting a used concept set, then clears its references on confirm', async () => {
