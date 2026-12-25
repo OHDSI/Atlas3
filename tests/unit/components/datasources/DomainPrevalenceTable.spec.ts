@@ -116,8 +116,14 @@ describe('DomainPrevalenceTable', () => {
   })
 
   it('should toggle column visibility', async () => {
-    const menu = wrapper.findComponent({ name: 'VMenu' })
-    expect(menu.exists()).toBe(true)
+    const columns = wrapper.findAll('button').find(button => button.text().includes('Columns'))!
+    await columns.trigger('click')
+    await wrapper.vm.$nextTick()
+    const metric = wrapper.findAllComponents({ name: 'VListItem' }).find(item => item.text().includes('Test Metric'))!
+    await metric.trigger('click')
+    expect(wrapper.get('thead').text()).not.toContain('Test Metric')
+    await metric.trigger('click')
+    expect(wrapper.get('thead').text()).toContain('Test Metric')
   })
 
   it('should handle copy to clipboard action', async () => {
@@ -153,7 +159,7 @@ describe('DomainPrevalenceTable', () => {
     expect(createElementSpy).toHaveBeenCalledWith('a')
   })
 
-  it('should render pagination controls once results span more than one page', () => {
+  it('should render pagination controls once results span more than one page', async () => {
     // The default 3-row fixture fits on a single page, so AtlasPagination is
     // not mounted (see the `v-if="totalPages > 1"` guard in the component).
     // Use a fixture larger than the default itemsPerPage (50) to exercise it.
@@ -168,6 +174,16 @@ describe('DomainPrevalenceTable', () => {
     const pagination = wrapperWithManyRows.findComponent({ name: 'VPagination' })
     expect(pagination.exists()).toBe(true)
     expect(pagination.props('length')).toBe(2)
+    const status = () => wrapperWithManyRows.get('.table-status-footer').text()
+    pagination.vm.$emit('update:modelValue', 2)
+    await wrapperWithManyRows.vm.$nextTick()
+    expect(status()).toContain('Showing 51 to 60 of 60 entries')
+    const table = wrapperWithManyRows.getComponent({ name: 'VDataTable' })
+    table.vm.$emit('update:page', 1)
+    await wrapperWithManyRows.vm.$nextTick()
+    expect(pagination.props('modelValue')).toBe(1)
+    expect(status()).toContain('Showing 1 to 50 of 60 entries')
+    wrapperWithManyRows.unmount()
   })
 
   it('should handle items per page change', async () => {
@@ -198,5 +214,15 @@ describe('DomainPrevalenceTable', () => {
 
     expect(wrapper.emitted('row-click')).toBeTruthy()
     expect(wrapper.emitted('row-click')![0]).toEqual([2, 'Test Concept 2'])
+  })
+
+  it('updates the status for all rows and empty search results', async () => {
+    const table = wrapper.getComponent({ name: 'VDataTable' })
+    table.vm.$emit('update:items-per-page', -1)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.table-status-footer').text()).toContain('Showing all 3 entries')
+    wrapper.getComponent({ name: 'VTextField' }).vm.$emit('update:modelValue', 'Absent')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('.table-status-footer').text()).toContain('No entries found')
   })
 })
