@@ -1,6 +1,6 @@
 {
   "name": "@ohdsi/atlas-ui",
-  "version": "3.0.2",
+  "version": "0.0.0-dev",
   "type": "module",
   "description": "Atlas3 design system: tokens, Vuetify theme and components.",
   "license": "Apache-2.0",

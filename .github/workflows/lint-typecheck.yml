@@ -2,9 +2,9 @@ name: Lint and Type Check
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
 
 permissions:
   contents: read
@@ -17,6 +17,9 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Check release and branch versions
+        run: bash .github/scripts/test-build-version.sh
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

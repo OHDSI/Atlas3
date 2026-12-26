@@ -136,6 +136,7 @@ describe('PluginLoader', () => {
       const original = window.location.hash;
       try {
         window.location.hash = '#/plugins/test-plugin/report?datasetId=Site%20A';
+        document.getElementById('plugin-test-plugin')!.setAttribute('data-plugin-host', '');
         vi.mocked(storageManager.getToken).mockReturnValueOnce(null);
         await loader.loadPlugin({
           ...mockPlugin,

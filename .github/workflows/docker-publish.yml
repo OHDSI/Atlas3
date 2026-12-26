@@ -5,12 +5,14 @@ on:
     branches:
       - main
       - develop
+      - 'release/*'
     tags:
       - 'v*'
   pull_request:
     branches:
       - main
       - develop
+      - 'release/*'
 
 env:
   REGISTRY: ghcr.io
@@ -26,6 +28,11 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Set build version and publishing tags
+        id: version
+        if: github.event_name != 'pull_request'
+        run: bash .github/scripts/set-build-version.sh >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -47,7 +54,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
-            type=raw,value=dev,enable=${{ github.ref_type == 'branch' }}
+            ${{ steps.version.outputs.docker_tag && format('type=raw,value={0}', steps.version.outputs.docker_tag) || '' }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6

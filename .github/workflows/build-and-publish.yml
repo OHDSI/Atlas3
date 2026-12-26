@@ -5,12 +5,14 @@ on:
     branches:
       - main
       - develop
+      - 'release/*'
     tags:
       - 'v*'
   pull_request:
     branches:
       - main
       - develop
+      - 'release/*'
 
 jobs:
   build-and-publish:
@@ -31,6 +33,11 @@ jobs:
           scope: '@ohdsi'
           cache: 'npm'
 
+      - name: Set build version and publishing tags
+        id: version
+        if: github.event_name != 'pull_request'
+        run: bash .github/scripts/set-build-version.sh >> "$GITHUB_OUTPUT"
+
       - name: Install dependencies
         run: npm ci
 
@@ -44,17 +51,7 @@ jobs:
 
       - name: Prepare package.json for publishing
         run: |
-          TIMESTAMP=$(date +%Y%m%d%H%M%S)
-          COMMIT_ID=$(git rev-parse --short HEAD)
-          
-          if [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            # For branch builds: append timestamp and commit ID
-            cat package.json | jq --arg ts "$TIMESTAMP" --arg commit "$COMMIT_ID" 'del(.private) | .name = "@ohdsi/atlas3" | .version = .version + "-" + $ts + "-" + $commit | .publishConfig = {"registry": "https://npm.pkg.github.com"} | .repository = {"type": "git", "url": "git+https://github.com/ohdsi/Atlas3.git"} | .files = ["dist"]' > package.json.tmp
-          else
-            # For release tags: use version as-is
-            cat package.json | jq 'del(.private) | .name = "@ohdsi/atlas3" | .publishConfig = {"registry": "https://npm.pkg.github.com"} | .repository = {"type": "git", "url": "git+https://github.com/ohdsi/Atlas3.git"} | .files = ["dist"]' > package.json.tmp
-          fi
-          
+          jq 'del(.private) | .name = "@ohdsi/atlas3" | .publishConfig = {"registry": "https://npm.pkg.github.com"} | .repository = {"type": "git", "url": "git+https://github.com/ohdsi/Atlas3.git"} | .files = ["dist"]' package.json > package.json.tmp
           mv package.json.tmp package.json
           echo "Package version: $(jq -r '.version' package.json)"
 
@@ -62,13 +59,12 @@ jobs:
         if: github.event_name == 'push' && (github.ref_type == 'branch' || startsWith(github.ref, 'refs/tags/v'))
         run: |
           if [ "$GITHUB_REF_TYPE" = "branch" ]; then
-            # For branch builds: publish with 'next' tag for prerelease versions
-            npm publish --tag next
+            npm publish --tag "${NPM_TAG:?Missing branch tag}"
           else
-            # For release tags: publish with default 'latest' tag
             npm publish
           fi
         env:
+          NPM_TAG: ${{ steps.version.outputs.npm_tag }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Published unscoped on npmjs as atlas3; GitHub Packages only accepts the @ohdsi name.
