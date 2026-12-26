@@ -3,6 +3,7 @@ name: Docker Build and Publish
 on:
   push:
     branches:
+      - main
       - develop
     tags:
       - 'v*'
@@ -46,7 +47,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
-            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/develop' }}
+            type=raw,value=dev,enable=${{ github.ref_type == 'branch' }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6

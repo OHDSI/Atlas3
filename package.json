@@ -20,7 +20,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report playwright-report",
     "test:mutation": "stryker run",
-    "test:mutation:changed": "stryker run --since=origin/develop",
+    "test:mutation:changed": "stryker run --since=origin/HEAD",
     "test:mutation:check": "stryker run --dryRunOnly",
     "test:mutation:file": "node scripts/stryker-mutate-file.mjs",
     "test:visual": "playwright test tests/e2e/visual-comparison.spec.ts",
