@@ -1,6 +1,6 @@
 {
   "name": "atlas-v3",
-  "version": "3.0.2",
+  "version": "0.0.0-dev",
   "private": true,
   "type": "module",
   "description": "OHDSI Atlas v3",

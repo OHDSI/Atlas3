@@ -154,6 +154,17 @@ After signing in, an administrator should:
 - Confirm the **Data Sources** page lists each connected CDM and that its dashboard renders without errors.
 - Run a small smoke-test cohort against each source to validate end-to-end execution.
 
+## Publishing a release
+
+Keep `0.0.0-dev` in the repository. After the release commit passes CI, push a
+`vMAJOR.MINOR.PATCH` tag on that commit. For example, `v3.0.3` sets the app,
+UI library and Docker build to `3.0.3`. CI updates both package manifests and
+the lockfile in its checkout without committing a version bump.
+
+Branch builds publish prereleases to GitHub Packages and Docker. The main
+branch uses `next` and `dev`. A branch such as `release/3.0` uses `next-3.0`
+and `3.0-dev`. Only version tags publish to the public npm registry.
+
 ## Testing
 
 ATLAS v3.0 has comprehensive test coverage across multiple test types:

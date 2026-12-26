@@ -29,10 +29,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Select prerelease tags
-        id: branch
-        if: github.event_name != 'pull_request' && github.ref_type == 'branch'
-        run: bash .github/scripts/branch-tags.sh >> "$GITHUB_OUTPUT"
+      - name: Set build version and publishing tags
+        id: version
+        if: github.event_name != 'pull_request'
+        run: bash .github/scripts/set-build-version.sh >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -54,7 +54,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
-            ${{ steps.branch.outputs.docker_tag && format('type=raw,value={0}', steps.branch.outputs.docker_tag) || '' }}
+            ${{ steps.version.outputs.docker_tag && format('type=raw,value={0}', steps.version.outputs.docker_tag) || '' }}
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v6
