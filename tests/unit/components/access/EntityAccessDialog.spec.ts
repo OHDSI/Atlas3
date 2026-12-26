@@ -2,7 +2,7 @@
  * Component Tests: EntityAccessDialog
  */
 
-import { describe, expect, it, beforeEach, vi } from 'vitest'
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import EntityAccessDialog from '@/components/access/EntityAccessDialog.vue'
@@ -149,6 +149,133 @@ describe('EntityAccessDialog', () => {
     mockLoadRoleSuggestions.mockResolvedValue(success([]))
     mockGrantEntityAccess.mockResolvedValue(success(undefined))
     mockRevokeEntityAccess.mockResolvedValue(success(undefined))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('uses the default title and forwards a close request from the dialog shell', async () => {
+    const wrapper = mountComponent({ title: '', subtitle: '' })
+    await flushPromises()
+    expect(wrapper.get('h2').text()).toBe('Configure access')
+    const shell = wrapper.getComponent(AtlasDialogStub)
+    shell.vm.$emit('update:modelValue', false)
+    shell.vm.$emit('close')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('debounces the read and write role searches independently', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = mountComponent()
+    await flushPromises()
+    mockLoadRoleSuggestions.mockClear()
+    const [read, write] = wrapper.findAll('input')
+    await read.setValue('rea')
+    await write.setValue('wri')
+    await vi.advanceTimersByTimeAsync(100)
+    await read.setValue('reader')
+    await write.setValue('writer')
+    await vi.advanceTimersByTimeAsync(249)
+    expect(mockLoadRoleSuggestions).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mockLoadRoleSuggestions.mock.calls).toEqual([['reader'], ['writer']])
+  })
+
+  it('surfaces non-Error lookup failures and restores controls on dismissal', async () => {
+    mockFetchEntityAccessRoles.mockRejectedValueOnce('Read lookup denied')
+    const wrapper = mountComponent()
+    await flushPromises()
+    const alert = wrapper.getComponent(AtlasAlertStub)
+    expect(alert.text()).toBe('Read lookup denied')
+    alert.vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAllComponents(AtlasAutocompleteStub)).toHaveLength(2)
+
+    mockFetchEntityAccessRoles.mockResolvedValueOnce(success([])).mockRejectedValueOnce('Write lookup denied')
+    await wrapper.setProps({ entityId: 55 })
+    await flushPromises()
+    expect(wrapper.getComponent(AtlasAlertStub).text()).toBe('Write lookup denied')
+  })
+
+  it('shows a failed write-access lookup returned by the service', async () => {
+    mockFetchEntityAccessRoles.mockResolvedValueOnce(success([]))
+      .mockResolvedValueOnce(failure(new ApiError('Write lookup failed', 500, null)))
+    const wrapper = mountComponent()
+    await flushPromises()
+    expect(wrapper.getComponent(AtlasAlertStub).text()).toBe('Write lookup failed')
+  })
+
+  it.each(['reader', 'writer'])('reports failed %s suggestions without granting a role', async search => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = mountComponent()
+    await flushPromises()
+    mockLoadRoleSuggestions.mockResolvedValueOnce(failure(new ApiError('Search unavailable', 503, null)))
+    await wrapper.findAll('input')[search === 'reader' ? 0 : 1].setValue(search)
+    await vi.advanceTimersByTimeAsync(250)
+    expect(mockLoadRoleSuggestions).toHaveBeenLastCalledWith(search)
+    expect(wrapper.getComponent(AtlasAlertStub).text()).toBe('Search unavailable')
+    expect(mockGrantEntityAccess).not.toHaveBeenCalled()
+  })
+
+  it('ignores pending add actions when selections are cleared before the buttons update', async () => {
+    const wrapper = mountComponent()
+    await flushPromises()
+    const inputs = wrapper.findAllComponents(AtlasAutocompleteStub)
+    const buttons = wrapper.findAllComponents(AtlasButtonStub)
+    expect(buttons).toHaveLength(2)
+    inputs.forEach(input => input.vm.$emit('update:modelValue', 7))
+    await wrapper.vm.$nextTick()
+    expect(buttons.map(button => button.props('disabled'))).toEqual([false, false])
+    inputs.forEach(input => input.vm.$emit('update:modelValue', null))
+    buttons.forEach(button => button.vm.$emit('click'))
+    await flushPromises()
+    expect(mockGrantEntityAccess).not.toHaveBeenCalled()
+  })
+
+  it('ignores stale grant and revoke actions when the entity is removed on close', async () => {
+    mockFetchEntityAccessRoles.mockResolvedValueOnce(success([{ id: 9, name: 'Reader' }]))
+    const wrapper = mountComponent()
+    await flushPromises()
+    wrapper.getComponent(AtlasAutocompleteStub).vm.$emit('update:modelValue', 12)
+    const add = wrapper.getComponent(AtlasButtonStub)
+    const revoke = wrapper.findAllComponents(AtlasIconButtonStub).find(btn => btn.props('ariaLabel') === 'Revoke')!
+    await wrapper.setProps({ modelValue: false, entityId: null })
+    add.vm.$emit('click')
+    revoke.vm.$emit('click')
+    await flushPromises()
+    expect(mockGrantEntityAccess).not.toHaveBeenCalled()
+    expect(mockRevokeEntityAccess).not.toHaveBeenCalled()
+  })
+
+  it('reports a rejected grant without refreshing the access list', async () => {
+    mockGrantEntityAccess.mockResolvedValueOnce(failure(new ApiError('Cannot grant', 403, null)))
+    const wrapper = mountComponent()
+    await flushPromises()
+    wrapper.getComponent(AtlasAutocompleteStub).vm.$emit('update:modelValue', 12)
+    await wrapper.vm.$nextTick()
+    await wrapper.getComponent(AtlasButtonStub).trigger('click')
+    await flushPromises()
+    expect(mockGrantEntityAccess).toHaveBeenCalledWith('SOURCE', 42, 12, 'READ')
+    expect(wrapper.getComponent(AtlasAlertStub).text()).toBe('Cannot grant')
+    expect(mockFetchEntityAccessRoles).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the write role after a failed revocation', async () => {
+    mockFetchEntityAccessRoles.mockResolvedValueOnce(success([]))
+      .mockResolvedValueOnce(success([{ id: 9, name: 'Writer', description: 'Assigned writer' }]))
+    mockRevokeEntityAccess.mockResolvedValueOnce(failure(new ApiError('Cannot revoke', 403, null)))
+    const wrapper = mountComponent()
+    await flushPromises()
+    await wrapper.get('button[aria-label="Revoke"]').trigger('click')
+    await flushPromises()
+    expect(mockRevokeEntityAccess).toHaveBeenCalledWith('SOURCE', 42, 9, 'WRITE')
+    const alert = wrapper.getComponent(AtlasAlertStub)
+    expect(alert.text()).toBe('Cannot revoke')
+    alert.vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.text()).toContain('Assigned writer')
   })
 
   it('renders the sticky header and scrollable content containers', async () => {

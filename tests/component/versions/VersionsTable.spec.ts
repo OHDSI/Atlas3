@@ -1,3 +1,4 @@
+import { tr } from '../../helpers/i18n-mock'
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
@@ -57,5 +58,81 @@ describe('VersionsTable (#509)', () => {
     expect(wrapper.find('[data-testid="version-previewing-2"]').text()).toBe('Previewing')
     expect(wrapper.find('[data-testid="version-previewing-1"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-testid^="version-previewing-"]')).toHaveLength(1)
+  })
+})
+
+describe('VersionsTable interactions', () => {
+  function mountTable(filteredVersions: VersionsTableItem[], canEdit = true) {
+    return mount(VersionsTable, {
+      props: {
+        config: { ...config, canEdit: ref(canEdit) },
+        filteredVersions,
+        loading: false,
+        error: null,
+        availableAuthors: ['Ada Lovelace', 'Grace Hopper'],
+      },
+      global: { plugins: [vuetify] },
+    })
+  }
+
+  it('passes the selected author to the parent and resets the selection on clear', async () => {
+    const wrapper = mountTable([row({})])
+    const select = wrapper.getComponent({ name: 'AtlasSelect' })
+    expect(select.props('items')).toEqual([
+      { title: 'Ada Lovelace', value: 'Ada Lovelace' },
+      { title: 'Grace Hopper', value: 'Grace Hopper' },
+    ])
+    select.vm.$emit('update:modelValue', 'Grace Hopper')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.emitted('author-filter')).toEqual([['Grace Hopper']])
+    expect(select.props('modelValue')).toBe('Grace Hopper')
+    await wrapper.get('.v-row button').trigger('click')
+    expect(wrapper.emitted('clear-filters')).toEqual([[]])
+    expect(select.props('modelValue')).toBeNull()
+  })
+
+  it('offers historical actions only on saved versions and sends the correct row', async () => {
+    const saved = row({ version: 7, comment: 'Reviewed' })
+    const wrapper = mountTable([row({ isCurrent: true, displayVersion: 'Current' }), saved])
+    const [current, history] = wrapper.findAll('tbody tr')
+    expect(current.findAll('button')).toHaveLength(0)
+    const buttons = history.findAll('button')
+    expect(buttons.map(button => button.text())).toEqual([
+      tr('components.versions.preview'),
+      tr('components.versions.editComment'),
+      tr('components.versions.createACopy'),
+    ])
+    for (const button of buttons) await button.trigger('click')
+    expect(wrapper.emitted('preview')).toEqual([[7]])
+    expect(wrapper.emitted('edit-comment')).toEqual([[saved]])
+    expect(wrapper.emitted('copy')).toEqual([[7]])
+  })
+
+  it('hides comment editing for read-only users', () => {
+    const wrapper = mountTable([row({ comment: 'Reviewed' })], false)
+    expect(wrapper.findAll('tbody button').map(button => button.text())).toEqual([
+      tr('components.versions.preview'),
+      tr('components.versions.createACopy'),
+    ])
+  })
+
+  it('replaces the loading indicator with the error when loading fails', async () => {
+    const wrapper = mountTable([])
+    await wrapper.setProps({ loading: true })
+    expect(wrapper.findComponent({ name: 'AtlasProgressLinear' }).exists()).toBe(true)
+    await wrapper.setProps({ loading: false, error: 'History unavailable' })
+    expect(wrapper.findComponent({ name: 'AtlasProgressLinear' }).exists()).toBe(false)
+    expect(wrapper.getComponent({ name: 'AtlasAlert' }).text()).toContain('History unavailable')
+  })
+
+  it('fixes the header only above 100 rows', async () => {
+    const items = Array.from({ length: 100 }, (_, i) => row({ version: i + 1 }))
+    const wrapper = mountTable(items)
+    const table = wrapper.getComponent({ name: 'AtlasDataTable' })
+    expect(table.props('fixedHeader')).toBe(false)
+    expect(table.props('height')).toBeUndefined()
+    await wrapper.setProps({ filteredVersions: [...items, row({ version: 101 })] })
+    expect(table.props('fixedHeader')).toBe(true)
+    expect(table.props('height')).toBe('600px')
   })
 })

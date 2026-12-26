@@ -33,15 +33,14 @@
     <!-- Hidden native input: AtlasTextField has no file mode, and the
          dialog only needs the file's raw text (validated by the
          converter) to drop into the editor above. -->
-    <input
+    <AtlasFileInput
       ref="fileInput"
-      type="file"
+      hidden
       accept="application/json,.json"
-      class="cohort-json-dialog__file-input"
       :aria-label="t('components.cohortBuilder.jsonLoadFile').value"
       data-testid="cohort-json-file-input"
       @change="onFileSelected"
-    >
+    />
 
     <template #actions>
       <AtlasButton
@@ -100,7 +99,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasSpacer, AtlasTextField } from '@/components/ui'
+import { AtlasFileInput, AtlasAlert, AtlasButton, AtlasDialog, AtlasSpacer, AtlasTextField } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import { logger } from '@/utils/logger'
 
@@ -140,7 +139,7 @@ const { t, tv } = useI18n()
 const draft = ref('')
 const fileError = ref('')
 const copied = ref(false)
-const fileInput = ref<HTMLInputElement | null>(null)
+const fileInput = ref<InstanceType<typeof AtlasFileInput> | null>(null)
 
 async function readFileText(file: File): Promise<string | null> {
   if (file.size > MAX_FILE_SIZE) {
@@ -251,7 +250,4 @@ function handleApply() {
   overflow-x: auto;
 }
 
-.cohort-json-dialog__file-input {
-  display: none;
-}
 </style>

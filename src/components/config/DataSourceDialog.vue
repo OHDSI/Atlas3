@@ -9,7 +9,7 @@
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <template #default>
-      <v-form
+      <AtlasForm
         ref="formRef"
         v-model="isFormValid"
         @submit.prevent="handleSave"
@@ -138,10 +138,9 @@
                 cols="12"
                 md="6"
               >
-                <v-file-input
+                <AtlasFileInput
                   v-model="keytabFile"
                   :label="tv('configuration.viewEdit.krb.keytab.label')"
-                  variant="outlined"
                   density="comfortable"
                   prepend-icon=""
                   prepend-inner-icon="mdi-file-key"
@@ -161,10 +160,9 @@
 
             <AtlasRow>
               <AtlasCol cols="12">
-                <v-file-input
+                <AtlasFileInput
                   v-model="keyfile"
                   :label="tv('configuration.viewEdit.bigQuery.password.label')"
-                  variant="outlined"
                   density="comfortable"
                   prepend-icon=""
                   prepend-inner-icon="mdi-file-key"
@@ -225,7 +223,7 @@
             hide-details
           />
         </div>
-      </v-form>
+      </AtlasForm>
     </template>
     <template #actions>
       <AtlasButton
@@ -278,7 +276,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasCheckbox, AtlasCol, AtlasDialog, AtlasRadio, AtlasRadioGroup, AtlasRow, AtlasSelect, AtlasTextField } from '@/components/ui'
+import { AtlasFileInput, AtlasForm, AtlasButton, AtlasCheckbox, AtlasCol, AtlasDialog, AtlasRadio, AtlasRadioGroup, AtlasRow, AtlasSelect, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch, reactive } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import {
@@ -374,12 +372,15 @@ const daimonPriorities = reactive<Record<DaimonType, number>>({
 // Computed properties
 const isEditing = computed(() => props.sourceKey != null)
 
-const dialectItems = computed(() =>
-  SUPPORTED_DIALECTS.map(d => ({
-    title: d.label,
-    value: d.value,
-  }))
-)
+// A server can support dialects outside the built-in list. Keep the original
+// option selectable while editing without offering it on unrelated sources.
+const loadedDialect = ref('')
+const dialectItems = computed(() => {
+  const items = SUPPORTED_DIALECTS.map(d => ({ title: d.label, value: d.value }))
+  const value = loadedDialect.value
+  if (!value || items.some(item => item.value === value)) return items
+  return [...items, { title: value === 'trexdb' ? 'TrexDB' : value, value }]
+})
 
 const showCredentials = computed(() => {
   const noCredentialDialects = ['bigquery']
@@ -414,6 +415,7 @@ watch(
 function resetForm() {
   form.name = ''
   form.key = ''
+  loadedDialect.value = ''
   form.dialect = ''
   form.connectionString = ''
   form.username = ''
@@ -441,6 +443,7 @@ async function loadSourceDetails(sourceId: number) {
     loadedSourceId.value = details.sourceId
     form.name = details.sourceName
     form.key = details.sourceKey
+    loadedDialect.value = details.sourceDialect
     form.dialect = details.sourceDialect
     form.connectionString = details.connectionString || ''
     form.username = details.username || ''

@@ -1013,7 +1013,7 @@ describe('CohortBuilder', () => {
       expressionType: 'SIMPLE_EXPRESSION',
     })
     expect(payload.expression.PrimaryCriteria.CriteriaList).toEqual([{ ConditionOccurrence: {} }])
-    expect(conceptSetService.getConceptSetById).toHaveBeenCalledWith(7)
+    expect(conceptSetService.getConceptSetById).toHaveBeenCalledWith(7, { rethrow: true })
     expect(payload.expression.ConceptSets[0].expression.items).toHaveLength(1)
   })
 
@@ -1056,7 +1056,7 @@ describe('CohortBuilder', () => {
     const conceptSetService = await import('@/services/concept-set.service')
     await setup.handleSave()
 
-    expect(conceptSetService.getConceptSetById).not.toHaveBeenCalledWith(7)
+    expect(conceptSetService.getConceptSetById).not.toHaveBeenCalled()
     const payload = vi.mocked(webapi.saveCohortDefinition).mock.calls[0][0] as any
     expect(payload.expression.ConceptSets[0].expression.items).toEqual([])
   })

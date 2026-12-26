@@ -42,7 +42,7 @@
         >
           <AtlasChip
             v-for="(tag, index) in localTags"
-            :key="index"
+            :key="tag.id ?? tag.name"
             :color="tag.color || 'var(--atlas-color-primary)'"
             closable
             class="metadata-tags__chip"
@@ -78,10 +78,9 @@
                 </template>
                 <v-card>
                   <v-card-text>
-                    <v-color-picker
+                    <AtlasColorPicker
                       v-model="newTagColor"
                       hide-inputs
-                      show-swatches
                       :swatches="colorSwatches"
                     />
                   </v-card-text>
@@ -104,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasChip, AtlasIconButton, AtlasMenu, AtlasTextField } from '@/components/ui'
+import { AtlasColorPicker, AtlasChip, AtlasIconButton, AtlasMenu, AtlasTextField } from '@/components/ui'
 import { ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { Tag } from '@/models/cohort.types'
@@ -183,7 +182,7 @@ function addTag() {
     color: newTagColor.value !== '#1f425a' ? newTagColor.value : undefined,
   }
 
-  localTags.value.push(newTag)
+  localTags.value = [...localTags.value, newTag]
   emit('update:tags', localTags.value)
 
   // Reset input
@@ -194,7 +193,7 @@ function addTag() {
 
 // Remove tag
 function removeTag(index: number) {
-  localTags.value.splice(index, 1)
+  localTags.value = localTags.value.filter((_, i) => i !== index)
   emit('update:tags', localTags.value)
 }
 

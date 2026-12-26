@@ -4,11 +4,10 @@
       <div class="pathway-settings__label">
         {{ t('pathway.combinationWindow') }}
       </div>
-      <VCombobox
+      <AtlasCombobox
         :model-value="modelValue.combinationWindow"
         :items="combinationWindowOptions"
         :aria-label="t('pathway.combinationWindow').value"
-        variant="underlined"
         hide-details
         :disabled="readonly"
         type="number"
@@ -21,11 +20,10 @@
       <div class="pathway-settings__label">
         {{ t('pathway.minCellCount') }}
       </div>
-      <VCombobox
+      <AtlasCombobox
         :model-value="modelValue.minCellCount"
         :items="minCellCountOptions"
         :aria-label="t('pathway.minCellCount').value"
-        variant="underlined"
         hide-details
         :disabled="readonly"
         type="number"
@@ -38,11 +36,10 @@
       <div class="pathway-settings__label">
         {{ t('pathway.maxDepth') }}
       </div>
-      <VCombobox
+      <AtlasCombobox
         :model-value="modelValue.maxDepth"
         :items="maxDepthOptions"
         :aria-label="t('pathway.maxDepth').value"
-        variant="underlined"
         hide-details
         :disabled="readonly"
         type="number"
@@ -61,6 +58,7 @@
         hide-details
         :readonly="readonly"
         class="pathway-settings__switch"
+        chrome="contrast"
         @update:model-value="(v) => v !== null && update('allowRepeats', v)"
       />
     </div>
@@ -68,8 +66,7 @@
 </template>
 
 <script setup lang="ts">
-import { VCombobox } from 'vuetify/components'
-import { AtlasSwitch } from '@/components/ui'
+import { AtlasCombobox, AtlasSwitch } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import type { PathwayDesign } from '@/models/pathway.types'
 import {
@@ -126,12 +123,5 @@ function updateNumber(
 .pathway-settings__label {
   font-size: 13px;
   color: rgba(var(--v-theme-on-surface), 0.78);
-}
-.pathway-settings__switch :deep(.v-switch__track) {
-  opacity: 1;
-  background: rgba(var(--v-theme-on-surface), 0.38);
-}
-.pathway-settings__switch :deep(.v-selection-control--dirty .v-switch__track) {
-  background: rgb(var(--v-theme-primary));
 }
 </style>

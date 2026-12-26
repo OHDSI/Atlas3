@@ -2,6 +2,8 @@
   <div class="plugin-container">
     <div
       :id="pluginContainerId"
+      :key="pluginContainerId"
+      data-plugin-host
       class="plugin-mount-point"
       :class="{ 'plugin-mount-point--hidden': hasError || isLoading }"
     />
@@ -26,6 +28,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, onErrorCaptured } from 'vue'
+import { triggerAppChange } from 'single-spa'
 import { useRoute } from 'vue-router'
 import { pluginRegistry, whenPluginFrameworkReady } from '@/plugins/index'
 import { logger } from '@/utils/logger'
@@ -108,15 +111,29 @@ async function attach(id: string) {
   })
 }
 
+// Re-evaluate single-spa only once the corresponding DOM change is visible.
+function syncPluginHost() {
+  void triggerAppChange().catch(err => logger.error('PluginContainer', 'Plugin routing failed', err))
+}
+
 onMounted(() => {
   if (pluginId.value) attach(pluginId.value)
+  syncPluginHost()
 })
 
-watch(pluginId, (id, previousId) => {
-  if (id && id !== previousId) attach(id)
-})
+watch(
+  pluginId,
+  id => {
+    if (id) attach(id)
+    syncPluginHost()
+  },
+  { flush: 'post' }
+)
 
-onUnmounted(detach)
+onUnmounted(() => {
+  detach()
+  syncPluginHost()
+})
 
 onErrorCaptured(err => {
   logger.error('PluginContainer', `Error captured for plugin ${pluginId.value}`, err)

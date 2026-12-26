@@ -51,6 +51,7 @@ const stubs = [
   'IncidenceRateCanvasToolbar',
   'IncidenceRateRunMeta',
   'IncidenceRateTreemap',
+  'IncidenceRateComparisonChart',
   'IncidenceRateRatesTable',
   'IncidenceRateInsightsRail',
   'IncidenceRateEmptyState',
@@ -80,6 +81,57 @@ describe('IncidenceRateWorkbench', () => {
     }
     return store
   }
+
+  it('synchronizes toolbar and chart selections while retaining the selected run on refresh', async () => {
+    const store = loadedStore()
+    store.addTargetCohortId(3, 'Other target')
+    store.addOutcomeCohortId(4, 'Other outcome')
+    store.setSelectedTargetOutcome(1, 2)
+    const completed = (sourceId: number) => ({
+      executionInfo: { id: { analysisId: 42, sourceId }, status: 'COMPLETED' as const, startTime: 100 },
+      summaryList: [],
+    })
+    store.setExecutionInfo('CCAE', completed(7))
+    const r = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }] })
+    const w = mount(IncidenceRateWorkbench, { global: { plugins: [vuetify, r], stubs } })
+    await flushPromises()
+    expect(r.currentRoute.value.query.run).toBe('7')
+    store.setExecutionInfo('MDCR', completed(8))
+    await flushPromises()
+    expect(r.currentRoute.value.query.run).toBe('7')
+    const toolbar = w.getComponent({ name: 'IncidenceRateCanvasToolbar' })
+    toolbar.vm.$emit('update:mode', 'table')
+    toolbar.vm.$emit('update:selectedTargetId', 3)
+    toolbar.vm.$emit('update:selectedOutcomeId', 4)
+    toolbar.vm.$emit('update:multiplier', 10000)
+    await flushPromises()
+    expect(toolbar.props()).toMatchObject({ mode: 'table', selectedTargetId: 3, selectedOutcomeId: 4, multiplier: 10000 })
+    w.getComponent({ name: 'IncidenceRateComparisonChart' }).vm.$emit('select', 2)
+    await flushPromises()
+    expect(toolbar.props()).toMatchObject({ selectedTargetId: 3, selectedOutcomeId: 2 })
+  })
+
+  it('adds and replaces inspector concept sets by id and records both edits', async () => {
+    const store = loadedStore()
+    const w = mount(IncidenceRateWorkbench, { global: { plugins: [vuetify, router], stubs } })
+    await flushPromises()
+    w.getComponent({ name: 'IncidenceRateDesignRail' }).vm.$emit('strata:add')
+    await flushPromises()
+    const inspector = w.getComponent({ name: 'IncidenceRateStratifyInspector' })
+    const original = { id: 1, name: 'Conditions', expression: { items: [] } }
+    const updated = { ...original, name: 'Edited' }
+    store.markClean()
+    inspector.vm.$emit('add-concept-set', original)
+    expect(store.isDirty).toBe(true)
+    expect(store.currentIR!.expression.ConceptSets).toEqual([original])
+    store.markClean()
+    inspector.vm.$emit('add-concept-set', updated)
+    expect(store.currentIR!.expression.ConceptSets).toEqual([updated])
+    expect(store.isDirty).toBe(true)
+    inspector.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(inspector.props('modelValue')).toBe(false)
+  })
 
   it('renders the workbench shell when there is no IR (no-id empty state)', () => {
     const w = mount(IncidenceRateWorkbench, {
@@ -133,6 +185,13 @@ describe('IncidenceRateWorkbench', () => {
     await w.get('[data-testid="ir-validation-messages-toggle"]').trigger('click')
     expect(w.findComponent({ name: 'AtlasDialog' }).props('modelValue')).toBe(true)
     expect(document.body.textContent).toContain('At least one target cohort is required')
+    const dialog = w.getComponent({ name: 'AtlasDialog' })
+    await dialog.getComponent({ name: 'AtlasButton' }).trigger('click')
+    expect(dialog.props('modelValue')).toBe(false)
+    await w.get('[data-testid="ir-validation-messages-toggle"]').trigger('click')
+    dialog.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
 
     store.addTargetCohortId(1, 'Target')
     store.markClean()
@@ -250,7 +309,13 @@ describe('IncidenceRateWorkbench', () => {
 
     await w.findComponent({ name: 'DataSourceRunTable' }).vm.$emit('show-history', 'CCAE')
 
-    expect(w.findComponent({ name: 'PreviousRunsDialog' }).props('modelValue')).toBe(true)
+    const history = w.getComponent({ name: 'PreviousRunsDialog' })
+    expect(history.props('modelValue')).toBe(true)
+    history.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(history.props('modelValue')).toBe(false)
+    await w.get('.atlas-switch input').setValue(true)
+    expect(w.getComponent({ name: 'AtlasSwitch' }).props('modelValue')).toBe(true)
   })
 
   it('selects the new default run when a different IR design loads', async () => {

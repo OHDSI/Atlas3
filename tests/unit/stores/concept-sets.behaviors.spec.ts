@@ -1,3 +1,4 @@
+import { ConceptSetCreateError } from '@/services/concept-set-create-error'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import type {
@@ -231,6 +232,68 @@ describe('concept-sets store behaviors', () => {
   })
 
   describe('create / update / copy / remove', () => {
+    it('retains the created id and live rows on a partial save', async () => {
+      const store = useConceptSetsStore()
+      store.openCreateEditor()
+      const draft = store.currentSet!
+      const reply = deferred<ConceptSet>()
+      vi.mocked(createConceptSet).mockReturnValueOnce(reply.promise)
+      const pending = store.create({ name: 'Submitted', items: draft.items })
+      store.addConceptToSet(concept(2))
+      reply.reject(new ConceptSetCreateError(17, new Error('Offline')))
+      expect(await pending).toBeNull()
+      expect(store.error).toBe('Offline')
+      expect(store.currentSet).toBe(draft)
+      expect(draft).toMatchObject({ id: 17, name: 'Submitted', items: [{ conceptId: 2 }] })
+    })
+
+    it('does not adopt a partial save from a different draft', async () => {
+      const store = useConceptSetsStore()
+      store.openCreateEditor()
+      const reply = deferred<ConceptSet>()
+      vi.mocked(createConceptSet).mockReturnValueOnce(reply.promise)
+      const pending = store.create(store.currentSet!)
+      store.openCreateEditor(undefined, 'Other')
+      reply.reject(new ConceptSetCreateError(17, new Error('Offline')))
+      expect(await pending).toBeNull()
+      expect(store.currentSet?.id).toBeUndefined()
+      expect(store.error).toBeNull()
+    })
+
+    it.each(['create', 'update'] as const)('save race: %s freezes the submitted flags and retains newer edits', async action => {
+      const store = useConceptSetsStore()
+      const original = [item(1), item(1, { isExcluded: true })]
+      store.currentSet = { id: action === 'create' ? undefined : 7, name: 'Edited', items: original }
+      const api = action === 'create' ? createConceptSet : updateConceptSet
+      const reply = deferred<ConceptSet>()
+      vi.mocked(api).mockReturnValueOnce(reply.promise)
+      const pending = store[action](store.currentSet)
+      store.toggleConceptItemFlag(store.currentSet.items[0]!, 'includeMapped')
+      store.addConceptToSet(concept(2))
+      reply.resolve(set(7, [item(1), item(1, { isExcluded: true })], 'Edited'))
+      await pending
+      expect(vi.mocked(api).mock.calls[0]![0].items).toEqual([item(1), item(1, { isExcluded: true })])
+      expect(store.currentSet?.id).toBe(7)
+      expect(store.currentSet?.items).toMatchObject([
+        { conceptId: 1, includeMapped: true }, { conceptId: 1, isExcluded: true }, { conceptId: 2 },
+      ])
+    })
+
+    it.each(['create', 'update'] as const)('save race: %s cannot replace another editor during list refresh', async action => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(7)
+      const refresh = deferred<ConceptSetListItem[]>()
+      vi.mocked(getAllConceptSets).mockReturnValueOnce(refresh.promise)
+      vi.mocked(action === 'create' ? createConceptSet : updateConceptSet).mockResolvedValueOnce(set(7))
+      const pending = store[action](store.currentSet)
+      await Promise.resolve()
+      expect(getAllConceptSets).toHaveBeenCalledOnce()
+      store.currentSet = set(88)
+      refresh.resolve([])
+      await pending
+      expect(store.currentSet).toEqual(set(88))
+    })
+
     it('create shows loading while pending and clears it after a failure', async () => {
       const store = useConceptSetsStore()
       const pending = deferred<ConceptSet>()
@@ -359,6 +422,15 @@ describe('concept-sets store behaviors', () => {
   })
 
   describe('syncTags', () => {
+    it('save race: ignores old tag responses when the same set is reopened', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(7)
+      const pending = store.syncTags(7, [], [])
+      store.currentSet = { ...set(7), tags: [{ id: 2, name: 'Newer tag' }] }
+      await pending
+      expect(store.currentSet.tags).toEqual([{ id: 2, name: 'Newer tag' }])
+    })
+
     it('leaves another open set untouched', async () => {
       const store = useConceptSetsStore()
       store.currentSet = { ...set(8), tags: [{ id: 1, name: 'mine' }] } as ConceptSet

@@ -101,4 +101,14 @@ describe('AtlasTextField', () => {
     const wrapper = mountWith()
     expect(wrapper.find('input').attributes('aria-invalid')).toBeUndefined()
   })
+
+  it('forwards focus and blur with the original event', async () => {
+    const wrapper = mountWith()
+    const input = wrapper.get('input')
+    await input.trigger('focus')
+    await input.trigger('blur')
+    expect((wrapper.emitted('focus')?.[0][0] as FocusEvent).target).toBe(input.element)
+    expect((wrapper.emitted('blur')?.[0][0] as FocusEvent).target).toBe(input.element)
+    wrapper.unmount()
+  })
 })

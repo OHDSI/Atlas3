@@ -16,6 +16,14 @@ beforeAll(async () => {
   ;({ useConfigStore } = await import('@/stores/config'))
 })
 
+// The store exposes a readable message but must rethrow the original rejection.
+function serviceFailures(message: string) {
+  return [
+    { kind: 'Error', reason: new Error(message), message },
+    { kind: 'string', reason: message, message }
+  ]
+}
+
 describe('Config Store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -39,16 +47,18 @@ describe('Config Store', () => {
       expect(store.error).toBeNull()
     })
 
-    it('should handle cache clear errors', async () => {
-      const store = useConfigStore()
-      const mockClearCache = vi.mocked(configCache.clearConfigCache)
-      const errorMessage = 'Failed to clear cache'
-      mockClearCache.mockRejectedValueOnce(new Error(errorMessage))
+    it.each(serviceFailures('Failed to clear cache'))(
+      'clears the loading flag after a cache clear failure ($kind)',
+      async ({ reason, message }) => {
+        const store = useConfigStore()
+        const mockClearCache = vi.mocked(configCache.clearConfigCache)
+        mockClearCache.mockRejectedValueOnce(reason)
 
-      await expect(store.clearCache()).rejects.toThrow(errorMessage)
-      expect(store.error).toBe(errorMessage)
-      expect(store.isLoadingCacheOp).toBe(false)
-    })
+        await expect(store.clearCache()).rejects.toBe(reason)
+        expect(store.error).toBe(message)
+        expect(store.isLoadingCacheOp).toBe(false)
+      }
+    )
 
     it('should get cache statistics', async () => {
       const store = useConfigStore()
@@ -61,15 +71,17 @@ describe('Config Store', () => {
       expect(mockGetCacheStats).toHaveBeenCalled()
     })
 
-    it('should handle cache stats errors', async () => {
-      const store = useConfigStore()
-      const mockGetCacheStats = vi.mocked(configCache.getCacheStats)
-      const errorMessage = 'Failed to get stats'
-      mockGetCacheStats.mockRejectedValueOnce(new Error(errorMessage))
+    it.each(serviceFailures('Failed to get stats'))(
+      'reports a cache statistics failure ($kind)',
+      async ({ reason, message }) => {
+        const store = useConfigStore()
+        const mockGetCacheStats = vi.mocked(configCache.getCacheStats)
+        mockGetCacheStats.mockRejectedValueOnce(reason)
 
-      await expect(store.getCacheStats()).rejects.toThrow(errorMessage)
-      expect(store.error).toBe(errorMessage)
-    })
+        await expect(store.getCacheStats()).rejects.toBe(reason)
+        expect(store.error).toBe(message)
+      }
+    )
   })
 
   describe('Vocabulary Schema (T094)', () => {
@@ -87,18 +99,20 @@ describe('Config Store', () => {
       expect(store.error).toBeNull()
     })
 
-    it('should handle fetch vocabulary schema errors', async () => {
-      const store = useConfigStore()
-      const mockGetVocabularySchema = vi.mocked(configCache.getVocabularySchema)
-      const errorMessage = 'Failed to fetch schema'
-      mockGetVocabularySchema.mockImplementationOnce(() => {
-        throw new Error(errorMessage)
-      })
+    it.each(serviceFailures('Failed to fetch schema'))(
+      'reports a schema read failure ($kind)',
+      async ({ reason, message }) => {
+        const store = useConfigStore()
+        const mockGetVocabularySchema = vi.mocked(configCache.getVocabularySchema)
+        mockGetVocabularySchema.mockImplementationOnce(() => {
+          throw reason
+        })
 
-      await expect(store.fetchVocabularySchema()).rejects.toThrow(errorMessage)
-      expect(store.error).toBe(errorMessage)
-      expect(store.isLoadingVocabSchema).toBe(false)
-    })
+        await expect(store.fetchVocabularySchema()).rejects.toBe(reason)
+        expect(store.error).toBe(message)
+        expect(store.isLoadingVocabSchema).toBe(false)
+      }
+    )
 
     it('should update vocabulary schema with optimistic update', async () => {
       const store = useConfigStore()
@@ -117,24 +131,26 @@ describe('Config Store', () => {
       expect(store.error).toBeNull()
     })
 
-    it('should rollback on update vocabulary schema error', async () => {
-      const store = useConfigStore()
-      const oldSchema = 'public'
-      const newSchema = 'invalid_schema'
-      const mockSetVocabularySchema = vi.mocked(configCache.setVocabularySchema)
-      const errorMessage = 'Invalid schema name'
-      mockSetVocabularySchema.mockImplementationOnce(() => {
-        throw new Error(errorMessage)
-      })
+    it.each(serviceFailures('Invalid schema name'))(
+      'restores the previous schema on failure ($kind)',
+      async ({ reason, message }) => {
+        const store = useConfigStore()
+        const oldSchema = 'public'
+        const newSchema = 'invalid_schema'
+        const mockSetVocabularySchema = vi.mocked(configCache.setVocabularySchema)
+        mockSetVocabularySchema.mockImplementationOnce(() => {
+          throw reason
+        })
 
-      store.vocabularySchema = oldSchema
+        store.vocabularySchema = oldSchema
 
-      await expect(store.updateVocabularySchema(newSchema)).rejects.toThrow(errorMessage)
+        await expect(store.updateVocabularySchema(newSchema)).rejects.toBe(reason)
 
-      expect(store.vocabularySchema).toBe(oldSchema)
-      expect(store.error).toBe(errorMessage)
-      expect(store.isLoadingVocabSchema).toBe(false)
-    })
+        expect(store.vocabularySchema).toBe(oldSchema)
+        expect(store.error).toBe(message)
+        expect(store.isLoadingVocabSchema).toBe(false)
+      }
+    )
   })
 
   describe('Tag Groups CRUD with Optimistic Updates (T095)', () => {
@@ -179,16 +195,18 @@ describe('Config Store', () => {
         expect(store.error).toBeNull()
       })
 
-      it('should handle fetch tag groups errors', async () => {
-        const store = useConfigStore()
-        const mockLoadAvailableTags = vi.mocked(tagGroupsAPI.loadAvailableTags)
-        const errorMessage = 'Network error'
-        mockLoadAvailableTags.mockRejectedValueOnce(new Error(errorMessage))
+      it.each(serviceFailures('Network error'))(
+        'resets the loading flag after a failed tag lookup ($kind)',
+        async ({ reason, message }) => {
+          const store = useConfigStore()
+          const mockLoadAvailableTags = vi.mocked(tagGroupsAPI.loadAvailableTags)
+          mockLoadAvailableTags.mockRejectedValueOnce(reason)
 
-        await expect(store.fetchTagGroups()).rejects.toThrow(errorMessage)
-        expect(store.error).toBe(errorMessage)
-        expect(store.isLoadingTagGroups).toBe(false)
-      })
+          await expect(store.fetchTagGroups()).rejects.toBe(reason)
+          expect(store.error).toBe(message)
+          expect(store.isLoadingTagGroups).toBe(false)
+        }
+      )
     })
 
     describe('Get Tags for Group', () => {
@@ -246,24 +264,26 @@ describe('Config Store', () => {
         expect(mockCreateTagGroup).toHaveBeenCalledWith(newGroup)
       })
 
-      it('should rollback on create error', async () => {
-        const store = useConfigStore()
-        const newGroup: Omit<TagGroup, 'id'> = {
-          name: 'Failed Group',
-          mandatory: false,
-          showColumn: true,
-          multiple: false,
-          freeForm: false
+      it.each(serviceFailures('Creation failed'))(
+        'removes the temporary group on failure ($kind)',
+        async ({ reason, message }) => {
+          const store = useConfigStore()
+          const newGroup: Omit<TagGroup, 'id'> = {
+            name: 'Failed Group',
+            mandatory: false,
+            showColumn: true,
+            multiple: false,
+            freeForm: false
+          }
+          const mockCreateTagGroup = vi.mocked(tagGroupsAPI.createTagGroup)
+          mockCreateTagGroup.mockRejectedValueOnce(reason)
+
+          await expect(store.createTagGroup(newGroup)).rejects.toBe(reason)
+
+          expect(store.tagGroups).toHaveLength(0)
+          expect(store.error).toBe(message)
         }
-        const mockCreateTagGroup = vi.mocked(tagGroupsAPI.createTagGroup)
-        const errorMessage = 'Creation failed'
-        mockCreateTagGroup.mockRejectedValueOnce(new Error(errorMessage))
-
-        await expect(store.createTagGroup(newGroup)).rejects.toThrow(errorMessage)
-
-        expect(store.tagGroups).toHaveLength(0)
-        expect(store.error).toBe(errorMessage)
-      })
+      )
     })
 
     describe('Update Tag Group', () => {
@@ -284,21 +304,23 @@ describe('Config Store', () => {
         expect(store.tagGroups[0].name).toBe('Updated Group')
       })
 
-      it('should rollback on update error', async () => {
-        const store = useConfigStore()
-        const original = { ...mockTagGroup, name: 'Original Name' }
-        store.tagGroups = [original]
+      it.each(serviceFailures('Update failed'))(
+        'restores the original group on failure ($kind)',
+        async ({ reason, message }) => {
+          const store = useConfigStore()
+          const original = { ...mockTagGroup, name: 'Original Name' }
+          store.tagGroups = [original]
 
-        const updatedGroup: TagGroup = { ...mockTagGroup, name: 'Failed Update' }
-        const mockUpdateTagGroup = vi.mocked(tagGroupsAPI.updateTagGroup)
-        const errorMessage = 'Update failed'
-        mockUpdateTagGroup.mockRejectedValueOnce(new Error(errorMessage))
+          const updatedGroup: TagGroup = { ...mockTagGroup, name: 'Failed Update' }
+          const mockUpdateTagGroup = vi.mocked(tagGroupsAPI.updateTagGroup)
+          mockUpdateTagGroup.mockRejectedValueOnce(reason)
 
-        await expect(store.updateTagGroup(updatedGroup)).rejects.toThrow(errorMessage)
+          await expect(store.updateTagGroup(updatedGroup)).rejects.toBe(reason)
 
-        expect(store.tagGroups[0].name).toBe('Original Name')
-        expect(store.error).toBe(errorMessage)
-      })
+          expect(store.tagGroups[0].name).toBe('Original Name')
+          expect(store.error).toBe(message)
+        }
+      )
 
       it('should throw error if tag group not found', async () => {
         const store = useConfigStore()
@@ -309,6 +331,18 @@ describe('Config Store', () => {
     })
 
     describe('Delete Tag Group', () => {
+      it('keeps the group when its membership cannot be verified', async () => {
+        const store = useConfigStore()
+        store.tagGroups = [mockTagGroup]
+        vi.mocked(tagGroupsAPI.getTagGroupTags).mockRejectedValueOnce('Lookup unavailable')
+
+        await expect(store.deleteTagGroup(1)).rejects.toBe('Lookup unavailable')
+
+        expect(store.error).toBe('Lookup unavailable')
+        expect(store.tagGroups).toEqual([mockTagGroup])
+        expect(tagGroupsAPI.deleteTagGroup).not.toHaveBeenCalled()
+      })
+
       it('should delete empty tag group with optimistic update', async () => {
         const store = useConfigStore()
         store.tagGroups = [{ ...mockTagGroup }]
@@ -340,22 +374,24 @@ describe('Config Store', () => {
         expect(store.error).toContain('contains tags')
       })
 
-      it('should rollback on delete error', async () => {
-        const store = useConfigStore()
-        store.tagGroups = [{ ...mockTagGroup }]
+      it.each(serviceFailures('Delete failed'))(
+        'restores the deleted group on failure ($kind)',
+        async ({ reason, message }) => {
+          const store = useConfigStore()
+          store.tagGroups = [{ ...mockTagGroup }]
 
-        const mockGetTagGroupTags = vi.mocked(tagGroupsAPI.getTagGroupTags)
-        const mockDeleteTagGroup = vi.mocked(tagGroupsAPI.deleteTagGroup)
-        mockGetTagGroupTags.mockResolvedValueOnce([])
-        const errorMessage = 'Delete failed'
-        mockDeleteTagGroup.mockRejectedValueOnce(new Error(errorMessage))
+          const mockGetTagGroupTags = vi.mocked(tagGroupsAPI.getTagGroupTags)
+          const mockDeleteTagGroup = vi.mocked(tagGroupsAPI.deleteTagGroup)
+          mockGetTagGroupTags.mockResolvedValueOnce([])
+          mockDeleteTagGroup.mockRejectedValueOnce(reason)
 
-        await expect(store.deleteTagGroup(1)).rejects.toThrow(errorMessage)
+          await expect(store.deleteTagGroup(1)).rejects.toBe(reason)
 
-        expect(store.tagGroups).toHaveLength(1)
-        expect(store.tagGroups[0].id).toBe(1)
-        expect(store.error).toBe(errorMessage)
-      })
+          expect(store.tagGroups).toHaveLength(1)
+          expect(store.tagGroups[0].id).toBe(1)
+          expect(store.error).toBe(message)
+        }
+      )
 
       it('should throw error if tag group not found', async () => {
         const store = useConfigStore()
@@ -365,6 +401,18 @@ describe('Config Store', () => {
     })
 
     describe('Individual Tag Operations', () => {
+      it('rejects edits and deletions of missing tags without affecting other tags', async () => {
+        const store = useConfigStore()
+        store.allTags = [mockTag]
+
+        await expect(store.updateTag({ ...mockTag, id: 999 })).rejects.toThrow('Tag not found')
+        await expect(store.deleteTag(999)).rejects.toThrow('Tag not found')
+
+        expect(store.allTags).toEqual([mockTag])
+        expect(tagGroupsAPI.updateTag).not.toHaveBeenCalled()
+        expect(tagGroupsAPI.deleteTag).not.toHaveBeenCalled()
+      })
+
       it('should create tag', async () => {
         const store = useConfigStore()
         const newTag: Omit<Tag, 'id'> = {
@@ -397,18 +445,22 @@ describe('Config Store', () => {
         expect(store.allTags[0].name).toBe('Updated Tag')
       })
 
-      it('should rollback on update tag error', async () => {
-        const store = useConfigStore()
-        const original = { ...mockTag, name: 'Original Tag' }
-        store.allTags = [original]
+      it.each(serviceFailures('Update failed'))(
+        'restores the original tag on failure ($kind)',
+        async ({ reason, message }) => {
+          const store = useConfigStore()
+          const original = { ...mockTag, name: 'Original Tag' }
+          store.allTags = [original]
 
-        const updatedTag: Tag = { ...mockTag, name: 'Failed Tag' }
-        const mockUpdateTag = vi.mocked(tagGroupsAPI.updateTag)
-        mockUpdateTag.mockRejectedValueOnce(new Error('Update failed'))
+          const updatedTag: Tag = { ...mockTag, name: 'Failed Tag' }
+          const mockUpdateTag = vi.mocked(tagGroupsAPI.updateTag)
+          mockUpdateTag.mockRejectedValueOnce(reason)
 
-        await expect(store.updateTag(updatedTag)).rejects.toThrow('Update failed')
-        expect(store.allTags[0].name).toBe('Original Tag')
-      })
+          await expect(store.updateTag(updatedTag)).rejects.toBe(reason)
+          expect(store.allTags[0].name).toBe('Original Tag')
+          expect(store.error).toBe(message)
+        }
+      )
 
       it('should delete tag with optimistic update', async () => {
         const store = useConfigStore()
@@ -423,16 +475,20 @@ describe('Config Store', () => {
         expect(mockDeleteTag).toHaveBeenCalledWith(1)
       })
 
-      it('should rollback on delete tag error', async () => {
-        const store = useConfigStore()
-        store.allTags = [{ ...mockTag }]
+      it.each(serviceFailures('Delete failed'))(
+        'restores the deleted tag on failure ($kind)',
+        async ({ reason, message }) => {
+          const store = useConfigStore()
+          store.allTags = [{ ...mockTag }]
 
-        const mockDeleteTag = vi.mocked(tagGroupsAPI.deleteTag)
-        mockDeleteTag.mockRejectedValueOnce(new Error('Delete failed'))
+          const mockDeleteTag = vi.mocked(tagGroupsAPI.deleteTag)
+          mockDeleteTag.mockRejectedValueOnce(reason)
 
-        await expect(store.deleteTag(1)).rejects.toThrow('Delete failed')
-        expect(store.allTags).toHaveLength(1)
-      })
+          await expect(store.deleteTag(1)).rejects.toBe(reason)
+          expect(store.allTags).toHaveLength(1)
+          expect(store.error).toBe(message)
+        }
+      )
     })
   })
 })

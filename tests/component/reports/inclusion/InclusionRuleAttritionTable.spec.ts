@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
@@ -141,5 +141,49 @@ describe('InclusionRuleAttritionTable', () => {
     expect(styles[5]!).toMatch(SUCCESS)
     expect(styles[6]!).toContain('width: 0%')
     expect(styles[6]!).toMatch(ERROR)
+  })
+
+  it('shows an empty baseline and no percentages for a zero population', () => {
+    const wrapper = mount(InclusionRuleAttritionTable, {
+      global: { plugins },
+      props: { rules: sampleRules, cumulativeRemaining: [0, 0, 0], baseCount: 0 },
+    })
+    const initial = wrapper.get('[data-testid=inclusion-attrition-initial-row]')
+    expect(initial.text()).toContain('Initial population')
+    expect(initial.findAll('td')[3]!.text()).toBe('—')
+    expect(initial.get('.attrition-table__bar-fill').attributes('style')).toContain('width: 0%')
+    const rows = wrapper.findAll('[data-testid=inclusion-attrition-row]')
+    expect(rows.map(row => row.findAll('td')[3]!.text())).toEqual(['—', '—', '—'])
+  })
+
+  it('distinguishes a measured zero from an absent cumulative result', async () => {
+    const wrapper = mount(InclusionRuleAttritionTable, {
+      global: { plugins },
+      props: { rules: sampleRules, cumulativeRemaining: [20, 0], initialLabel: 'Entry events', baseCount: 40 },
+    })
+    expect(wrapper.get('[data-testid=inclusion-attrition-initial-row]').text()).toContain('Entry events')
+    const rows = wrapper.findAll('[data-testid=inclusion-attrition-row]')
+    const percentages = () => rows.map(row => row.findAll('td')[3]!.text())
+    expect(percentages()).toEqual(['50.00%', '0.00%', '—'])
+    expect(rows[2]!.get('.attrition-table__bar-fill').attributes('style')).toContain('width: 0%')
+    await wrapper.setProps({ cumulativeRemaining: [20, 0, 0] })
+    expect(percentages()).toEqual(['50.00%', '0.00%', '0.00%'])
+    expect(rows[2]!.get('.attrition-table__bar-fill').attributes('style')).not.toContain('NaN')
+  })
+
+  it('uses fallback retention colors when theme variables are unavailable', () => {
+    const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue(document.createElement('div').style)
+    try {
+      const wrapper = mount(InclusionRuleAttritionTable, {
+        global: { plugins },
+        props: { rules: sampleRules, cumulativeRemaining: [80, 40, 5], baseCount: 100 },
+      })
+      const fills = wrapper.findAll('[data-testid=inclusion-attrition-row] .attrition-table__bar-fill')
+      expect(fills.map(fill => (fill.element as HTMLElement).style.backgroundColor)).toEqual([
+        'rgba(52, 199, 89, 0.85)', 'rgba(255, 149, 0, 0.85)', 'rgba(255, 59, 48, 0.85)',
+      ])
+    } finally {
+      style.mockRestore()
+    }
   })
 })

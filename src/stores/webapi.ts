@@ -32,6 +32,7 @@ export const useWebAPIStore = defineStore('webapi', () => {
   const selectedResultsKey = ref<string | null>(localStorage.getItem('selectedResults'))
   const generationJobs = ref<Map<number, GenerationJob>>(new Map())
   const isLoadingSources = ref(false)
+  const sourcesLoaded = ref(false)
 
   const authStore = useAuthStore()
   const sourceAccess = useSourceAccessFor()
@@ -176,6 +177,7 @@ export const useWebAPIStore = defineStore('webapi', () => {
   // Actions
   function setSources(sourcesList: CDMSource[]) {
     sources.value = sourcesList
+    sourcesLoaded.value = true
     // An empty list is usually a failed fetch; keep the user's choices.
     if (sourcesList.length === 0) return
     reconcileStoredSelections()
@@ -538,6 +540,7 @@ export const useWebAPIStore = defineStore('webapi', () => {
     selectedSource,
     generationJobs,
     isLoadingSources,
+    sourcesLoaded,
     // Getters
     sourcesList,
     resultsSources,

@@ -36,6 +36,21 @@ test.describe('DataSources Chart-Parity Reports', () => {
     await waitForPageReady(page)
   }
 
+  test('Person chart export buttons have a visible gap', async ({ page }) => {
+    await goToReport(page, 'person')
+
+    const controls = page.locator('.person-report .chart-export-controls')
+    await expect(controls).toHaveCount(3)
+    for (const group of await controls.all()) {
+      const png = group.getByRole('button', { name: 'PNG' })
+      const svg = group.getByRole('button', { name: 'SVG' })
+      await expect(svg).toBeVisible()
+      const left = await png.boundingBox()
+      const right = await svg.boundingBox()
+      expect(right!.x).toBeGreaterThan(left!.x + left!.width)
+    }
+  })
+
   test('Data Density report renders concepts-per-person chart', async ({ page }) => {
     await goToReport(page, 'datadensity')
 

@@ -120,6 +120,8 @@ const stubs = {
 } as const
 
 interface BuilderVm {
+  hasUnsavedChanges: boolean
+  canSave: boolean
   cohortName: string
   cohortDescription: string
   loadedTags: Tag[]
@@ -290,6 +292,36 @@ describe('CohortBuilder behaviors', () => {
       expect(loadingOverlay(wrapper)?.props('modelValue')).toBe(false)
     })
 
+    it('still applies a pending load after the overlay closes', async () => {
+      const pending = deferred<ReturnType<typeof cohortResult>>()
+      vi.mocked(getCohortDefinition).mockReturnValueOnce(pending.promise as never)
+      const wrapper = mountBuilder({ id: '42' })
+      await wrapper.vm.$nextTick()
+      loadingOverlay(wrapper)!.vm.$emit('update:modelValue', false)
+      await wrapper.vm.$nextTick()
+      expect(loadingOverlay(wrapper)?.props('modelValue')).toBe(false)
+      pending.resolve(cohortResult({ name: 'Delayed' }))
+      await flushPromises()
+      expect(vmOf(wrapper).cohortName).toBe('Delayed')
+    })
+
+    it.each([
+      ['CohortToolbarActions', 'view-sql', 'CohortSqlDialog'],
+      ['CohortToolbarActions', 'view-print-friendly', 'CohortPrintFriendlyDialog'],
+      ['CohortToolbarStatus', 'show-access', 'EntityAccessDialog'],
+    ])('dismisses %s %s and keeps the loaded definition', async (toolbar, event, dialogName) => {
+      const wrapper = await mountLoaded()
+      const original = liveExpression()
+      child(wrapper, toolbar).vm.$emit(event)
+      await flushPromises()
+      const dialog = child(wrapper, dialogName)
+      expect(dialog.props('modelValue')).toBe(true)
+      dialog.vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(liveExpression()).toBe(original)
+    })
+
     it('fetches the repository concept sets on mount', async () => {
       mountBuilder()
       await flushPromises()
@@ -424,6 +456,27 @@ describe('CohortBuilder behaviors', () => {
       expect(target.targetRef.value).toBe(1)
     })
 
+    it('assigns a repository set to the criterion when the expression has no concept sets', async () => {
+      const wrapper = await mountLoaded({ expression: blankExpression({ ConceptSets: undefined }) })
+      vi.mocked(getConceptSetById).mockResolvedValueOnce({ id: 99, name: 'Repo', items: [] })
+      const target = { targetRef: ref<number>() }
+      child(wrapper, 'CohortExpressionEditor').vm.$emit('select-concept-set', target)
+      await flushPromises()
+      child(wrapper, 'ConceptSetSelectionDialog').vm.$emit('concept-set-selected', {
+        id: 99, name: 'Repo', items: [],
+      })
+      await flushPromises()
+      expect(liveExpression().ConceptSets).toEqual([{ id: 1, name: 'Repo', expression: { items: [] } }])
+      expect(target.targetRef.value).toBe(1)
+    })
+
+    it('starts with an empty item list when editing a set without items', async () => {
+      const wrapper = await mountLoaded()
+      child(wrapper, 'ConceptSetSelectionDialog').vm.$emit('edit-concept-set', { id: 5, name: 'Local' })
+      await flushPromises()
+      expect(useConceptSetsStore().currentSet).toMatchObject({ id: 5, name: 'Local', items: [] })
+    })
+
     it('editing from a criterion opens the editor on the referenced set', async () => {
       const conceptSetsStore = useConceptSetsStore()
       const wrapper = await mountLoaded({
@@ -537,7 +590,7 @@ describe('CohortBuilder behaviors', () => {
       conceptSetsStore.openCreateEditor()
       await flushPromises()
 
-      child(wrapper, 'ConceptSetEditor').vm.$emit('apply', { name: 'First', items: [] })
+      child(wrapper, 'ConceptSetEditor').vm.$emit('apply', { name: 'First' })
       await flushPromises()
 
       expect(liveExpression().ConceptSets).toEqual([
@@ -585,6 +638,30 @@ describe('CohortBuilder behaviors', () => {
       expect(document.body.textContent).toContain(
         'Deleting "Diabetes" will clear it from those criteria, and a criterion with no concept set matches its entire domain. 1 criterion still uses it.'
       )
+    })
+
+    it('retains referenced sets and criteria when the delete warning is dismissed', async () => {
+      const expression = referencedExpression()
+      const wrapper = await mountLoaded({ expression })
+      const setsBefore = liveExpression().ConceptSets?.map(cs => cs.id)
+      child(wrapper, 'ConceptSetsListDialog').vm.$emit('delete', { id: 3, name: 'Diabetes' })
+      await flushPromises()
+      const dialog = dialogByEyebrow(wrapper, 'CONCEPT SET')!
+      expect(dialog.props('modelValue')).toBe(true)
+      dialog.vm.$emit('update:modelValue', false)
+      dialog.vm.$emit('close')
+      await flushPromises()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(liveExpression().ConceptSets?.map(cs => cs.id)).toEqual(setsBefore)
+      expect(liveExpression().PrimaryCriteria?.CriteriaList).toEqual(referencedExpression().PrimaryCriteria?.CriteriaList)
+    })
+
+    it('ignores a stale delete when the cohort has no set list', async () => {
+      const wrapper = await mountLoaded({ expression: blankExpression({ ConceptSets: undefined }) })
+      child(wrapper, 'ConceptSetsListDialog').vm.$emit('delete', { id: 9, name: 'Missing' })
+      await flushPromises()
+      expect(liveExpression().ConceptSets).toBeUndefined()
+      expect(dialogByEyebrow(wrapper, 'CONCEPT SET')!.props('modelValue')).toBe(false)
     })
 
     it('counts direct and wrapped references to the same set only', async () => {
@@ -910,6 +987,12 @@ describe('CohortBuilder behaviors', () => {
 
       expect(dialogByEyebrow(wrapper, 'VERSIONS')?.props('modelValue')).toBe(true)
       expect(propOf(wrapper, 'ValidationMessagesDialog', 'modelValue')).toBe(true)
+      const versions = dialogByEyebrow(wrapper, 'VERSIONS')!
+      versions.vm.$emit('update:modelValue', false)
+      versions.vm.$emit('close')
+      await flushPromises()
+      expect(versions.props('modelValue')).toBe(false)
+      expect(propOf(wrapper, 'ValidationMessagesDialog', 'modelValue')).toBe(true)
     })
   })
 
@@ -1121,6 +1204,13 @@ describe('CohortBuilder behaviors', () => {
       expect(vmOf(wrapper).cohortName).toBe('Existing Cohort')
     })
 
+    it('does not reuse the previous name when loading a definition without a name', async () => {
+      const wrapper = await mountLoaded({ name: undefined })
+      expect(vmOf(wrapper).cohortName).toBe('')
+      expect(useCohortStore().currentCohort?.name).toBe('')
+      expect(propOf(wrapper, 'CohortToolbarActions', 'canSave')).toBe(false)
+    })
+
     it('normalises missing description and tags', async () => {
       const wrapper = await mountLoaded({ description: null, tags: null })
       expect(useCohortStore().currentCohort).toMatchObject({ description: '', tags: [] })
@@ -1194,6 +1284,99 @@ describe('CohortBuilder behaviors', () => {
   })
 
   describe('saving', () => {
+    it('save race: keeps changes made after submission dirty and recoverable until the next save', async () => {
+      const wrapper = await mountLoaded()
+      const vm = vmOf(wrapper)
+      const store = useCohortStore()
+      const reply = deferred<Awaited<ReturnType<typeof saveCohortDefinition>>>()
+      vi.mocked(saveCohortDefinition).mockReturnValueOnce(reply.promise)
+      await rename(wrapper, 'Submitted')
+      const saving = vm.handleSave()
+      await vi.waitFor(() => expect(saveCohortDefinition).toHaveBeenCalledOnce())
+      await rename(wrapper, 'Later edit')
+      liveExpression().ConceptSets = [{ id: 17, name: 'New set', expression: { items: [] } }]
+      reply.resolve({ success: true, data: { id: 42 } } as never)
+      await saving
+      expect(vm.hasUnsavedChanges).toBe(true)
+      expect(store.isDirty).toBe(true)
+      expect(JSON.parse(sessionStorage.getItem('atlas3_cohort_draft') ?? 'null')?.cohort).toMatchObject({
+        name: 'Later edit', expression: { ConceptSets: [{ id: 17 }] },
+      })
+      vi.mocked(saveCohortDefinition).mockResolvedValueOnce({ success: true, data: { id: 42 } } as never)
+      await vm.handleSave()
+      expect(saveCohortDefinition).toHaveBeenLastCalledWith(expect.objectContaining({
+        id: 42, name: 'Later edit', expression: expect.objectContaining({ ConceptSets: [expect.objectContaining({ id: 17 })] }),
+      }))
+      expect(vm.hasUnsavedChanges).toBe(false)
+      expect(store.isDirty).toBe(false)
+      expect(sessionStorage.getItem('atlas3_cohort_draft')).toBeNull()
+    })
+
+    it('save race: does not send a second create or mix newer metadata into a pending hydration', async () => {
+      const wrapper = mountBuilder()
+      await flushPromises()
+      vi.spyOn(router, 'replace').mockResolvedValue(undefined as never)
+      await rename(wrapper, 'Submitted')
+      liveExpression().ConceptSets = [{ id: 7, name: 'Needs items' }] as CohortExpression['ConceptSets']
+      const lookup = deferred<Awaited<ReturnType<typeof getConceptSetById>>>()
+      vi.mocked(getConceptSetById).mockReturnValueOnce(lookup.promise)
+      const vm = vmOf(wrapper)
+      const first = vm.handleSave()
+      const second = vm.handleSave()
+      const canSaveDuringLookup = vm.canSave
+      await vi.waitFor(() => expect(getConceptSetById).toHaveBeenCalled())
+      await rename(wrapper, 'Next version')
+      lookup.resolve({ id: 7, name: 'Hydrated', items: [] })
+      await Promise.all([first, second])
+      expect(canSaveDuringLookup).toBe(false)
+      expect(getConceptSetById).toHaveBeenCalledTimes(1)
+      expect(saveCohortDefinition).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'Submitted' }))
+      expect(vm.cohortName).toBe('Next version')
+      expect(vm.hasUnsavedChanges).toBe(true)
+      expect(vm.canSave).toBe(true)
+      expect(router.replace).not.toHaveBeenCalled()
+      vi.mocked(getConceptSetById).mockResolvedValueOnce({ id: 7, name: 'Hydrated', items: [] })
+      await vm.handleSave()
+      expect(saveCohortDefinition).toHaveBeenLastCalledWith(expect.objectContaining({ id: 99, name: 'Next version' }))
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith('/cohorts/99')
+    })
+
+    it('save race: ignores a late response after another cohort replaces the document', async () => {
+      const wrapper = await mountLoaded()
+      const store = useCohortStore()
+      const reply = deferred<Awaited<ReturnType<typeof saveCohortDefinition>>>()
+      vi.mocked(saveCohortDefinition).mockReturnValueOnce(reply.promise)
+      const pending = vmOf(wrapper).handleSave()
+      await vi.waitFor(() => expect(saveCohortDefinition).toHaveBeenCalledOnce())
+      store.setCohort({ id: 88, name: 'Other cohort' })
+      store.markDirty()
+      store.saveToDraft()
+      reply.resolve({ success: true, data: { id: 42 } } as never)
+      await pending
+      expect(store.currentCohort).toMatchObject({ id: 88, name: 'Other cohort' })
+      expect(store.isDirty).toBe(true)
+      expect(sessionStorage.getItem('atlas3_cohort_draft')).not.toBeNull()
+    })
+
+    it('save race: handles hydration failure without writing an incomplete expression and permits retry', async () => {
+      const wrapper = await mountLoaded()
+      const vm = vmOf(wrapper)
+      await rename(wrapper, 'Edited')
+      liveExpression().ConceptSets = [{ id: 7, name: 'Needs items' }] as CohortExpression['ConceptSets']
+      vi.mocked(getConceptSetById).mockImplementationOnce(async (_, options) => {
+        // The service normally translates load failures into a null lookup.
+        if (options?.rethrow) throw new Error('offline')
+        return null
+      })
+      await expect(vm.handleSave()).resolves.toMatchObject({ error: 'offline' })
+      expect(saveCohortDefinition).not.toHaveBeenCalled()
+      expect(vm.hasUnsavedChanges).toBe(true)
+      expect(vm.canSave).toBe(true)
+      vi.mocked(getConceptSetById).mockResolvedValueOnce({ id: 7, name: 'Resolved', items: [] })
+      await vm.handleSave()
+      expect(saveCohortDefinition).toHaveBeenCalledOnce()
+    })
+
     it('stores the saved identity and an empty description', async () => {
       const wrapper = mountBuilder()
       await flushPromises()
@@ -1234,7 +1417,7 @@ describe('CohortBuilder behaviors', () => {
       await vmOf(wrapper).handleSave()
 
       expect(getConceptSetById).toHaveBeenCalledTimes(1)
-      expect(getConceptSetById).toHaveBeenCalledWith(1)
+      expect(getConceptSetById).toHaveBeenCalledWith(1, { rethrow: true })
       const sent = vi.mocked(saveCohortDefinition).mock.calls[0]?.[0] as { expression: CohortExpression }
       expect(sent.expression.ConceptSets?.map(cs => cs.name)).toEqual(['Numeric', 'Local'])
     })
@@ -1272,6 +1455,9 @@ describe('CohortBuilder behaviors', () => {
       await applyJson(wrapper, JSON.stringify({ title: 'renamed key' }))
       expect(errorSnackbar(wrapper)?.props('modelValue')).toBe(true)
       expect(errorSnackbar(wrapper)?.props('text')).toMatch(/^Import failed: /)
+      errorSnackbar(wrapper)!.vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(errorSnackbar(wrapper)?.props('modelValue')).toBe(false)
     })
 
     it('reports a successful apply', async () => {
@@ -1280,6 +1466,9 @@ describe('CohortBuilder behaviors', () => {
       expect(successSnackbar(wrapper)?.props('text')).toBe(
         'Cohort JSON applied — review the builder, then save'
       )
+      successSnackbar(wrapper)!.vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(successSnackbar(wrapper)?.props('modelValue')).toBe(false)
     })
 
     it('names the SQL export after the cohort', async () => {
@@ -1360,6 +1549,22 @@ describe('CohortBuilder behaviors', () => {
       const { routed } = await mountRouted()
       await routed.push('/elsewhere')
       expect(routed.currentRoute.value.path).toBe('/elsewhere')
+    })
+
+    it('cancels navigation and keeps the edits when the warning is dismissed', async () => {
+      const { routed, builder } = await mountRouted()
+      await rename(builder, 'Keep these edits')
+      await routed.push('/elsewhere')
+      await flushPromises()
+      const warning = dialogByEyebrow(builder, 'COHORT')!
+      expect(warning.props('modelValue')).toBe(true)
+      warning.vm.$emit('update:modelValue', false)
+      warning.vm.$emit('close')
+      await flushPromises()
+      expect(routed.currentRoute.value.path).toBe('/new')
+      expect(vmOf(builder).cohortName).toBe('Keep these edits')
+      expect(vmOf(builder).isConfirmingNavigation).toBe(false)
+      expect(warning.props('modelValue')).toBe(false)
     })
 
     it('holds a dirty editor until the user confirms, and blocks repeats meanwhile', async () => {

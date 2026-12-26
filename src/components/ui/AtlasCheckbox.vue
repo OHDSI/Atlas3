@@ -1,6 +1,7 @@
 <!-- src/components/ui/AtlasCheckbox.vue -->
 <template>
-  <v-checkbox
+  <component
+    :is="standalone ? VCheckboxBtn : VCheckbox"
     :model-value="modelValue"
     :label="label"
     :disabled="disabled"
@@ -19,13 +20,15 @@
     >
       <slot name="label" />
     </template>
-  </v-checkbox>
+  </component>
 </template>
 
 <script setup lang="ts">
+import { VCheckbox, VCheckboxBtn } from 'vuetify/components'
 import { computed, useAttrs } from 'vue'
 
 interface Props {
+  standalone?: boolean
   modelValue?: boolean
   label?: string
   disabled?: boolean
@@ -35,6 +38,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  standalone: false,
   modelValue: false,
   label: undefined,
   disabled: false,

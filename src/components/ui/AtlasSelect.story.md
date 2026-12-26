@@ -10,6 +10,7 @@ Dropdown select wrapping Vuetify's VSelect with Atlas label/required/error conve
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
+| `chrome` | `string` | — | Use `filter` or `dense` for a compact selection field. |
 | `modelValue` | `unknown` | — | Selected value(s) (use v-model). An array when multiple. |
 | `items` | `unknown[]` | — | Options to choose from (required). |
 | `label` | `string` | — | Field label; a * is appended when required. |

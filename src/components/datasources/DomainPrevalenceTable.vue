@@ -87,7 +87,6 @@
       v-model:page="currentPage"
       :headers="visibleHeaders"
       :items="filteredData"
-      :search="search"
       :items-per-page="itemsPerPage"
       :items-per-page-options="[25, 50, 75, 100, { value: -1, title: t('datatable.language.all').value }]"
       class="elevation-1"
@@ -131,7 +130,7 @@
 
 <script setup lang="ts">
 import { AtlasButton, AtlasCheckbox, AtlasCol, AtlasDataTable, AtlasIcon, AtlasList, AtlasListItem, AtlasMenu, AtlasPagination, AtlasRow, AtlasTextField } from '@/components/ui'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { PrevalenceTableRow } from '@/models/datasource.types'
 import { formatNumber, formatPercentage, exportTableToCSV } from '@/utils/datasource-formatters'
@@ -154,6 +153,11 @@ const emit = defineEmits<{
 const search = ref('')
 const currentPage = ref(1)
 const itemsPerPage = ref(50)
+
+// Filtering happens outside Vuetify, so reset pagination here on a new query.
+watch(search, () => {
+  currentPage.value = 1
+})
 
 // Virtualization threshold
 const VIRTUALIZATION_THRESHOLD = 10000

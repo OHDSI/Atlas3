@@ -12,17 +12,20 @@ import { dirname, join } from 'node:path'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const OUT = join(ROOT, 'public', 'vendor')
 
+// Keep the URLs used by pluginRuntime.ts stable across development and production.
+const vueSuffix = process.argv.includes('--production') ? '.global.prod.js' : '.global.js'
+
 const ARTIFACTS = [
   {
     from: join(ROOT, 'node_modules', 'single-spa-vue', 'dist', 'system', 'single-spa-vue.js'),
     to: join(OUT, 'single-spa-vue.js'),
   },
   {
-    from: join(ROOT, 'node_modules', 'vue', 'dist', 'vue.global.js'),
+    from: join(ROOT, 'node_modules', 'vue', 'dist', `vue${vueSuffix}`),
     to: join(OUT, 'vue.global.js'),
   },
   {
-    from: join(ROOT, 'node_modules', 'vue-router', 'dist', 'vue-router.global.js'),
+    from: join(ROOT, 'node_modules', 'vue-router', 'dist', `vue-router${vueSuffix}`),
     to: join(OUT, 'vue-router.global.js'),
   },
   {

@@ -44,8 +44,9 @@ import { logger } from '@/utils/logger'
 import { syncAssetTags } from '@/utils/asset-tags'
 import { toggleTagFilter } from '@/utils/asset-tags'
 import { debounce } from '@/utils/debounce'
-import { getSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import { useI18n } from '@/composables/useI18n'
+import { ConceptSetCreateError } from '@/services/concept-set-create-error'
 import { ApiError } from '@/services/api-error'
 
 export interface ConceptSetFilterState {
@@ -300,49 +301,57 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     }
   }
 
-  /**
-   * Create a new concept set
-   */
-  async function create(
+  function create(
     set: Omit<ConceptSet, 'id' | 'createdDate' | 'createdBy' | 'modifiedDate' | 'modifiedBy'>
   ) {
-    loading.value = true
-    error.value = null
-
-    try {
-      const created = await createConceptSet(set)
-      // Refresh the list
-      await fetchAll()
-      currentSet.value = created
-      return created
-    } catch (err) {
-      error.value = saveErrorMessage(err, tv('conceptSets.createFailed'))
-      logger.error('ConceptSetsStore', 'Create concept set error', err)
-      return null
-    } finally {
-      loading.value = false
-    }
+    return persistSet(set, 'create')
   }
 
-  /**
-   * Update an existing concept set
-   */
-  async function update(set: ConceptSet) {
+  function update(set: ConceptSet) {
+    return persistSet(set, 'update')
+  }
+
+  async function persistSet(set: ConceptSet, action: 'create' | 'update') {
+    const editor = currentSet.value
+    const requestId = fetchOneRequestId
+    const isCurrent = () => editor === currentSet.value && requestId === fetchOneRequestId
+    // Metadata and rows are separate writes. Freeze flags and row order
+    // before the first request, including duplicate ids with different flags.
+    const editingRows = editor?.items === set.items
+    const submitted = { ...set, items: set.items.map(item => ({ ...item })) }
     loading.value = true
     error.value = null
-
     try {
-      const updated = await updateConceptSet(set)
-      // Refresh the list
+      const saved = action === 'create'
+        ? await createConceptSet(submitted)
+        : await updateConceptSet(submitted)
+      if (!isCurrent()) return null
       await fetchAll()
-      currentSet.value = updated
-      return updated
+      if (!isCurrent()) return null
+
+      // An optimized copy can have intentionally different rows. Preserve
+      // edits only when the request came from the live editor's own rows.
+      if (editor && editingRows && currentExpressionSig.value !== expressionSignature(submitted.items)) {
+        currentSet.value = { ...saved, items: editor.items }
+      } else {
+        currentSet.value = saved
+      }
+      return saved
     } catch (err) {
-      error.value = saveErrorMessage(err, tv('conceptSets.updateFailed'))
-      logger.error('ConceptSetsStore', 'Update concept set error', err)
+      if (!isCurrent()) return null
+      if (action === 'create' && err instanceof ConceptSetCreateError && editor &&
+          editingRows && editor.id == null) {
+        // Adopt the server id in place. Replacing the draft would reset the
+        // editor's pending rows, title and tags, and a second POST may conflict.
+        editor.id = err.createdId
+        editor.name = submitted.name
+      }
+      const fallback = action === 'create' ? tv('conceptSets.createFailed') : tv('conceptSets.updateFailed')
+      error.value = saveErrorMessage(err, fallback)
+      logger.error('ConceptSetsStore', 'Save concept set error', err)
       return null
     } finally {
-      loading.value = false
+      if (requestId === fetchOneRequestId) loading.value = false
     }
   }
 
@@ -393,15 +402,13 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     oldTags: Tag[],
     newTags: Tag[]
   ): Promise<{ success: boolean; error?: string }> {
+    const editor = currentSet.value
     const result = await syncAssetTags(oldTags, newTags, {
       assign: tagId => assignTagToConceptSet(id, tagId),
       unassign: tagId => unassignTagFromConceptSet(id, tagId),
     })
-    if (currentSet.value?.id === id) {
-      currentSet.value = {
-        ...currentSet.value,
-        tags: result.tags,
-      } as typeof currentSet.value
+    if (editor === currentSet.value && editor?.id === id) {
+      editor.tags = result.tags
     }
     if (!result.success) {
       error.value = result.failures
@@ -1005,7 +1012,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     }
     const sig = expressionSignature(items)
 
-    const key = sourceKey || useWebAPIStore().getValidVocabularySource() || getSourceKey()
+    const key = sourceKey || conceptVocabularyKey(useWebAPIStore())
     if (!key) {
       includedError.value = tv('conceptSets.noVocabularySource')
       return

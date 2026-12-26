@@ -5,7 +5,7 @@
       <v-card-text>
         <div class="d-flex align-center justify-space-between">
           <span class="text-subtitle-1">{{ t('configuration.changeSourcePriorities') }}</span>
-          <v-btn-toggle
+          <AtlasButtonToggle
             v-model="priorityScope"
             mandatory
             color="primary"
@@ -24,7 +24,7 @@
             >
               {{ t('configuration.priorityOptions.application') }}
             </AtlasButton>
-          </v-btn-toggle>
+          </AtlasButtonToggle>
         </div>
       </v-card-text>
     </v-card>
@@ -96,15 +96,15 @@
               <td>{{ source.sourceDialect }}</td>
               <td>
                 <div class="d-flex align-center">
-                  <input
-                    type="radio"
+                  <AtlasRadio
+                    standalone
                     :value="source.sourceKey"
                     :checked="isDaimonSelected(source.sourceKey, 'Vocabulary')"
                     :disabled="!canSelectDaimon(source, 'hasVocabulary')"
                     :aria-label="`${tv('columns.vocabulary')}: ${source.sourceName}`"
                     class="mr-2"
                     @change="selectDaimon(source, 'Vocabulary')"
-                  >
+                  />
                   <AtlasProgressCircular
                     v-if="source.versionLoading"
                     indeterminate
@@ -117,24 +117,24 @@
                 </div>
               </td>
               <td>
-                <input
-                  type="radio"
+                <AtlasRadio
+                  standalone
                   :value="source.sourceKey"
                   :checked="isDaimonSelected(source.sourceKey, 'CEM')"
                   :disabled="!canSelectDaimon(source, 'hasEvidence')"
                   :aria-label="`${tv('columns.evidence')}: ${source.sourceName}`"
                   @change="selectDaimon(source, 'CEM')"
-                >
+                />
               </td>
               <td>
-                <input
-                  type="radio"
+                <AtlasRadio
+                  standalone
                   :value="source.sourceKey"
                   :checked="isDaimonSelected(source.sourceKey, 'Results')"
                   :disabled="!canSelectDaimon(source, 'hasResults')"
                   :aria-label="`${tv('columns.results')}: ${source.sourceName}`"
                   @change="selectDaimon(source, 'Results')"
-                >
+                />
               </td>
               <td>
                 <div class="d-flex gap-2">
@@ -284,7 +284,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasProgressCircular, AtlasSnackbar } from '@/components/ui'
+import { AtlasButtonToggle, AtlasRadio, AtlasAlert, AtlasButton, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasProgressCircular, AtlasSnackbar } from '@/components/ui'
 import { ref, onMounted, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useSourceAccessFor } from '@/composables/useEntityAccess'

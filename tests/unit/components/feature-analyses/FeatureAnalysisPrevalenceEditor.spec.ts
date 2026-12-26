@@ -60,12 +60,14 @@ const defaultAggregate: FeatureAnalysisAggregate = {
 function mountEditor(
   design: FeatureAnalysisCriteriaGroupItem[] = [],
   conceptSets: ConceptSet[] = [],
-  aggregates: FeatureAnalysisAggregate[] = [defaultAggregate]
+  aggregates: FeatureAnalysisAggregate[] = [defaultAggregate],
+  errorHandler?: (error: unknown) => void
 ) {
   return mount(FeatureAnalysisPrevalenceEditor, {
     props: { design, conceptSets, aggregates },
     global: {
       plugins: [vuetify],
+      config: { errorHandler },
       stubs: {
         // Real CriteriaGroup pulls in the whole circe editor tree; a thin
         // stub that can mutate its `group` prop is enough to prove wiring.
@@ -75,8 +77,14 @@ function mountEditor(
           template:
             '<div><button data-testid="criteria-group-mutate" @click="group.Type = \'ANY\'">mutate</button><button data-testid="criteria-group-edit-concept-set" @click="$emit(\'edit-concept-set\', { targetRef: { value: 9 } })">edit concept set</button></div>',
         },
+        ConceptSearchDialog: {
+          name: 'ConceptSearchDialog',
+          props: ['modelValue'],
+          template: '<div />',
+        },
         ConceptSetSelectionDialog: {
           name: 'ConceptSetSelectionDialog',
+          props: ['modelValue'],
           emits: ['edit-concept-set', 'create-new', 'local-concept-set-selected', 'concept-set-selected', 'update:modelValue'],
           template:
             '<div><button data-testid="concept-set-edit" @click="$emit(\'edit-concept-set\', { id: 9, name: \'Edited set\', items: [{ conceptId: 1, conceptName: \'X\', conceptCode: \'\', domainId: \'Drug\', vocabularyId: \'SNOMED\', conceptClassId: \'Ingredient\', standardConcept: null, invalidReason: null, isExcluded: false, includeDescendants: true, includeMapped: false }] })">edit</button><button data-testid="concept-set-create" @click="$emit(\'create-new\')">create</button><button data-testid="concept-set-apply" @click="$emit(\'edit-concept-set\', { id: 9, name: \'Edited set\', items: [{ conceptId: 1, conceptName: \'X\', conceptCode: \'\', domainId: \'Drug\', vocabularyId: \'SNOMED\', conceptClassId: \'Ingredient\', standardConcept: null, invalidReason: null, isExcluded: false, includeDescendants: true, includeMapped: false }] })">apply</button></div>',
@@ -167,7 +175,15 @@ describe('FeatureAnalysisPrevalenceEditor', () => {
       {
         id: 9,
         name: 'Edited set',
-        expression: { items: [] },
+        expression: { items: [{
+          concept: {
+            CONCEPT_ID: 42, CONCEPT_NAME: 'Example', CONCEPT_CODE: 'A',
+            DOMAIN_ID: 'Drug', VOCABULARY_ID: 'RxNorm', CONCEPT_CLASS_ID: 'Ingredient',
+            STANDARD_CONCEPT: 'S', INVALID_REASON: null,
+            STANDARD_CONCEPT_CAPTION: 'Standard', INVALID_REASON_CAPTION: 'Valid',
+          },
+          isExcluded: true, includeDescendants: true, includeMapped: true,
+        }, { concept: null }] },
       },
     ]
     const wrapper = mountEditor(design, conceptSets)
@@ -178,10 +194,23 @@ describe('FeatureAnalysisPrevalenceEditor', () => {
       expect.objectContaining({
         id: 9,
         name: 'Edited set',
-        items: expect.any(Array),
+        items: [{
+          conceptId: 42, conceptName: 'Example', conceptCode: 'A',
+          domainId: 'Drug', vocabularyId: 'RxNorm', conceptClassId: 'Ingredient',
+          standardConcept: 'S', invalidReason: null,
+          isExcluded: true, includeDescendants: true, includeMapped: true,
+        }, {
+          conceptId: 0, conceptName: '', conceptCode: '', domainId: '',
+          vocabularyId: '', conceptClassId: '', standardConcept: null, invalidReason: null,
+          isExcluded: false, includeDescendants: false, includeMapped: false,
+        }],
       })
     )
     expect(conceptSetsStoreMock.editorOpen.value).toBe(true)
+
+    const editor = wrapper.getComponent({ name: 'ConceptSetEditor' })
+    editor.vm.$emit('apply', { id: 9, name: 'Renamed' })
+    expect(conceptSets).toEqual([{ id: 9, name: 'Renamed', expression: { items: [] } }])
   })
 
   it('create new concept set opens the concept set editor', async () => {
@@ -197,11 +226,85 @@ describe('FeatureAnalysisPrevalenceEditor', () => {
     const conceptSets: ConceptSet[] = []
     const wrapper = mountEditor([], conceptSets)
 
-    await wrapper.get('[data-testid="concept-set-edit"]').trigger('click')
+    await wrapper.get('[data-testid="concept-set-create"]').trigger('click')
     await wrapper.get('[data-testid="concept-set-editor-apply"]').trigger('click')
 
     expect(conceptSets).toHaveLength(1)
     expect(conceptSets[0].name).toBe('Saved concept set')
     expect(conceptSets[0].expression?.items).toHaveLength(1)
+  })
+
+  it('applies a late default without overwriting an existing aggregate', async () => {
+    const custom = { id: 7, name: 'Custom', isDefault: false }
+    const design: FeatureAnalysisCriteriaGroupItem[] = [
+      { name: 'Custom', criteriaType: 'CriteriaGroup', expression: { Type: 'ALL' }, aggregate: custom },
+    ]
+    const wrapper = mountEditor(design, [], [])
+    await wrapper.get('[data-testid="fa-prevalence-add-criteria"]').trigger('click')
+    expect(design[1]!.aggregate).toBeUndefined()
+    await wrapper.setProps({ aggregates: [defaultAggregate] })
+    expect(design.map(row => row.aggregate)).toEqual([custom, defaultAggregate])
+    expect(design[1]!.aggregate).not.toBe(defaultAggregate)
+    wrapper.unmount()
+  })
+
+  it('ignores an empty target and reports a stale reference without opening the editor', () => {
+    const design: FeatureAnalysisCriteriaGroupItem[] = [
+      { name: 'A', criteriaType: 'CriteriaGroup', expression: { Type: 'ALL' } },
+    ]
+    const errors = vi.fn()
+    const wrapper = mountEditor(design, [], [], errors)
+    const row = wrapper.getComponent({ name: 'CriteriaGroup' })
+    row.vm.$emit('edit-concept-set', { targetRef: { value: null } })
+    expect(errors).not.toHaveBeenCalled()
+    row.vm.$emit('edit-concept-set', { targetRef: { value: 12 } })
+    expect(errors.mock.calls[0]?.[0]).toEqual(new Error('Feature analysis concept set 12 was not found in localConceptSets'))
+    expect(conceptSetsStoreMock.openEmbeddedEditor).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('assigns a fresh local id when importing a set with a colliding repository id', async () => {
+    const design: FeatureAnalysisCriteriaGroupItem[] = [
+      { name: 'A', criteriaType: 'CriteriaGroup', expression: { Type: 'ALL' } },
+    ]
+    const existing = { id: 9, name: 'Local', expression: { items: [] } }
+    const sets: ConceptSet[] = [existing]
+    const wrapper = mountEditor(design, sets)
+    const targetRef = ref<number | null>(null)
+    const row = wrapper.getComponent({ name: 'CriteriaGroup' })
+    const picker = wrapper.getComponent({ name: 'ConceptSetSelectionDialog' })
+    row.vm.$emit('select-concept-set', { targetRef })
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(true)
+    picker.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(false)
+    expect(targetRef.value).toBeNull()
+
+    row.vm.$emit('select-concept-set', { targetRef })
+    picker.vm.$emit('concept-set-selected', {
+      id: 9, name: 'Imported', items: [{ conceptId: 42, conceptName: 'Example' }],
+    })
+    await wrapper.vm.$nextTick()
+    expect(picker.props('modelValue')).toBe(false)
+    expect(sets).toHaveLength(2)
+    expect(sets[0]).toEqual(existing)
+    expect(sets[1]).toMatchObject({
+      id: 10, name: 'Imported', expression: { items: [{ concept: { CONCEPT_ID: 42 } }] },
+    })
+    expect(targetRef.value).toBe(10)
+    wrapper.unmount()
+  })
+
+  it('keeps the concept search dialog in sync with its visibility changes', async () => {
+    const wrapper = mountEditor()
+    const search = wrapper.getComponent({ name: 'ConceptSearchDialog' })
+    search.vm.$emit('update:modelValue', true)
+    await wrapper.vm.$nextTick()
+    expect(search.props('modelValue')).toBe(true)
+    search.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(search.props('modelValue')).toBe(false)
+    wrapper.unmount()
   })
 })

@@ -1,0 +1,125 @@
+/* Shared control appearances. Container classes apply to nested Atlas fields. */
+.atlas-form-rail .v-field__input,
+.atlas-form-rail .v-select__selection-text {
+  font-size: 13px;
+  min-height: 32px;
+}
+
+.atlas-form-rail .v-field--variant-outlined .v-field__input {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.atlas-form-rail .v-label {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.atlas-form-rail .v-list-item-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.atlas-form-compact .v-field {
+  font-size: 13px;
+}
+
+.atlas-form-compact .v-field__input {
+  padding: 4px 8px;
+  min-height: 32px;
+}
+
+.atlas-form-compact .v-field__append-inner {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.atlas-form-compact .v-select__selection-text {
+  font-size: 13px;
+}
+
+.atlas-form-inspector .v-field__input,
+.atlas-form-inspector .v-label,
+.atlas-form-inspector .v-selection-control .v-label {
+  font-size: 12px;
+}
+
+.atlas-field-filter .v-field__input,
+.atlas-field-filter .v-label,
+.atlas-field-filter .v-chip {
+  font-size: 12px;
+}
+
+.atlas-field-filter .v-chip {
+  height: 22px;
+}
+
+.atlas-field-heading .v-field {
+  background: transparent;
+  border-radius: 4px;
+  transition: background 120ms ease;
+}
+
+.atlas-field-heading .v-field__outline {
+  display: none;
+}
+
+.atlas-field-heading:hover .v-field,
+.atlas-field-heading:focus-within .v-field {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.atlas-field-heading input {
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  color: rgb(var(--v-theme-primary));
+  padding: 0;
+}
+
+.atlas-field-heading input::placeholder {
+  color: rgb(var(--v-theme-on-surface-variant));
+  opacity: 0.7;
+  font-weight: 400;
+}
+
+.atlas-field-search .v-field { min-height: 48px; font-size: 14px; }
+
+.atlas-field-search .v-field__input { font-size: 14px; }
+
+.atlas-form-flags .v-selection-control {
+  flex: 0 0 auto;
+}
+
+.atlas-form-flags .v-label {
+  white-space: nowrap;
+  opacity: 1;
+}
+
+.atlas-field-dense .v-field,
+.atlas-field-dense .v-field__field,
+.atlas-field-dense .v-field__input {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+}
+.atlas-field-dense .v-field__field,
+.atlas-field-dense .v-field__input {
+  align-items: center;
+}
+.atlas-field-dense .v-field__input {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.atlas-field-dense .v-field__append-inner {
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.atlas-field-dense .v-select__selection-text {
+  min-height: 0;
+}

@@ -49,6 +49,8 @@ vi.mock('@/plugins/core/pluginRuntime', () => ({
   ensurePluginRuntime: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { logger } from '@/utils/logger';
+import { storageManager } from '@/services/auth/storageManager';
 import { ensurePluginRuntime } from '@/plugins/core/pluginRuntime';
 
 describe('PluginLoader', () => {
@@ -122,6 +124,45 @@ describe('PluginLoader', () => {
   });
 
   describe('loadPlugin', () => {
+    it.each(['/custom/index.js', 'https://plugins.example.org/main.js'])(
+      'loads an absolute entry point unchanged: %s',
+      async entryPoint => {
+        await loader.loadPlugin({ ...mockPlugin, registration: { ...mockPlugin.registration, entryPoint } });
+        expect(mockSystemImport).toHaveBeenCalledWith(entryPoint);
+      }
+    );
+
+    it('passes a query dataset before store defaults, plus user identity and a missing-token fallback', async () => {
+      const original = window.location.hash;
+      try {
+        window.location.hash = '#/plugins/test-plugin/report?datasetId=Site%20A';
+        vi.mocked(storageManager.getToken).mockReturnValueOnce(null);
+        await loader.loadPlugin({
+          ...mockPlugin,
+          authContext: { ...mockPlugin.authContext, user: {
+            id: '7', username: 'reader', email: 'reader@example.org', permissions: [],
+          } },
+        });
+        const app = (registerApplication as Mock).mock.calls[0][0];
+        expect(app.activeWhen(window.location)).toBe(true);
+        const props = app.customProps();
+        expect(props).toMatchObject({ datasetId: 'Site A', username: 'reader', idpUserId: '7' });
+        await expect(props.getToken()).resolves.toBe('');
+      } finally {
+        window.location.hash = original;
+      }
+    });
+
+    it('uses the first known source when no dataset has been selected', async () => {
+      const { useWebAPIStore } = await import('@/stores/webapi');
+      (useWebAPIStore as unknown as Mock).mockReturnValueOnce({
+        selectedSource: null, sources: [{ sourceKey: 'demo' }],
+      });
+      await loader.loadPlugin(mockPlugin);
+      const app = (registerApplication as Mock).mock.calls[0][0];
+      expect(app.customProps().datasetId).toBe('demo');
+    });
+
     it('should update plugin state to loading', async () => {
       const updateStateSpy = vi.spyOn(registry, 'updatePluginState');
 
@@ -304,44 +345,25 @@ describe('PluginLoader', () => {
     });
 
     describe('activeWhen function', () => {
-      it('should return true when hash path matches plugin path', async () => {
+      it('waits for the Vue host even when browser history already points to the plugin', async () => {
         await loader.loadPlugin(mockPlugin);
-
-        const registerCall = (registerApplication as Mock).mock.calls[0][0];
-        const activeWhen = registerCall.activeWhen;
-
-        const result = activeWhen({ hash: '#/plugins/test-plugin/dashboard' });
-        expect(result).toBe(true);
+        const { activeWhen } = (registerApplication as Mock).mock.calls[0][0];
+        const location = { hash: '#/plugins/test-plugin/dashboard' };
+        const host = document.getElementById('plugin-test-plugin')!;
+        vi.mocked(document.getElementById).mockReturnValueOnce(null);
+        expect(activeWhen(location)).toBe(false);
+        expect(activeWhen(location)).toBe(false);
+        host.setAttribute('data-plugin-host', '');
+        expect(activeWhen(location)).toBe(true);
       });
 
-      it('should return false when hash path does not match plugin path', async () => {
+      it('keeps the plugin mounted while a leave guard is pending', async () => {
         await loader.loadPlugin(mockPlugin);
-
-        const registerCall = (registerApplication as Mock).mock.calls[0][0];
-        const activeWhen = registerCall.activeWhen;
-
-        const result = activeWhen({ hash: '#/other/path' });
-        expect(result).toBe(false);
-      });
-
-      it('should handle plugin root hash route', async () => {
-        await loader.loadPlugin(mockPlugin);
-
-        const registerCall = (registerApplication as Mock).mock.calls[0][0];
-        const activeWhen = registerCall.activeWhen;
-
-        const result = activeWhen({ hash: '#/plugins/test-plugin/' });
-        expect(result).toBe(true);
-      });
-
-      it('should return false when location has no hash route', async () => {
-        await loader.loadPlugin(mockPlugin);
-
-        const registerCall = (registerApplication as Mock).mock.calls[0][0];
-        const activeWhen = registerCall.activeWhen;
-
-        const result = activeWhen({ pathname: '/plugins/test-plugin/' });
-        expect(result).toBe(false);
+        const { activeWhen } = (registerApplication as Mock).mock.calls[0][0];
+        document.getElementById('plugin-test-plugin')!.setAttribute('data-plugin-host', '');
+        expect(activeWhen({ hash: '#/other/path' })).toBe(true);
+        vi.mocked(document.getElementById).mockReturnValue(null);
+        expect(activeWhen({ hash: '#/other/path' })).toBe(false);
       });
     });
 
@@ -605,14 +627,40 @@ describe('PluginLoader', () => {
       expect(triggerAppChange).toHaveBeenCalled();
     });
 
-    it('should notify plugins when source watcher detects a dataset', async () => {
+    it('reports a failed source fetch and keeps watching for a usable dataset', async () => {
+      const { useWebAPIStore } = await import('@/stores/webapi');
+      const { getAppNames } = await import('single-spa');
+      (getAppNames as Mock).mockReturnValue(['test-plugin']);
+      const failure = new Error('offline');
+      const subscribe = vi.fn().mockReturnValue(vi.fn());
+      (useWebAPIStore as unknown as Mock).mockReturnValueOnce({
+        selectedSource: null,
+        sources: [],
+        fetchSources: vi.fn().mockRejectedValue(failure),
+        $subscribe: subscribe,
+      });
+      const events = vi.spyOn(window, 'dispatchEvent');
+      loader.startPluginFramework();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(logger.error).toHaveBeenCalledWith('PluginLoader', 'Failed to fetch CDM sources', failure);
+      const onChange = subscribe.mock.calls[0][0];
+      onChange({}, { selectedSource: null, sources: [] });
+      onChange({}, { selectedSource: null, sources: [{ sourceKey: 'A' }] });
+      onChange({}, { selectedSource: 'A', sources: [] });
+      const changes = events.mock.calls.filter(([event]) => event.type === 'custom-props-changed');
+      expect(changes).toHaveLength(1);
+      expect((changes[0][0] as CustomEvent).detail).toEqual({ appId: 'test-plugin', datasetId: 'A' });
+      loader.dispose();
+    });
+
+    it.each(['cdm-source', null])('notifies plugins on startup with selectedSource %s', async selectedSource => {
       const { useWebAPIStore } = await import('@/stores/webapi');
       const { getAppNames } = await import('single-spa');
       (getAppNames as Mock).mockReturnValue(['test-plugin']);
 
       // Provide a source so checkAndNotify() returns true synchronously.
       (useWebAPIStore as unknown as Mock).mockReturnValueOnce({
-        selectedSource: 'cdm-source',
+        selectedSource,
         sources: [{ sourceKey: 'cdm-source' }],
         fetchSources: vi.fn().mockResolvedValue(undefined),
         $subscribe: vi.fn().mockReturnValue(() => {}),

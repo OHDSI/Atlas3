@@ -31,9 +31,6 @@ function mountComponent(props: Record<string, unknown> = {}) {
         'v-btn': {
           template: '<button :disabled="disabled" :loading="loading" @click="$emit(\'click\')"><slot /></button>',
           props: ['disabled', 'loading', 'size', 'prependIcon']
-        },
-        'v-btn-group': {
-          template: '<div class="v-btn-group"><slot /></div>'
         }
       }
     }

@@ -16,6 +16,7 @@
         :disabled="store.loading"
         :loading="store.loading"
         class="concept-search__input"
+        chrome="search"
         @update:model-value="onSearchInput"
         @click:clear="onClear"
         @keyup.enter="onSearch"
@@ -332,8 +333,6 @@ defineExpose({
 .concept-search__hero { margin-bottom: 16px; }
 .concept-search__filters { margin-bottom: 16px; }
 .concept-search__add-options { margin-bottom: 16px; }
-.concept-search__input :deep(.v-field) { min-height: 48px; font-size: 14px; }
-.concept-search__input :deep(.v-field__input) { font-size: 14px; }
 .concept-search__hint {
   margin: 6px 4px 0;
   font-size: 12px;

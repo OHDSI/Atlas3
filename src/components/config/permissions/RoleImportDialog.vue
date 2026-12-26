@@ -17,12 +17,11 @@
           }}
         </p>
 
-        <v-file-input
+        <AtlasFileInput
           v-model="selectedFile"
           :label="tv('components.config.permissions.selectJsonFile')"
           accept=".json,application/json"
           prepend-icon="mdi-file-upload"
-          variant="outlined"
           :error-messages="fileError"
           show-size
           @update:model-value="handleFileSelect"
@@ -173,7 +172,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasProgressCircular, AtlasRadio, AtlasRadioGroup, AtlasTextField } from '@/components/ui'
+import { AtlasFileInput, AtlasAlert, AtlasButton, AtlasDialog, AtlasProgressCircular, AtlasRadio, AtlasRadioGroup, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useRoles } from '@/composables/useRoles'
@@ -387,20 +386,22 @@ async function handleImport() {
   try {
     const result = await importRole(jsonData.value)
 
-    if (result) {
-      emit('success', result.name)
-      handleClose()
-    } else {
+    if (!result) {
       errorMessage.value = tv('components.config.permissions.importRoleRetry')
+      return
     }
+    emit('success', result.name)
   } catch (error) {
     errorMessage.value =
       error instanceof Error
         ? error.message
         : tv('components.config.permissions.importRoleError')
+    return
   } finally {
     importing.value = false
   }
+
+  handleClose()
 }
 
 /**

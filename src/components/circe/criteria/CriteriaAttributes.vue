@@ -47,7 +47,7 @@
 
           <div
             v-if="row.kind"
-            class="attribute-input"
+            class="attribute-input atlas-form-compact"
           >
             <component
               :is="componentFor(row.kind)"
@@ -187,24 +187,6 @@ function removeRow(rowKey: string) {
   flex: 2;
   border-right: 1px solid rgb(var(--v-theme-primary));
   color: rgb(var(--v-theme-primary));
-}
-
-.attribute-input :deep(.v-field) {
-  font-size: 13px;
-}
-
-.attribute-input :deep(.v-field__input) {
-  padding: 4px 8px;
-  min-height: 32px;
-}
-
-.attribute-input :deep(.v-field__append-inner) {
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-
-.attribute-input :deep(.v-select__selection-text) {
-  font-size: 13px;
 }
 
 .attribute-actions {

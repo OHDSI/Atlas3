@@ -38,6 +38,7 @@
       <div class="custom-era-end-strategy__fields mt-4">
         <AtlasTextField
           v-model.number="gapDays"
+          class="custom-era-end-strategy__number"
           type="number"
           :label="tv('components.endStrategy.customEra.persistenceWindow')"
           :hint="tv('components.endStrategy.customEra.persistenceWindowHint')"
@@ -49,6 +50,7 @@
 
         <AtlasTextField
           v-model.number="offset"
+          class="custom-era-end-strategy__number"
           type="number"
           :label="tv('components.endStrategy.customEra.surveillanceWindow')"
           :hint="tv('components.endStrategy.customEra.surveillanceWindowHint')"
@@ -76,6 +78,7 @@
         <template v-if="overrideEnabled">
           <AtlasTextField
             v-model.number="daysSupplyOverride"
+            class="custom-era-end-strategy__number"
             type="number"
             :label="tv('components.endStrategy.customEra.daysSupplyOverride')"
             variant="outlined"
@@ -208,7 +211,7 @@ function clearConceptSet() {
   flex-wrap: wrap;
 }
 
-.custom-era-end-strategy__fields .v-text-field {
+.custom-era-end-strategy__fields .custom-era-end-strategy__number {
   max-width: 260px;
 }
 
@@ -219,7 +222,7 @@ function clearConceptSet() {
   flex-wrap: wrap;
 }
 
-.custom-era-end-strategy__override .v-text-field {
+.custom-era-end-strategy__override .custom-era-end-strategy__number {
   max-width: 220px;
 }
 </style>

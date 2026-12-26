@@ -35,6 +35,7 @@ function mountComponent(props: Record<string, unknown> = {}) {
         // AtlasDialog teleports to body via v-dialog; render its slots
         // inline so the test can drive the editor and the action buttons.
         AtlasDialog: {
+          name: 'AtlasDialog',
           props: ['modelValue'],
           template:
             '<div v-if="modelValue"><slot /><slot name="actions" /></div>',
@@ -84,9 +85,12 @@ describe('CohortJsonDialog', () => {
     it('does not emit apply when the JSON is malformed', async () => {
       const wrapper = mountComponent()
 
-      await wrapper.find('textarea').setValue('{ "PrimaryCriteria": ')
-      await wrapper.find('[data-testid="cohort-json-apply"]').trigger('click')
-
+      // Click before the button re-renders to verify the handler checks the latest draft.
+      const apply = wrapper.getComponent('[data-testid="cohort-json-apply"]')
+      const changed = wrapper.get('textarea').setValue('{ invalid')
+      await Promise.all([changed, apply.trigger('click')])
+      expect(apply.props('disabled')).toBe(true)
+      expect(wrapper.find('[data-testid="cohort-json-error"]').exists()).toBe(true)
       expect(wrapper.emitted('apply')).toBeFalsy()
     })
 
@@ -188,6 +192,44 @@ describe('CohortJsonDialog', () => {
       return input.trigger('change')
     }
 
+    it('opens the picker and leaves the draft intact when selection is cancelled', async () => {
+      const wrapper = mountComponent()
+      const input = wrapper.get('input[type="file"]')
+      const click = vi.spyOn(input.element, 'click').mockImplementation(() => {})
+      await wrapper.get('[data-testid="cohort-json-load-file"]').trigger('click')
+      expect(click).toHaveBeenCalledOnce()
+      await input.trigger('change')
+      expect(wrapper.get('textarea').element.value).toBe(VALID_JSON)
+      expect(wrapper.find('[data-testid="cohort-json-error"]').exists()).toBe(false)
+    })
+
+    it('rejects oversized JSON before reading it', async () => {
+      const wrapper = mountComponent()
+      const file = new File([], 'large.json')
+      Object.defineProperty(file, 'size', { value: 10 * 1024 * 1024 + 1 })
+      await selectFile(wrapper, file)
+      expect(wrapper.get('[data-testid="cohort-json-error"]').text()).toContain('10MB')
+      expect(wrapper.get('textarea').element.value).toBe(VALID_JSON)
+    })
+
+    it('keeps the draft after a failed read and accepts the same file on retry', async () => {
+      const wrapper = mountComponent()
+      const file = new File(['{"retry":true}'], 'cohort.json')
+      const read = vi.spyOn(FileReader.prototype, 'readAsText').mockImplementationOnce(function (this: FileReader) {
+        this.dispatchEvent(new ProgressEvent('error'))
+      })
+      try {
+        await selectFile(wrapper, file)
+        expect(wrapper.get('[data-testid="cohort-json-error"]').text()).toContain('Failed to read file')
+        expect(wrapper.get('textarea').element.value).toBe(VALID_JSON)
+        await selectFile(wrapper, file)
+        await vi.waitFor(() => expect(wrapper.get('textarea').element.value).toBe('{"retry":true}'))
+        expect(wrapper.find('[data-testid="cohort-json-error"]').exists()).toBe(false)
+      } finally {
+        read.mockRestore()
+      }
+    })
+
     it('loads the file contents into the editor', async () => {
       const wrapper = mountComponent()
       const contents = '{"PrimaryCriteria": {"CriteriaList": []}}'
@@ -248,5 +290,12 @@ describe('CohortJsonDialog', () => {
       expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
       expect(wrapper.emitted('apply')).toBeFalsy()
     })
+  })
+  it.each(['close', 'update:modelValue'])('dismisses on the dialog %s event', async event => {
+    const wrapper = mountComponent()
+    const dialog = wrapper.getComponent({ name: 'AtlasDialog' })
+    dialog.vm.$emit(event, false)
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    expect(wrapper.emitted('apply')).toBeUndefined()
   })
 })

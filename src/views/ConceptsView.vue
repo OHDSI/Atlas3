@@ -63,7 +63,7 @@ import { AtlasIcon, AtlasPageShell, AtlasTab, AtlasTabs } from '@/components/ui'
 import ConceptSearchPage from '@/components/concepts/ConceptSearchPage.vue'
 import ConceptSetList from '@/components/concepts/ConceptSetList.vue'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 
 const route = useRoute()
 const router = useRouter()
@@ -83,7 +83,7 @@ const activeTab = ref<string>((route.query.tab as string) || 'sets')
 // sources, falling back to the configured default. Stays reactive so child
 // components see the right source once the WebAPI sources finish loading.
 const sourceKey = computed(
-  () => webapiStore.getValidVocabularySource() || getDefaultSourceKey() || '',
+  () => conceptVocabularyKey(webapiStore),
 )
 
 // Provide sourceKey to child components (as a ref-like object with `.value`

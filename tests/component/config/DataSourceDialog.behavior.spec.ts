@@ -233,6 +233,23 @@ describe('DataSourceDialog new vs edit', () => {
     wrapper.unmount()
   })
 
+  it('keeps a server-specific dialect selectable and saves its original key', async () => {
+    getSourceDetails.mockResolvedValueOnce({ ...FULL_DETAILS, sourceDialect: 'trexdb' })
+    const wrapper = await openDialog('IMP', 42)
+    expect(select(wrapper).props('modelValue')).toBe('trexdb')
+    await select(wrapper).setValue('postgresql')
+    expect(select(wrapper).props('items')).toContainEqual({ title: 'TrexDB', value: 'trexdb' })
+    await select(wrapper).setValue('trexdb')
+    await clickSave(wrapper)
+    expect(updateSource).toHaveBeenCalledWith(42, expect.objectContaining({ dialect: 'trexdb' }), undefined)
+
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ sourceKey: null, sourceId: null, modelValue: true })
+    await flushPromises()
+    expect(select(wrapper).props('items')).toHaveLength(SUPPORTED_DIALECTS.length)
+    wrapper.unmount()
+  })
+
   it('does not load details without a source id', async () => {
     const wrapper = await openDialog('IMP', null)
     expect(getSourceDetails).not.toHaveBeenCalled()
@@ -459,6 +476,20 @@ describe('DataSourceDialog request building', () => {
     wrapper.unmount()
   })
 
+  it('includes the entered Kerberos server and unwraps an array of keytab files', async () => {
+    const wrapper = await openDialog()
+    await fillRequired(wrapper, 'impala')
+    await field(wrapper, DIALOG_LABELS.adminServer)!.setValue('kdc.example')
+    const keytab = new File(['k'], 'service.keytab')
+    await wrapper.getComponent({ name: 'VFileInput' }).setValue([keytab])
+    await clickSave(wrapper)
+    expect(createSource).toHaveBeenCalledWith(
+      expect.objectContaining({ krbAdminServer: 'kdc.example', krbAuthMethod: 'KEYTAB' }),
+      keytab
+    )
+    wrapper.unmount()
+  })
+
   it('sends the keytab file for keytab authentication only', async () => {
     const wrapper = await openDialog()
     await fillRequired(wrapper, 'impala')
@@ -525,6 +556,14 @@ describe('DataSourceDialog saving', () => {
     wrapper.unmount()
   })
 
+  it('forwards dismissal from the dialog shell without saving', async () => {
+    const wrapper = await openDialog()
+    wrapper.getComponent({ name: 'AtlasDialog' }).vm.$emit('update:modelValue', false)
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    expect(createSource).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('Cancel closes the dialog', async () => {
     const wrapper = await openDialog()
     await button(wrapper, tr('common.cancel')).trigger('click')
@@ -543,6 +582,23 @@ describe('DataSourceDialog deleting', () => {
     expect(confirmDialog(wrapper).props('modelValue')).toBe(false)
     await button(wrapper, tr('common.delete')).trigger('click')
     expect(confirmDialog(wrapper).props('modelValue')).toBe(true)
+    expect(deleteSource).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it.each(['cancel', 'close', 'update:modelValue'])('dismisses confirmation via %s and keeps the editor open', async action => {
+    const wrapper = await openDialog('IMP', 42)
+    await button(wrapper, tr('common.delete')).trigger('click')
+    const dialog = confirmDialog(wrapper)
+    expect(dialog.props('modelValue')).toBe(true)
+    if (action === 'cancel') {
+      await button(wrapper, tr('common.cancel'), 1).trigger('click')
+    } else {
+      dialog.vm.$emit(action, false)
+      await wrapper.vm.$nextTick()
+    }
+    expect(dialog.props('modelValue')).toBe(false)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     expect(deleteSource).not.toHaveBeenCalled()
     wrapper.unmount()
   })

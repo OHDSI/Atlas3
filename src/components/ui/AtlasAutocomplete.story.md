@@ -10,6 +10,7 @@ Filterable select wrapping Vuetify's `VAutocomplete` with brand label/required/e
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
+| `chrome` | `string` | — | Use `filter` or `dense` for a compact autocomplete field. |
 | `modelValue` | `unknown` | — | Selected value (or array when multiple). Use v-model. |
 | `items` | `unknown[]` | `(required)` | Option list. |
 | `label` | `string` | — | Field label; gets a * appended when required. |

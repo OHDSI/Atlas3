@@ -97,7 +97,7 @@
 
     <AtlasSpacer />
 
-    <v-btn-toggle
+    <AtlasButtonToggle
       :model-value="mode"
       mandatory
       density="compact"
@@ -121,7 +121,7 @@
       >
         {{ t('ir.workbench.table').value }}
       </AtlasButton>
-    </v-btn-toggle>
+    </AtlasButtonToggle>
 
     <AtlasMenu offset="6">
       <template #activator="{ props: ap }">
@@ -158,7 +158,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasChip, AtlasList, AtlasListItem, AtlasMenu, AtlasSpacer } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton, AtlasChip, AtlasList, AtlasListItem, AtlasMenu, AtlasSpacer } from '@/components/ui'
 import { computed } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { RATE_MULTIPLIER_OPTIONS, type RateMultiplier } from '@/models/incidence-rate.types'

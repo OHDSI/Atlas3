@@ -16,9 +16,6 @@ import { useUIStore } from '@/stores/ui'
 import { useAuthStore } from '@/stores/auth'
 import { getAuthConfig, setAuthConfig } from '@/config/auth.config'
 import { usePluginMounts } from '@/composables/usePluginMounts'
-import CacheManagementSection from '@/components/config/CacheManagementSection.vue'
-import DataSourcesSection from '@/components/config/DataSourcesSection.vue'
-import TagManagementSection from '@/components/config/TagManagementSection.vue'
 
 const vuetify = createVuetify({ components, directives })
 
@@ -41,7 +38,7 @@ function mountConfigPanel(options: any = {}) {
         VNavigationDrawer: {
           name: 'VNavigationDrawer',
           template: '<div class="v-navigation-drawer"><slot /></div>',
-          props: ['modelValue', 'location', 'temporary', 'width']
+          props: { modelValue: Boolean, location: String, temporary: Boolean, width: Number }
         },
         ...options.global?.stubs
       }
@@ -49,384 +46,63 @@ function mountConfigPanel(options: any = {}) {
   })
 }
 
-describe.skip('ConfigPanel.vue', () => {
-  // Note: These tests are skipped because VNavigationDrawer requires complex Vuetify layout setup
-  // The component works correctly in the actual application
-  // TODO: Investigate proper Vuetify layout testing setup
-  let wrapper: VueWrapper
-  let uiStore: ReturnType<typeof useUIStore>
+describe('ConfigPanel drawer and section navigation', () => {
+  const sections = [
+    { tab: 'cache', stored: 'cache', component: 'CacheManagementSection' },
+    { tab: 'sources', stored: 'vocabulary', component: 'DataSourcesSection' },
+    { tab: 'tags', stored: 'tags', component: 'TagManagementSection' },
+    { tab: 'permissions', stored: 'permissions', component: 'PermissionsSection' },
+  ] as const
+  let wrapper: ReturnType<typeof mountConfigPanel>
 
   beforeEach(() => {
     setActivePinia(createPinia())
-    uiStore = useUIStore()
-
-    // Suppress Vuetify layout warnings in tests
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.mocked(usePluginMounts).mockReturnValue({ items: computed(() => []) })
+    useAuthStore().setUser({
+      login: 'admin',
+      displayName: 'Administrator',
+      permissionIdx: { admin: ['admin:cache', 'admin:tags', 'admin:security'], read: ['read:source'] },
+    })
+    wrapper = mountConfigPanel({
+      global: { stubs: Object.fromEntries(sections.map(({ component }) => [component, true])) },
+    })
   })
 
   afterEach(() => {
-    if (wrapper) {
-      wrapper.unmount()
-    }
-    vi.restoreAllMocks()
+    wrapper.unmount()
+    useAuthStore().setUser(null)
   })
 
-  describe('Mounting and initialization', () => {
-    it('should mount successfully', () => {
-      wrapper = mountConfigPanel({
-        global: {
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      expect(wrapper.exists()).toBe(true)
-    })
-
-    it('should render navigation drawer', () => {
-      wrapper = mountConfigPanel({
-        global: {
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const drawer = wrapper.findComponent({ name: 'VNavigationDrawer' })
-      expect(drawer.exists()).toBe(true)
-    })
-
-    it('should be closed by default', () => {
-      wrapper = mountConfigPanel({
-        global: {
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      expect(uiStore.configPanelState.isOpen).toBe(false)
-    })
+  it('starts closed and opens as a temporary right-hand drawer', async () => {
+    const drawer = wrapper.getComponent({ name: 'VNavigationDrawer' })
+    expect(drawer.props('modelValue')).toBe(false)
+    expect(drawer.props('location')).toBe('right')
+    expect(drawer.props('temporary')).toBe(true)
+    useUIStore().openConfigPanel()
+    await wrapper.vm.$nextTick()
+    expect(drawer.props('modelValue')).toBe(true)
+    expect(wrapper.findAllComponents({ name: 'VTab' }).map(tab => tab.props('value')))
+      .toEqual(sections.map(({ tab }) => tab))
   })
 
-  describe('Opening and closing', () => {
-    it('should open when store state changes', async () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      uiStore.openConfigPanel()
-      await wrapper.vm.$nextTick()
-
-      expect(uiStore.configPanelState.isOpen).toBe(true)
-    })
-
-    it('should close when close button clicked', async () => {
-      uiStore.openConfigPanel()
-
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const closeButton = wrapper.find('[aria-label="Close configuration panel"]')
-      await closeButton.trigger('click')
-
-      expect(uiStore.configPanelState.isOpen).toBe(false)
-    })
-  })
-
-  describe('Section navigation', () => {
-    it('should display all three tab options', () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const tabs = wrapper.findAllComponents({ name: 'VTab' })
-      expect(tabs.length).toBe(3)
-      expect(tabs[0].text()).toContain('Cache Management')
-      expect(tabs[1].text()).toContain('Data Sources')
-      expect(tabs[2].text()).toContain('Tag Management')
-    })
-
-    it('should switch to cache section when cache tab clicked', async () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const tabs = wrapper.findAllComponents({ name: 'VTab' })
-      await tabs[0].trigger('click')
-      await wrapper.vm.$nextTick()
-
-      expect(uiStore.configPanelState.activeSection).toBe('cache')
-    })
-
-    it('should switch to sources section when sources tab clicked', async () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const tabs = wrapper.findAllComponents({ name: 'VTab' })
-      await tabs[1].trigger('click')
-      await wrapper.vm.$nextTick()
-
-      // Should map 'sources' to 'vocabulary' in store
-      expect(uiStore.configPanelState.activeSection).toBe('vocabulary')
-    })
-
-    it('should switch to tags section when tags tab clicked', async () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const tabs = wrapper.findAllComponents({ name: 'VTab' })
-      await tabs[2].trigger('click')
-      await wrapper.vm.$nextTick()
-
-      expect(uiStore.configPanelState.activeSection).toBe('tags')
-    })
-  })
-
-  describe('Section components', () => {
-    it('should render CacheManagementSection in cache section', async () => {
-      uiStore.setConfigPanelSection('cache')
-
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify]
-        }
-      })
-
-      await wrapper.vm.$nextTick()
-
-      const cacheSection = wrapper.findComponent(CacheManagementSection)
-      expect(cacheSection.exists()).toBe(true)
-    })
-
-    it('should render DataSourcesSection in sources section', async () => {
-      uiStore.setConfigPanelSection('vocabulary')
-
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify]
-        }
-      })
-
-      await wrapper.vm.$nextTick()
-
-      const sourcesSection = wrapper.findComponent(DataSourcesSection)
-      expect(sourcesSection.exists()).toBe(true)
-    })
-
-    it('should render TagManagementSection in tags section', async () => {
-      uiStore.setConfigPanelSection('tags')
-
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify]
-        }
-      })
-
-      await wrapper.vm.$nextTick()
-
-      const tagsSection = wrapper.findComponent(TagManagementSection)
-      expect(tagsSection.exists()).toBe(true)
-    })
-  })
-
-  describe('Responsive drawer width', () => {
-    it('should calculate drawer width based on window width', () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const drawer = wrapper.findComponent({ name: 'VNavigationDrawer' })
-      expect(drawer.props('width')).toBeDefined()
-    })
-
-  })
-
-  describe('Scroll position persistence', () => {
-    it('should track scroll position', async () => {
-      uiStore.openConfigPanel()
-
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      await wrapper.vm.$nextTick()
-
-      // Find scroll container
-      const scrollContainer = wrapper.find('.config-panel__sections')
-      expect(scrollContainer.exists()).toBe(true)
-
-      // Simulate scroll
-      const scrollEvent = new Event('scroll')
-      Object.defineProperty(scrollContainer.element, 'scrollTop', { value: 100, writable: true })
-      scrollContainer.element.dispatchEvent(scrollEvent)
-
-      await wrapper.vm.$nextTick()
-
-      expect(uiStore.configPanelState.scrollPosition).toBe(100)
-    })
-  })
-
-  describe('Drawer properties', () => {
-    it('should be positioned on the right', () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const drawer = wrapper.findComponent({ name: 'VNavigationDrawer' })
-      expect(drawer.props('location')).toBe('right')
-    })
-
-    it('should be temporary overlay', () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const drawer = wrapper.findComponent({ name: 'VNavigationDrawer' })
-      expect(drawer.props('temporary')).toBe(true)
-    })
-  })
-
-  describe('Window resize handling', () => {
-    it('should update width on window resize', async () => {
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      const _initialWidth = wrapper.findComponent({ name: 'VNavigationDrawer' }).props('width')
-
-      // Simulate window resize
-      global.innerWidth = 1200
-      window.dispatchEvent(new Event('resize'))
-
-      await wrapper.vm.$nextTick()
-
-      // Width should be recalculated
-      expect(wrapper.findComponent({ name: 'VNavigationDrawer' }).props('width')).toBeDefined()
-    })
-  })
-
-  describe('Section visibility', () => {
-    it('should show only active section content', async () => {
-      uiStore.setConfigPanelSection('cache')
-
-      wrapper = mount(ConfigPanel, {
-        global: {
-          plugins: [vuetify],
-          stubs: {
-            CacheManagementSection: true,
-            DataSourcesSection: true,
-            TagManagementSection: true
-          }
-        }
-      })
-
-      await wrapper.vm.$nextTick()
-
-      const sections = wrapper.findAll('.config-section')
-
-      // Cache section should be visible (v-show=true)
-      expect(sections[0].isVisible()).toBe(true)
-
-      // Other sections should be hidden (v-show=false)
-      expect(sections[1].isVisible()).toBe(false)
-      expect(sections[2].isVisible()).toBe(false)
-    })
+  it.each(sections)('selects $tab and mounts only $component', async ({ tab, stored, component }) => {
+    const ui = useUIStore()
+    ui.setConfigPanelSection(tab === 'cache' ? 'tags' : 'cache')
+    ui.openConfigPanel()
+    await wrapper.vm.$nextTick()
+    const button = wrapper.findAllComponents({ name: 'VTab' }).find(item => item.props('value') === tab)!
+    await button.trigger('click')
+    expect(ui.configPanelState.activeSection).toBe(stored)
+    const visible = sections.filter(({ component: name }) => wrapper.findComponent({ name }).exists())
+    expect(visible.map(section => section.component)).toEqual([component])
+    ui.closeConfigPanel()
+    await wrapper.vm.$nextTick()
+    ui.openConfigPanel()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.getComponent({ name: 'VTabs' }).props('modelValue')).toBe(tab)
   })
 })
 
-// Regression: drawerWidth previously returned `windowWidth - 100` regardless
-// of breakpoint, ignoring the "85% with max 1400px, min 300px" behavior
-// documented right above it in the component. That produced an 1820px drawer
-// on a 1920px viewport (no cap at all) and a 275px drawer on a 375px viewport
-// (below its own 300px floor).
 describe('ConfigPanel responsive drawer width', () => {
   let wrapper: VueWrapper
   const originalWidth = window.innerWidth
@@ -501,13 +177,15 @@ describe('ConfigPanel plugin admin tabs', () => {
     // is visible to everyone regardless of what the user was granted.
     previousAuthEnabled = getAuthConfig().userAuthenticationEnabled
     setAuthConfig({ userAuthenticationEnabled: true })
+    useAuthStore().setUser({ login: 'reader', displayName: 'reader', permissionIdx: {} })
   })
 
   afterEach(() => {
+    useAuthStore().setUser(null)
     setAuthConfig({ userAuthenticationEnabled: previousAuthEnabled })
   })
 
-  function withPluginTab() {
+  function withPluginTab(icon?: string) {
     vi.mocked(usePluginMounts).mockReturnValue({
       items: computed(() => [
         {
@@ -516,7 +194,7 @@ describe('ConfigPanel plugin admin tabs', () => {
           itemId: 'audit',
           surface: 'admin-tabs' as const,
           name: 'Audit',
-          icon: 'mdi-shield',
+          icon,
           order: 10,
           visible: true,
         },
@@ -525,7 +203,7 @@ describe('ConfigPanel plugin admin tabs', () => {
   }
 
   it('renders a plugin admin tab', () => {
-    withPluginTab()
+    withPluginTab('mdi-shield')
 
     const wrapper = mountConfigPanel({
       global: { stubs: { PluginParcelOutlet: true } },
@@ -618,6 +296,79 @@ describe('ConfigPanel plugin admin tabs', () => {
 
     expect(wrapper.text()).not.toContain('Data Sources')
     expect(wrapper.text()).toContain("You don't have access to any administrative settings.")
+  })
+
+  it('keeps drawer visibility and scroll position in sync with the UI store', async () => {
+    const ui = useUIStore()
+    const wrapper = mountConfigPanel()
+    const drawer = wrapper.getComponent({ name: 'VNavigationDrawer' })
+    drawer.vm.$emit('update:modelValue', true)
+    await wrapper.vm.$nextTick()
+    expect(ui.configPanelState.isOpen).toBe(true)
+
+    const sections = wrapper.get('.config-panel__sections')
+    sections.element.scrollTop = 85
+    await sections.trigger('scroll')
+    expect(ui.configPanelState.scrollPosition).toBe(85)
+
+    drawer.vm.$emit('update:modelValue', false)
+    await wrapper.vm.$nextTick()
+    expect(ui.configPanelState.isOpen).toBe(false)
+    sections.element.scrollTop = 0
+    ui.openConfigPanel()
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(sections.element.scrollTop).toBe(85)
+
+    await wrapper.get('[aria-label="Close configuration panel"]').trigger('click')
+    expect(drawer.props('modelValue')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each([
+    { admin: ['admin:cache', 'admin:security'], read: ['read:source'], section: 'CacheManagementSection' },
+    { admin: ['admin:tags'], read: ['read:source'], section: 'DataSourcesSection' },
+    { admin: ['admin:security'], read: [], section: 'PermissionsSection' },
+  ])('prefers $section over a plugin when a saved tab disappears', ({ admin, read, section }) => {
+    withPluginTab()
+    useAuthStore().setUser({
+      login: 'tester',
+      displayName: 'tester',
+      permissionIdx: { admin, read },
+    })
+    useUIStore().setConfigPanelSection('plugin:removed:reports')
+    const wrapper = mountConfigPanel({
+      global: {
+        stubs: {
+          PluginParcelOutlet: true,
+          CacheManagementSection: true,
+          DataSourcesSection: true,
+          TagManagementSection: true,
+          PermissionsSection: true,
+        },
+      },
+    })
+    expect(wrapper.findComponent({ name: section }).exists()).toBe(true)
+    expect(wrapper.findComponent({ name: 'PluginParcelOutlet' }).exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('selects a remaining plugin when the saved tab disappears and no core section is accessible', () => {
+    withPluginTab()
+    useUIStore().setConfigPanelSection('plugin:removed:reports')
+    const wrapper = mountConfigPanel({ global: { stubs: { PluginParcelOutlet: true } } })
+    expect(wrapper.getComponent({ name: 'PluginParcelOutlet' }).props()).toMatchObject({
+      pluginId: 'p1', itemId: 'audit', surface: 'admin-tabs',
+    })
+    wrapper.unmount()
+  })
+
+  it('shows the no-access message when the last accessible plugin disappears', () => {
+    useUIStore().setConfigPanelSection('plugin:removed:reports')
+    const wrapper = mountConfigPanel()
+    expect(wrapper.text()).toContain("You don't have access to any administrative settings.")
+    expect(wrapper.findComponent({ name: 'CacheManagementSection' }).exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('falls back to a visible section when the stored section belongs to a since-removed plugin tab', () => {

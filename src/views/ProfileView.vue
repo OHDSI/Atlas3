@@ -8,6 +8,7 @@
       <AtlasTextField
         v-model="personIdInput"
         class="hero-person-id"
+        chrome="heading"
         :placeholder="tv('profiles.findAPerson')"
         :aria-label="tv('profiles.personId')"
         hide-details
@@ -244,31 +245,6 @@ async function onReload() {
  * the hero typography. */
 .hero-person-id {
   max-width: 320px;
-}
-.hero-person-id :deep(.v-field) {
-  background: transparent;
-  border-radius: 4px;
-  transition: background 120ms ease;
-}
-.hero-person-id :deep(.v-field__outline) {
-  display: none;
-}
-.hero-person-id:hover :deep(.v-field),
-.hero-person-id:focus-within :deep(.v-field) {
-  background: rgba(var(--v-theme-on-surface), 0.04);
-}
-.hero-person-id :deep(input) {
-  font-size: 26px;
-  font-weight: 300;
-  letter-spacing: 0.01em;
-  line-height: 1.2;
-  color: rgb(var(--v-theme-primary));
-  padding: 0;
-}
-.hero-person-id :deep(input::placeholder) {
-  color: rgb(var(--v-theme-on-surface-variant));
-  opacity: 0.7;
-  font-weight: 400;
 }
 
 .profile-subtitle-row {

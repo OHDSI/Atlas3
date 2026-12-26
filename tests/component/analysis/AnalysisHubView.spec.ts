@@ -11,6 +11,7 @@ import { defineComponent, h, computed } from 'vue'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
+import { whenPluginFrameworkReady } from '@/plugins/index'
 import { usePluginMounts } from '@/composables/usePluginMounts'
 
 const translatedKeys = vi.hoisted(() => [] as string[])
@@ -32,7 +33,7 @@ vi.mock('@/composables/useI18n', async () => {
 })
 
 vi.mock('@/plugins/index', () => ({
-  whenPluginFrameworkReady: () => Promise.resolve(),
+  whenPluginFrameworkReady: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/composables/usePluginMounts', () => ({
@@ -291,6 +292,48 @@ describe('AnalysisHubView', () => {
       await flushPromises()
       return { router, wrapper }
     }
+
+    it('navigates by tab and window without pushing duplicate or unknown routes', async () => {
+      withPluginTab({ icon: undefined })
+      const { router, wrapper } = await openBareAnalysis()
+      const push = vi.spyOn(router, 'push')
+      const tabs = wrapper.getComponent({ name: 'AtlasTabs' })
+      const window = wrapper.getComponent({ name: 'VWindow' })
+      tabs.vm.$emit('update:modelValue', 'characterizations')
+      tabs.vm.$emit('update:modelValue', 'unknown')
+      expect(push).not.toHaveBeenCalled()
+      tabs.vm.$emit('update:modelValue', pluginTab().key)
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/analysis/x/hello-tab/hello-analysis')
+      window.vm.$emit('update:modelValue', pluginTab().key)
+      expect(push).toHaveBeenCalledOnce()
+      window.vm.$emit('update:modelValue', 'pathways')
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/analysis/pathways')
+      expect(localStorage.getItem('atlas3.analysis.lastTab')).toBe('pathways')
+    })
+
+    it('respects manual navigation while plugin registration is pending', async () => {
+      withPluginTab({ insertBefore: 'characterizations' })
+      let ready!: () => void
+      vi.mocked(whenPluginFrameworkReady).mockReturnValueOnce(new Promise(resolve => (ready = resolve)))
+      const { router } = await openBareAnalysis()
+      await router.push('/analysis/pathways')
+      ready()
+      await flushPromises()
+      expect(router.currentRoute.value.name).toBe('pathways')
+    })
+
+    it('opens the default tab even when the browser blocks saved preferences', async () => {
+      vi.mocked(usePluginMounts).mockReturnValue({ items: computed(() => []) })
+      vi.stubGlobal('localStorage', { getItem: () => { throw new Error('Denied') }, setItem: () => { throw new Error('Denied') } })
+      try {
+        const { router } = await openBareAnalysis()
+        expect(router.currentRoute.value.name).toBe('characterizations')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
 
     it('places a plugin tab with insertBefore a core tab before that tab', async () => {
       withPluginTab({ insertBefore: 'pathways' })

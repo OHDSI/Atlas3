@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
+import { prevalenceRamp } from '@/ui/chart-config'
 import { createPinia } from 'pinia'
 import InclusionRuleTreemap from '@/components/reports/inclusion/InclusionRuleTreemap.vue'
 
@@ -114,31 +115,39 @@ describe('InclusionRuleTreemap', () => {
     expect(wrapper.find('[data-testid=inclusion-treemap]').exists()).toBe(true)
   })
 
-  it('decorates a tree with nested children (covers the non-leaf branch)', () => {
+  it('orders the failure bands and leaves group sizes to the chart', () => {
+    const children = ['000001', '000011', '000111', '001111', '011111', '111111']
+      .map(name => ({ name, size: 10 }))
     const wrapper = mount(InclusionRuleTreemap, {
       global,
       props: {
-        treemap: {
-          name: 'Everyone',
-          children: [
-            {
-              name: 'group-a',
-              children: [
-                { name: '11', size: 100 },
-                { name: '00', size: 50 },
-              ],
-            },
-            { name: '11', size: 200 },
-          ],
-        },
-        ruleCount: 2,
+        treemap: { name: 'Everyone', children: [{ name: 'Group', children }] },
+        ruleCount: 6,
       },
     })
+    const legend = wrapper.findAll('.inclusion-treemap__swatch').map(item => item.text())
+    expect(legend).toEqual([
+      'All rules passed', '1 rule failed', '2 rules failed', '3–4 rules failed', '5 or more / all rules failed',
+    ])
+    const group = wrapper.getComponent({ name: 'VChart' }).props('option').series[0].data[0]
+    expect(group).not.toHaveProperty('value')
+    const ramp = prevalenceRamp()
+    expect(group.children.map((leaf: { itemStyle: { color: string } }) => leaf.itemStyle.color))
+      .toEqual([ramp[0], ramp[1], ramp[1], ramp[2], ramp[3], ramp[4]])
+  })
 
-    // The v-chart stub renders, which means chartOption (and decorate)
-    // ran during template setup — that's enough to exercise both branches
-    // of the leaf check inside decorate().
-    expect(wrapper.find('[data-testid=v-chart-stub]').exists()).toBe(true)
+  it('falls back to numbered rules and escapes group labels without a base population', () => {
+    const wrapper = mount(InclusionRuleTreemap, {
+      global,
+      props: { treemap: { name: 'Everyone', children: [{ name: '10' }] }, ruleCount: 2 },
+    })
+    const option = wrapper.getComponent({ name: 'VChart' }).props('option')
+    const leaf = option.series[0].data[0]
+    expect(leaf.value).toBe(0)
+    const tooltip = option.tooltip.formatter({ name: 'Group', data: leaf, value: leaf.value })
+    expect(tooltip).toContain('Persons: 0 (—)')
+    expect(tooltip).toContain('✗ Rule 2')
+    expect(option.tooltip.formatter({ name: '<Group>' })).toBe('&lt;Group&gt;')
   })
 
   it('lists each rule as passed / failed in the tooltip, with count and share', () => {
@@ -197,21 +206,33 @@ describe('InclusionRuleTreemap', () => {
 
     chart.vm.$emit('mouseover', { data: { _bitString: '10', value: 7 } })
     chart.vm.$emit('mouseover', { data: { name: 'Group 1' } })
+    chart.vm.$emit('mouseout')
+    chart.vm.$emit('mouseover', { data: { _bitString: '01' } })
     chart.vm.$emit('globalout')
-    expect(wrapper.emitted('leaf-hover')).toEqual([[{ bits: '10', size: 7 }], [null]])
+    expect(wrapper.emitted('leaf-hover')).toEqual([
+      [{ bits: '10', size: 7 }], [null], [{ bits: '01', size: 0 }], [null],
+    ])
   })
 
-  it('adds a "not in selection" legend entry in the intersect view', async () => {
+  it('mutes only unmatched leaves and restores their colors when selection clears', async () => {
     const wrapper = mount(InclusionRuleTreemap, {
       global,
       props: {
-        treemap: { name: 'Everyone', children: [{ name: '11', size: 1 }] },
+        treemap: { name: 'Everyone', children: [{ name: '11', size: 1 }, { name: '00', size: 2 }] },
         ruleCount: 2,
       },
     })
+    const chart = wrapper.getComponent({ name: 'VChart' })
+    const colors = () => chart.props('option').series[0].data
+      .map((leaf: { itemStyle: { color: string } }) => leaf.itemStyle.color)
+    const original = colors()
     expect(wrapper.text()).not.toContain('Not in selection')
 
     await wrapper.setProps({ selection: { rules: [0], mode: 'any', outcome: 'passed' } })
     expect(wrapper.text()).toContain('Not in selection')
+    expect(colors()[0]).toBe(original[0])
+    expect(colors()[1]).not.toBe(original[1])
+    await wrapper.setProps({ selection: null })
+    expect(colors()).toEqual(original)
   })
 })
