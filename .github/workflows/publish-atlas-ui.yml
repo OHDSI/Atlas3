@@ -2,7 +2,7 @@ name: Publish @ohdsi/atlas-ui
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
     tags: ['v*']
   workflow_dispatch:
 
