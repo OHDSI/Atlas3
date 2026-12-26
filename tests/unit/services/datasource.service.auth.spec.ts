@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { setupAuthInterceptor } from '@/services/auth/authInterceptor'
 
 vi.mock('@/utils/datasource-formatters', () => ({ transformPersonReport: (data: unknown) => data }))
 
@@ -27,6 +28,8 @@ vi.mock('@/utils/logger', () => ({
 
 const mockFetch = vi.fn()
 
+afterEach(() => vi.unstubAllGlobals())
+
 function unauthorized(body = 'Unauthorized') {
   return {
     ok: false,
@@ -40,6 +43,7 @@ describe('datasource.service authentication handling', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('fetch', mockFetch)
+    setupAuthInterceptor()
     mockAuthStore.token = 'expired-token'
     mockAuthStore.isAuthenticating = false
     mockAuthStore.isRefreshing = false

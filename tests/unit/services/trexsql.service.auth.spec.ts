@@ -1,4 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { setupAuthInterceptor } from '@/services/auth/authInterceptor'
 
 vi.mock('@/composables/useI18n', async () => (await import('../../helpers/i18n-mock')).mockUseI18n)
 
@@ -25,6 +26,8 @@ vi.mock('@/utils/logger', () => ({
 
 const mockFetch = vi.fn()
 
+afterEach(() => vi.unstubAllGlobals())
+
 function unauthorized() {
   return { ok: false, status: 401, statusText: 'Unauthorized', text: async () => '' }
 }
@@ -33,6 +36,7 @@ describe('trexsql.service authentication handling', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('fetch', mockFetch)
+    setupAuthInterceptor()
     mockAuthStore.token = 'expired-token'
     mockAuthStore.isAuthenticating = false
     mockAuthStore.isRefreshing = false

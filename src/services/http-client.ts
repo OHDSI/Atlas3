@@ -39,39 +39,17 @@ function getLocale(): string {
   return localStorage.getItem('locale') || 'en'
 }
 
-async function handleAuthError(status: number, url: string): Promise<void> {
-  if (status !== 401) {
-    if (status === 403) {
-      try {
-        const { useAuthStore } = await import('@/stores/auth')
-        const authStore = useAuthStore()
-        logger.warn('HttpClient', '403 Forbidden', {
-          url,
-          userLogin: authStore.user?.login,
-          hasToken: !!authStore.token,
-        })
-      } catch {
-        logger.warn('HttpClient', '403 Forbidden', { url })
-      }
-    }
-    return
-  }
-
+async function logForbidden(url: string): Promise<void> {
   try {
     const { useAuthStore } = await import('@/stores/auth')
-    const { getAuthConfig } = await import('@/config/auth.config')
     const authStore = useAuthStore()
-
-    if (authStore.isAuthenticating || authStore.isRefreshing) {
-      return
-    }
-
-    authStore.clearAuth()
-    if (getAuthConfig().userAuthenticationEnabled) {
-      authStore.openLoginModal()
-    }
+    logger.warn('HttpClient', '403 Forbidden', {
+      url,
+      userLogin: authStore.user?.login,
+      hasToken: !!authStore.token,
+    })
   } catch {
-    // Store not ready
+    logger.warn('HttpClient', '403 Forbidden', { url })
   }
 }
 
@@ -134,9 +112,8 @@ export async function httpClient<T>(endpoint: string, options: HttpClientOptions
 
       const response = await fetch(url, requestInit)
 
-      if (response.status === 401 || response.status === 403) {
-        await handleAuthError(response.status, url)
-      }
+      // The global fetch interceptor handles 401s, including login and refresh exclusions.
+      if (response.status === 403) await logForbidden(url)
 
       if (!response.ok) {
         // Surface the server's error body (e.g. WebAPI's tag-assignment
