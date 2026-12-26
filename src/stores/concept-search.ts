@@ -119,7 +119,20 @@ function createConceptSearchStore(id: string) {
   // Actions
   // ============================================================================
 
+  let activeSearch: AbortController | null = null
+  let countsGeneration = 0
+
+  function cancelSearch() {
+    debouncedSearch.cancel()
+    activeSearch?.abort()
+    activeSearch = null
+    countsGeneration++
+    loading.value = false
+    loadingRecordCounts.value = false
+  }
+
   async function search(term: string, options?: { domains?: string[] }) {
+    cancelSearch()
     if (term.length < 3) {
       allConcepts.value = []
       error.value = null
@@ -130,6 +143,9 @@ function createConceptSearchStore(id: string) {
     loading.value = true
     error.value = null
 
+    const controller = new AbortController()
+    activeSearch = controller
+
     try {
       const sourceKey = conceptVocabularyKey(webapiStore)
 
@@ -137,10 +153,12 @@ function createConceptSearchStore(id: string) {
         throw new Error('No vocabulary source available.')
       }
 
-      const domains = options?.domains?.filter(Boolean) ?? []
-      const result = domains.length > 0
-        ? await searchConcepts(sourceKey, term, { domain: domains })
-        : await searchConcepts(sourceKey, term)
+      const domains = options?.domains?.filter(Boolean)
+      const result = await searchConcepts(sourceKey, term, {
+        domain: domains?.length ? domains : undefined,
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
       if (!result.success) {
         throw result.error
       }
@@ -154,6 +172,10 @@ function createConceptSearchStore(id: string) {
       const countSourceKey = recordCountSourceKey.value
       if (countSourceKey) await loadRecordCounts(countSourceKey)
     } catch (err) {
+      // A superseded query has already been replaced on screen; its failure
+      // (usually the abort itself) is not the user's problem.
+      if (controller.signal.aborted) return
+
       const errorMessage = err instanceof Error ? err.message : String(err)
       error.value = errorMessage.includes('403')
         ? 'Access denied. Please check your source selection in Configuration.'
@@ -162,6 +184,8 @@ function createConceptSearchStore(id: string) {
       allConcepts.value = []
       loading.value = false
       loadingRecordCounts.value = false
+    } finally {
+      if (activeSearch === controller) activeSearch = null
     }
   }
 
@@ -174,12 +198,15 @@ function createConceptSearchStore(id: string) {
     if (current.length === 0) return
 
     countsLoadedFrom = sourceKey
+    const generation = ++countsGeneration
     loadingRecordCounts.value = true
     try {
       const recordCounts = await getConceptRecordCounts(
         sourceKey,
         current.map(c => c.conceptId)
       )
+
+      if (generation !== countsGeneration) return
 
       allConcepts.value = current.map(concept => ({
         ...concept,
@@ -188,8 +215,10 @@ function createConceptSearchStore(id: string) {
         personCount: recordCounts.get(concept.conceptId)?.personCount,
         descendantPersonCount: recordCounts.get(concept.conceptId)?.descendantPersonCount,
       }))
+    } catch (err) {
+      if (generation === countsGeneration) throw err
     } finally {
-      loadingRecordCounts.value = false
+      if (generation === countsGeneration) loadingRecordCounts.value = false
     }
   }
 
@@ -246,6 +275,8 @@ function createConceptSearchStore(id: string) {
    * Clear search results
    */
   function clearSearch() {
+    // Nothing in flight may repopulate a box the user just emptied.
+    cancelSearch()
     searchTerm.value = ''
     allConcepts.value = []
     error.value = null

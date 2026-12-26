@@ -219,12 +219,31 @@ export const useWebAPIStore = defineStore('webapi', () => {
   // Generation workflow actions
 
   /**
-   * Fetch available CDM data sources
+   * Fetch available CDM data sources.
+   *
+   * Several components call this from their own `onMounted`, so a single page
+   * load can ask for the source list four or five times in the same tick.
+   * Concurrent callers share the one in-flight request; once it settles the
+   * slot is cleared so a later call still refetches.
    */
-  async function fetchSources(): Promise<void> {
+  let sourcesRequest: Promise<void> | null = null
+
+  let sourceGeneration = 0
+
+  function fetchSources(): Promise<void> {
+    if (sourcesRequest) return sourcesRequest
+    const generation = ++sourceGeneration
+    sourcesRequest = doFetchSources(generation).finally(() => {
+      if (generation === sourceGeneration) sourcesRequest = null
+    })
+    return sourcesRequest
+  }
+
+  async function doFetchSources(generation: number): Promise<void> {
     try {
       setLoadingSources(true)
       const result = await fetchCDMSources()
+      if (generation !== sourceGeneration) return
       if (result.success) {
         setSources(result.data)
       } else {
@@ -232,10 +251,11 @@ export const useWebAPIStore = defineStore('webapi', () => {
         setSources([])
       }
     } catch (error) {
+      if (generation !== sourceGeneration) return
       logger.error('WebAPIStore', 'Unexpected error fetching CDM sources', error)
       setSources([])
     } finally {
-      setLoadingSources(false)
+      if (generation === sourceGeneration) setLoadingSources(false)
     }
   }
 
@@ -256,7 +276,11 @@ export const useWebAPIStore = defineStore('webapi', () => {
   watch(
     [() => authStore.user?.login ?? null, () => authStore.permissions, () => authStore.entityAccess],
     ([login], [previousLogin]) => {
-      if (login !== previousLogin || hasLostSelectedSourceAccess()) void fetchSources()
+      if (login !== previousLogin || hasLostSelectedSourceAccess()) {
+        // Never reuse a request made with the previous permissions.
+        sourcesRequest = null
+        void fetchSources()
+      }
     }
   )
 
