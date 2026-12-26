@@ -303,6 +303,7 @@ describe('ConceptSearchEmbed selection mode', () => {
     expect(store.concepts.map(concept => concept.conceptId)).toEqual([1])
     expect(mockSearchConcepts).toHaveBeenCalledWith('SYNPUF1K', 'diabetes', {
       domain: ['Condition'],
+      signal: expect.any(AbortSignal),
     })
     expect(wrapper.findComponent({ name: 'ConceptAddOptions' }).exists()).toBe(false)
   })
@@ -327,6 +328,7 @@ describe('ConceptSearchEmbed selection mode', () => {
 
     expect(mockSearchConcepts).toHaveBeenCalledWith('SYNPUF1K', 'diabetes', {
       domain: ['Drug'],
+      signal: expect.any(AbortSignal),
     })
   })
 

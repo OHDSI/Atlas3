@@ -88,9 +88,23 @@ describe('record count source selection', () => {
     const store = await searched()
 
     expect(store.recordCountSourceKey).toBe('RESULTS')
-    expect(searchConcepts).toHaveBeenCalledWith('VOCAB', 'diabetes')
+    expect(searchConcepts).toHaveBeenCalledWith('VOCAB', 'diabetes', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(getConceptRecordCounts).toHaveBeenCalledWith('RESULTS', [201826])
     expect(store.allConcepts[0]?.recordCount).toBe(10)
+  })
+
+  it('keeps counts from the last selected source when a previous request finishes late', async () => {
+    const store = await searched()
+    let finish!: (data: ReturnType<typeof counts>) => void
+    vi.mocked(getConceptRecordCounts)
+      .mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+      .mockResolvedValueOnce(counts(42))
+    const previous = store.setRecordCountSource('SLOW')
+    await store.setRecordCountSource('FAST')
+    finish(counts(1))
+    await previous
+    expect(store.allConcepts[0]?.recordCount).toBe(42)
+    expect(store.loadingRecordCounts).toBe(false)
   })
 
   it('choosing a source in the table changes the shared Results selection', async () => {
