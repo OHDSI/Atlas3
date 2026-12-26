@@ -17,7 +17,7 @@
         "changeColumns": "Change Columns"
       }
     },
-    "itemsPerPage": "Rows per page:"
+    "itemsPerPage": "Items per page:"
   },
   "format": {
     "number": "# ###.##",

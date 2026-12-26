@@ -167,11 +167,11 @@ test.describe('Cohorts List', () => {
     await waitForPageReady(page)
 
     // Wait for pagination controls to appear
-    const pagination = page.locator('.cohort-pagination')
+    const pagination = page.locator('.cohorts-view__pagination .v-data-table-footer')
     await expect(pagination).toBeVisible({ timeout: 10000 })
 
     // Vuetify v-pagination renders prev/next as `.v-pagination__next button`
-    // and only mounts when there's more than one page of results.
+    // inside the standard table footer.
     const nextButton = pagination.locator('.v-pagination__next button')
     await expect(nextButton).toHaveCount(1)
     await expect(nextButton).toBeEnabled()
@@ -183,6 +183,11 @@ test.describe('Cohorts List', () => {
 
     const firstCardPage2 = await page.locator('.cohort-card').first().locator('.cohort-card__title').textContent()
     expect(firstCardPage1).not.toBe(firstCardPage2)
+    await expect(pagination).toContainText('26-50 of 100')
+    await page.getByTestId('cohorts-view-toggle-table').click()
+    await expect(page.locator('.cohort-table__row')).toHaveCount(25)
+    await expect(page.locator('.cohort-table__row').first()).toContainText(firstCardPage2!.trim())
+    await page.getByTestId('cohorts-view-toggle-tile').click()
 
     const prevButton = pagination.locator('.v-pagination__prev button')
     await prevButton.click()
@@ -194,14 +199,19 @@ test.describe('Cohorts List', () => {
 
   test('should change items per page', async ({ page }) => {
     // Wait for pagination controls
-    await expect(page.locator('.cohort-pagination')).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('.cohorts-view__pagination .v-data-table-footer')).toBeVisible({ timeout: 10000 })
 
-    // Just verify that pagination controls exist and are functional
-    const itemsPerPageSelect = page.locator('.cohort-pagination__select')
-    await expect(itemsPerPageSelect).toBeVisible()
-    
-    // Verify pagination buttons exist
-    await expect(page.locator('.cohort-pagination')).toContainText(/of/)
+    const footer = page.locator('.cohorts-view__pagination .v-data-table-footer')
+    await expect(footer).toContainText('Items per page:')
+    await footer.locator('.v-select').click()
+    await page.getByRole('option', { name: 'All', exact: true }).click()
+    await expect(page).toHaveURL(/perPage=-1/)
+    await expect(footer).toContainText('All')
+    await page.reload()
+    await expect(footer).toContainText('All')
+    await footer.locator('.v-select').click()
+    await page.getByRole('option', { name: '10', exact: true }).click()
+    await expect(page).toHaveURL(/perPage=10/)
   })
 
   test('should show Create Cohort and Import Cohort buttons', async ({ page }) => {
@@ -294,10 +304,10 @@ test.describe('Cohorts List', () => {
 
   test('should display correct range text', async ({ page }) => {
     // Wait for pagination
-    await expect(page.locator('.cohort-pagination')).toBeVisible({ timeout: 10000 })
+    await expect(page.locator('.cohorts-view__pagination .v-data-table-footer')).toBeVisible({ timeout: 10000 })
 
     // Check range display (e.g., "1-10 of 150")
-    const rangeText = page.locator('.cohort-pagination').getByText(/\d+-\d+ of \d+/)
+    const rangeText = page.locator('.cohorts-view__pagination .v-data-table-footer').getByText(/\d+-\d+ of \d+/)
     await expect(rangeText).toBeVisible()
   })
 

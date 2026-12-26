@@ -177,9 +177,6 @@ function onViewModeChange(value: AnalysisViewMode | null) {
 }
 
 .analysis-list__pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 0 0;
+  padding-top: 4px;
 }
 </style>

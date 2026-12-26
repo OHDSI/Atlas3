@@ -5,6 +5,7 @@
  * pagination state via {@link usePagination}, search/filter helpers, and
  * a refresh action so the list view can stay declarative.
  */
+import { pageItems } from '@/utils/page-items'
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 
@@ -25,9 +26,7 @@ export function useCharacterizations() {
    * Filtered + paginated slice for the current page.
    */
   const paginatedCharacterizations = computed<CharacterizationListItem[]>(() => {
-    const start = (pagination.page.value - 1) * pagination.itemsPerPage.value
-    const end = start + pagination.itemsPerPage.value
-    return filteredCharacterizations.value.slice(start, end)
+    return pageItems(filteredCharacterizations.value, pagination.page.value, pagination.itemsPerPage.value)
   })
 
   /**
