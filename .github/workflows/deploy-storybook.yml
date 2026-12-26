@@ -2,7 +2,7 @@ name: Deploy Histoire to GitHub Pages
 
 on:
   push:
-    branches: [develop]
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
