@@ -12,6 +12,12 @@ jobs:
     permissions: { contents: read, packages: write }
     steps:
       - uses: actions/checkout@v4
+
+      - name: Select prerelease tags
+        id: branch
+        if: github.event_name != 'pull_request' && github.ref_type == 'branch'
+        run: bash .github/scripts/branch-tags.sh >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24.x'
@@ -37,8 +43,13 @@ jobs:
         if: github.ref_type == 'branch' || startsWith(github.ref, 'refs/tags/v')
         working-directory: packages/atlas-ui
         run: |
-          if [ "$GITHUB_REF_TYPE" = "branch" ]; then npm publish --tag next; else npm publish; fi
+          if [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            npm publish --tag "${NPM_TAG:?Missing branch tag}"
+          else
+            npm publish
+          fi
         env:
+          NPM_TAG: ${{ steps.branch.outputs.npm_tag }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Published unscoped on npmjs as atlas3-ui; GitHub Packages only accepts the @ohdsi name.
