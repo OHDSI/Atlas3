@@ -45,7 +45,7 @@ function source(sourceId: number, sourceName: string) {
 }
 
 function okJson(body: unknown) {
-  return { ok: true, json: () => Promise.resolve(body) }
+  return new Response(JSON.stringify(body))
 }
 
 function httpError(status: number, text = 'body') {
@@ -87,7 +87,7 @@ describe('datasource.service fetch behaviour', () => {
     vi.useRealTimers()
   })
 
-  it('requests the configured base URL with JSON content type and an abort signal', async () => {
+  it('requests the configured base URL with the locale and an abort signal', async () => {
     mockFetch.mockResolvedValueOnce(okJson([]))
 
     await listDataSources()
@@ -95,7 +95,7 @@ describe('datasource.service fetch behaviour', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
     const [url, init] = mockFetch.mock.calls[0] as [string, RequestInit]
     expect(url).toBe(`${BASE}/source/sources`)
-    expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(Object.fromEntries(new Headers(init.headers))).toEqual({ 'user-language': 'en' })
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 
@@ -106,9 +106,9 @@ describe('datasource.service fetch behaviour', () => {
     await listDataSources()
 
     const init = mockFetch.mock.calls[0]![1] as RequestInit
-    expect(init.headers).toEqual({
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer tok-123',
+    expect(Object.fromEntries(new Headers(init.headers))).toEqual({
+      'user-language': 'en',
+      authorization: 'Bearer tok-123',
     })
   })
 
@@ -119,7 +119,7 @@ describe('datasource.service fetch behaviour', () => {
     await expect(listDataSources()).resolves.toEqual([])
 
     const init = mockFetch.mock.calls[0]![1] as RequestInit
-    expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
+    expect(Object.fromEntries(new Headers(init.headers))).toEqual({ 'user-language': 'en' })
   })
 
   it('backs off 500ms then 1000ms between retries of a 5xx', async () => {
@@ -145,7 +145,7 @@ describe('datasource.service fetch behaviour', () => {
 
     const error = await settle(listDataSources())
 
-    expect(error).toEqual(new Error('Unable to load data sources. Please try again.'))
+    expect(error).toEqual(new Error('Unable to load data sources: Server exploded'))
     expect(mockFetch).toHaveBeenCalledTimes(3)
     const cause = loggedSourcesError()
     expect(cause).toBeInstanceOf(ApiError)
@@ -156,10 +156,11 @@ describe('datasource.service fetch behaviour', () => {
     })
   })
 
-  it('uses "Unknown error" as the body when the error response text cannot be read', async () => {
+  it('keeps the body null when the error response text cannot be read', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       status: 400,
+      statusText: 'Bad Request',
       text: () => Promise.reject(new Error('stream closed')),
     })
 
@@ -167,9 +168,9 @@ describe('datasource.service fetch behaviour', () => {
 
     expect(mockFetch).toHaveBeenCalledTimes(1)
     expect(loggedSourcesError()).toMatchObject({
-      message: 'HTTP 400: Unknown error',
+      message: 'HTTP 400: Bad Request',
       status: 400,
-      body: 'Unknown error',
+      body: null,
     })
   })
 
@@ -188,29 +189,24 @@ describe('datasource.service fetch behaviour', () => {
     await outcome
 
     expect(mockFetch).toHaveBeenCalledTimes(3)
-    expect(loggedSourcesError()).toBe(networkError)
+    expect(loggedSourcesError()).toMatchObject({ status: 0, message: 'Network error: Failed to fetch' })
   })
 
-  it('wraps a non-Error rejection as "Unknown error"', async () => {
+  it('does not retry a non-network failure', async () => {
     mockFetch.mockRejectedValue('boom')
-
-    await settle(listDataSources())
-
-    expect(mockFetch).toHaveBeenCalledTimes(3)
-    const cause = loggedSourcesError()
-    expect(cause).toBeInstanceOf(Error)
-    expect((cause as Error).message).toBe('Unknown error')
+    const error = await settle(listDataSources())
+    expect(mockFetch).toHaveBeenCalledTimes(1)
+    expect(loggedSourcesError()).toBe('boom')
+    expect(error).toEqual(new Error('Unable to load data sources. Please try again.'))
   })
 
-  it('reports an unparseable JSON body as "Invalid response format" after retrying', async () => {
-    mockFetch.mockResolvedValue({ ok: true, json: () => Promise.reject(new SyntaxError('bad')) })
-
+  it('reports malformed JSON without retrying the same payload', async () => {
+    mockFetch.mockResolvedValue(new Response('{'))
     await settle(listDataSources())
-
-    expect(mockFetch).toHaveBeenCalledTimes(3)
+    expect(mockFetch).toHaveBeenCalledTimes(1)
     expect((loggedSourcesError() as Error).message).toBe('Invalid response format')
     expect(logger.error).toHaveBeenCalledWith(
-      'DataSource',
+      'HttpClient',
       'Failed to parse JSON response',
       expect.any(SyntaxError)
     )
@@ -244,7 +240,7 @@ describe('datasource.service fetch behaviour', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(firstSignal.aborted).toBe(true)
-    expect(await first).toEqual(new Error('Unable to load Dashboard report. Please try again.'))
+    expect(await first).toMatchObject({ name: 'AbortError' })
     await second
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })

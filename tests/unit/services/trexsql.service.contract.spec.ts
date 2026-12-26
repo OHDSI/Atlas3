@@ -26,18 +26,25 @@ vi.mock('@/services/datasource.service', () => ({
   listDataSources: vi.fn(),
 }))
 
-const JSON_AUTH_HEADERS = { 'Content-Type': 'application/json', Authorization: 'Bearer tok' }
+const AUTH_HEADERS = { Authorization: 'Bearer tok', 'User-Language': 'en' }
+const JSON_AUTH_HEADERS = { ...AUTH_HEADERS, 'Content-Type': 'application/json' }
 
 function base(): string {
   return getAppConfig().api.url
 }
 
 function jsonResponse(body: unknown): Response {
-  return { ok: true, json: async () => body } as Response
+  return new Response(JSON.stringify(body))
 }
 
 function errorResponse(status: number, init: Partial<Response> = {}): Response {
-  return { ok: false, status, ...init } as Response
+  return {
+    ok: false,
+    status,
+    statusText: '',
+    text: async () => init.json ? JSON.stringify(await init.json()) : '',
+    ...init,
+  } as Response
 }
 
 function rejectingText(status: number): Response {
@@ -83,7 +90,7 @@ describe('trexsql.service request and response contract', () => {
 
       expect(fetchMock()).toHaveBeenCalledWith(`${base()}/trexsql/CDM_Source/cache`, {
         method: 'POST',
-        headers: JSON_AUTH_HEADERS,
+        headers: new Headers(JSON_AUTH_HEADERS),
         body: JSON.stringify({ schemaName: 'cdm_source' }),
       })
       expect(result).toEqual({ message: 'ok', estimatedTimeSeconds: 5 })
@@ -95,7 +102,7 @@ describe('trexsql.service request and response contract', () => {
 
       await buildCache('S')
 
-      expect(fetchMock().mock.calls[0]?.[1]?.headers).toEqual({ 'Content-Type': 'application/json' })
+      expect(fetchMock().mock.calls[0]?.[1]?.headers).toEqual(new Headers({ 'Content-Type': 'application/json', 'User-Language': 'en' }))
     })
 
     it('proceeds without auth when the auth store cannot be used', async () => {
@@ -105,7 +112,7 @@ describe('trexsql.service request and response contract', () => {
       fetchMock().mockResolvedValue(jsonResponse({ message: 'ok' }))
 
       await expect(buildCache('S')).resolves.toEqual({ message: 'ok' })
-      expect(fetchMock().mock.calls[0]?.[1]?.headers).toEqual({ 'Content-Type': 'application/json' })
+      expect(fetchMock().mock.calls[0]?.[1]?.headers).toEqual(new Headers({ 'Content-Type': 'application/json', 'User-Language': 'en' }))
     })
 
     it('uses the raw message when the response fails validation', async () => {
@@ -122,7 +129,7 @@ describe('trexsql.service request and response contract', () => {
   })
 
   describe('getCacheStatus', () => {
-    it('GETs the status endpoint with JSON and auth headers', async () => {
+    it('GETs the status endpoint with locale and auth headers', async () => {
       const payload = {
         sourceKey: 'S',
         status: 'ready',
@@ -136,8 +143,7 @@ describe('trexsql.service request and response contract', () => {
       const result = await getCacheStatus('S')
 
       expect(fetchMock()).toHaveBeenCalledWith(`${base()}/trexsql/S/cache/status`, {
-        method: 'GET',
-        headers: JSON_AUTH_HEADERS,
+        headers: new Headers(AUTH_HEADERS),
       })
       expect(result).toEqual(payload)
     })
@@ -231,7 +237,7 @@ describe('trexsql.service request and response contract', () => {
     })
 
     it('re-checks a persistent error exactly five times before returning it', async () => {
-      fetchMock().mockResolvedValue(
+      fetchMock().mockImplementation(async () =>
         jsonResponse({ sourceKey: 'S', cacheExists: true, cacheAttached: false, activeJob: false })
       )
 
@@ -252,7 +258,7 @@ describe('trexsql.service request and response contract', () => {
 
       expect(fetchMock()).toHaveBeenCalledWith(`${base()}/trexsql/S/cache/count`, {
         method: 'POST',
-        headers: JSON_AUTH_HEADERS,
+        headers: new Headers(JSON_AUTH_HEADERS),
         body: JSON.stringify({ expression: JSON.stringify({ a: 1 }) }),
         signal: expect.any(AbortSignal),
       })
@@ -390,7 +396,7 @@ describe('trexsql.service request and response contract', () => {
   })
 
   describe('getInclusionStats', () => {
-    it('POSTs with JSON and auth headers and an abort signal', async () => {
+    it('POSTs with locale and auth headers and an abort signal', async () => {
       fetchMock().mockResolvedValue(
         jsonResponse({ entryEventCount: 1, totalPatientCount: 1, finalCount: 1, ruleCounts: [], executionTimeMs: 0 })
       )
@@ -399,7 +405,7 @@ describe('trexsql.service request and response contract', () => {
 
       expect(fetchMock()).toHaveBeenCalledWith(`${base()}/trexsql/S/cache/inclusion`, {
         method: 'POST',
-        headers: JSON_AUTH_HEADERS,
+        headers: new Headers(JSON_AUTH_HEADERS),
         body: JSON.stringify({ expression: JSON.stringify({ a: 1 }) }),
         signal: expect.any(AbortSignal),
       })
@@ -543,15 +549,34 @@ describe('trexsql.service request and response contract', () => {
     })
   })
 
+  it('keeps the replacement count cancellable after the previous request settles', async () => {
+    let finish!: (response: Response) => void
+    fetchMock().mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    fetchMock().mockImplementationOnce(async (_, init) => {
+      const signal = init!.signal!
+      return new Promise<Response>((_, reject) => {
+        signal.addEventListener('abort', () => reject(abortError()), { once: true })
+      })
+    })
+
+    const first = getPatientCount('S', {})
+    await vi.waitFor(() => expect(fetchMock()).toHaveBeenCalledTimes(1))
+    const second = getInclusionStats('S', {})
+    await vi.waitFor(() => expect(fetchMock()).toHaveBeenCalledTimes(2))
+    finish(jsonResponse({}))
+    await first
+    cancelCountRequest('S')
+    await expect(second).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
   describe('cache files', () => {
-    it('GETs the file list with JSON and auth headers', async () => {
+    it('GETs the file list with locale and auth headers', async () => {
       fetchMock().mockResolvedValue(jsonResponse({ files: [] }))
 
       await listCacheFiles()
 
       expect(fetchMock()).toHaveBeenCalledWith(`${base()}/trexsql/cache/files`, {
-        method: 'GET',
-        headers: JSON_AUTH_HEADERS,
+        headers: new Headers(AUTH_HEADERS),
       })
     })
 
@@ -561,14 +586,14 @@ describe('trexsql.service request and response contract', () => {
       await expect(listCacheFiles()).rejects.toThrow(/^Failed to list cache files: 502$/)
     })
 
-    it('DELETEs the url-encoded database code with JSON and auth headers', async () => {
-      fetchMock().mockResolvedValue({ ok: true } as Response)
+    it('DELETEs the url-encoded database code with locale and auth headers', async () => {
+      fetchMock().mockResolvedValue(new Response(null, { status: 204 }))
 
       await deleteCacheFile('a/b c')
 
       expect(fetchMock()).toHaveBeenCalledWith(`${base()}/trexsql/cache/files/a%2Fb%20c`, {
         method: 'DELETE',
-        headers: JSON_AUTH_HEADERS,
+        headers: new Headers(AUTH_HEADERS),
       })
     })
 
