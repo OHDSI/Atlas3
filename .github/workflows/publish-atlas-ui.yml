@@ -2,7 +2,7 @@ name: Publish @ohdsi/atlas-ui
 
 on:
   push:
-    branches: [develop]
+    branches: [main, develop, 'release/*']
     tags: ['v*']
   workflow_dispatch:
 
@@ -27,17 +27,17 @@ jobs:
           fi
       - run: npm ci
       - run: npm run lib:build
-      - name: Stamp prerelease version on develop
-        if: github.ref == 'refs/heads/develop'
+      - name: Stamp prerelease version for branch builds
+        if: github.ref_type == 'branch'
         run: |
           cd packages/atlas-ui
           TS=$(date +%Y%m%d%H%M%S); SHA=$(git rev-parse --short HEAD)
           npm version --no-git-tag-version "$(node -p "require('./package.json').version")-$TS-$SHA"
       - name: Publish
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.ref_type == 'branch' || startsWith(github.ref, 'refs/tags/v')
         working-directory: packages/atlas-ui
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/develop" ]; then npm publish --tag next; else npm publish; fi
+          if [ "$GITHUB_REF_TYPE" = "branch" ]; then npm publish --tag next; else npm publish; fi
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
