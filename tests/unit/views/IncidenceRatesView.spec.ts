@@ -283,6 +283,20 @@ describe('IncidenceRatesView', () => {
   })
 
   describe('Copy Action', () => {
+    it('makes one copy when the button is double clicked', async () => {
+      vi.mocked(listIncidenceRates).mockResolvedValue({ success: true, data: [mkIR(1)] })
+      wrapper = mountView()
+      await flushPromises()
+
+      const copyButton = wrapper.find('button[aria-label="Copy"]')
+      const element = copyButton.element as HTMLButtonElement
+      element.click()
+      element.click()
+      await flushPromises()
+
+      expect(copyIncidenceRate).toHaveBeenCalledTimes(1)
+    })
+
     it('copies the incidence rate and navigates to the new copy on success', async () => {
       vi.mocked(listIncidenceRates).mockResolvedValue({ success: true, data: [mkIR(1)] })
       vi.mocked(copyIncidenceRate).mockResolvedValue({ success: true, data: mkIR(99) })

@@ -45,7 +45,7 @@
       :items-per-page="itemsPerPage"
       :empty-text="t('cc.list.empty').value"
       testid="characterizations-table"
-      :can-copy-item="item => canCopy && !!item.id"
+      :can-copy-item="item => canCopy && !copying && !!item.id"
       :can-delete-item="item => entityAccess.canDelete(item.id)"
       :selected-tags="store.filters.selectedTags"
       @open="handleOpen"
@@ -108,6 +108,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useI18n } from '@/composables/useI18n'
+import { useSingleFlight } from '@/composables/useSingleFlight'
 import { useCharacterizations } from '@/composables/useCharacterizations'
 import { useCharacterizationStore } from '@/stores/characterization'
 import { usePermissions } from '@/composables/usePermissions'
@@ -210,12 +211,12 @@ function handleOpen(item: CharacterizationListItem) {
   router.push(`/characterizations/${item.id}`)
 }
 
-async function handleCopy(item: CharacterizationListItem) {
+const { run: handleCopy, pending: copying } = useSingleFlight(async (item: CharacterizationListItem) => {
   const copied = await store.copy(item.id)
   if (copied?.id) {
-    router.push(`/characterizations/${copied.id}`)
+    await router.push(`/characterizations/${copied.id}`)
   }
-}
+})
 
 function handleDeleteClick(item: CharacterizationListItem) {
   selectedCC.value = item

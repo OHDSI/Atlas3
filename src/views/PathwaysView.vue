@@ -43,7 +43,7 @@
       :items-per-page="itemsPerPage"
       :empty-text="t('pathways.list.empty').value"
       testid="pathways-table"
-      :can-copy-item="item => canCopy && !!item.id"
+      :can-copy-item="item => canCopy && !copying && !!item.id"
       :can-delete-item="item => entityAccess.canDelete(item.id)"
       :selected-tags="filters.selectedTags"
       @open="handleOpen"
@@ -116,6 +116,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePathways } from '@/composables/usePathways'
 import { useI18n } from '@/composables/useI18n'
+import { useSingleFlight } from '@/composables/useSingleFlight'
 import { usePathwayStore } from '@/stores/pathway'
 import { usePermissions } from '@/composables/usePermissions'
 import { useEntityAccessFor } from '@/composables/useEntityAccess'
@@ -215,17 +216,17 @@ function handleOpen(p: Pathway) {
   if (p.id) router.push(`/pathways/${p.id}`)
 }
 
-async function handleCopy(p: Pathway) {
+const { run: handleCopy, pending: copying } = useSingleFlight(async (p: Pathway) => {
   if (!p.id) return
   const result = await copyPathway(p.id)
   if (result.success && result.data.id) {
     feedback.value = { message: tv('views.pathways.copied'), color: 'success' }
-    router.push(`/pathways/${result.data.id}`)
+    await router.push(`/pathways/${result.data.id}`)
   } else {
     feedback.value = { message: tv('commonErrors.copyFailed'), color: 'error' }
     logger.error('PathwaysView', 'copyPathway failed', !result.success ? result.error : null)
   }
-}
+})
 
 function handleRemove(p: Pathway) {
   if (!p.id) return
