@@ -950,6 +950,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   save: [conceptSet: ConceptSet]
   apply: [conceptSet: ConceptSet]
+  'created-copy': [conceptSet: ConceptSet]
   delete: [id: number | string]
   'back-to-current': []
 }>()
@@ -1926,6 +1927,7 @@ async function onOptimizeCreate(payload: { name: string; items: ConceptSetItem[]
     notify.success(
       tv('cs.manager.optimizeCreated', { name: created.name })
     )
+    emit('created-copy', created)
   } finally {
     optimizeSaving.value = false
   }
