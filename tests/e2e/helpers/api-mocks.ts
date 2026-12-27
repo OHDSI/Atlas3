@@ -849,12 +849,12 @@ export const mockObservationPeriodReport = {
     { intervalIndex: 1825, countValue: 300 }
   ],
   cumulativeObservation: [
-    { xLengthOfObservation: 0, yPercentPersons: 100 },
-    { xLengthOfObservation: 365, yPercentPersons: 85 },
-    { xLengthOfObservation: 730, yPercentPersons: 65 },
-    { xLengthOfObservation: 1095, yPercentPersons: 40 },
-    { xLengthOfObservation: 1460, yPercentPersons: 20 },
-    { xLengthOfObservation: 1825, yPercentPersons: 8 }
+    { xLengthOfObservation: 0, yPercentPersons: 1.0 },
+    { xLengthOfObservation: 365, yPercentPersons: 0.85 },
+    { xLengthOfObservation: 730, yPercentPersons: 0.65 },
+    { xLengthOfObservation: 1095, yPercentPersons: 0.40 },
+    { xLengthOfObservation: 1460, yPercentPersons: 0.20 },
+    { xLengthOfObservation: 1825, yPercentPersons: 0.08 }
   ],
   observedByMonth: [
     { monthYear: 201001, countValue: 1200 },

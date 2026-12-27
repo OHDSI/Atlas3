@@ -1642,7 +1642,7 @@ describe('Dashboard-specific Chart Configurations', () => {
       expect(formatter(1)).toBe('100%')
     })
 
-    it('should handle multiple series with area styles', () => {
+    it('should handle multiple series without area styles', () => {
       const data = {
         categories: ['2020', '2021'],
         xValues: [2020, 2021],
@@ -1656,8 +1656,8 @@ describe('Dashboard-specific Chart Configurations', () => {
       const series = options.series as any[]
 
       expect(series).toHaveLength(2)
-      expect(series[0].areaStyle).toBeDefined()
-      expect(series[1].areaStyle).toBeDefined()
+      expect(series[0].areaStyle).toBeUndefined()
+      expect(series[1].areaStyle).toBeUndefined()
       expect(series[0].smooth).toBe(true)
     })
   })

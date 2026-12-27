@@ -1146,19 +1146,7 @@ export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): E
       lineStyle: {
         width: 2.5,
       },
-      areaStyle: {
-        color: {
-          type: 'linear',
-          x: 0,
-          y: 0,
-          x2: 0,
-          y2: 1,
-          colorStops: [
-            { offset: 0, color: CHART_COLORS[index % CHART_COLORS.length] + '50' },
-            { offset: 1, color: CHART_COLORS[index % CHART_COLORS.length] + '10' },
-          ],
-        },
-      },
+      ...singleLineTint(data.series.length),
       emphasis: {
         focus: 'series',
         itemStyle: {
@@ -1242,6 +1230,29 @@ export function dashboardObservationMonthLineOptions(data: DatasourceLineChartDa
 }
 
 /**
+ * Tint below the line of a chart that has exactly one. With several lines the
+ * tints would overlap and mix colours, so those charts stay plain.
+ */
+function singleLineTint(seriesCount: number) {
+  if (seriesCount !== 1) return {}
+  return {
+    areaStyle: {
+      color: {
+        type: 'linear' as const,
+        x: 0,
+        y: 0,
+        x2: 0,
+        y2: 1,
+        colorStops: [
+          { offset: 0, color: CHART_COLORS[0] + '50' },
+          { offset: 1, color: CHART_COLORS[0] + '10' },
+        ],
+      },
+    },
+  }
+}
+
+/**
  * Multi-Line Chart Configuration for Data Density Reports
  */
 export function multiLineChartOptions(data: UILineChartData | DatasourceMultiLineChartData): EChartsOption {
@@ -1317,6 +1328,7 @@ export function multiLineChartOptions(data: UILineChartData | DatasourceMultiLin
       lineStyle: {
         width: 2,
       },
+      ...singleLineTint(data.series.length),
       emphasis: {
         focus: 'series',
         itemStyle: {
