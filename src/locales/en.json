@@ -2710,7 +2710,9 @@
     "saveSuccess": "Version saved as current successfully",
     "saveError": "Failed to save version as current. Please try again.",
     "filterClear": "Clear filters",
-    "loadError": "Failed to load version history"
+    "loadError": "Failed to load version history",
+    "unavailable": "Version {version} could not be opened",
+    "showingCurrent": "The current version is shown instead."
   },
   "incidenceRate": {
     "editor": {
