@@ -324,24 +324,21 @@ function newDistributionStat(row: RawRow): DistributionStat {
 
 /**
  * Compute the (binary) standardised mean difference between two
- * prevalence proportions. Returns `undefined` if the denominator is
- * zero or either value is missing.
+ * prevalences given in percent (0-100), the unit WebAPI reports `pct` in.
+ * Returns `undefined` if the denominator is zero or either value is missing.
  *
  * Formula (matches Atlas 2.15):
  *   stdDiff = (p1 - p2) / sqrt(((p1*(1-p1)) + (p2*(1-p2))) / 2)
  */
 export function computeBinaryStdDiff(
-  p1: number | undefined,
-  p2: number | undefined
+  pct1: number | undefined,
+  pct2: number | undefined
 ): number | undefined {
-  if (typeof p1 !== 'number' || typeof p2 !== 'number') {
+  if (typeof pct1 !== 'number' || typeof pct2 !== 'number') {
     return undefined
   }
-  // p1, p2 may arrive as raw percentages (0-100) or as proportions (0-1).
-  // Normalise to proportions when input looks like a percentage.
-  const norm = (v: number): number => (v > 1 ? v / 100 : v)
-  const a = norm(p1)
-  const b = norm(p2)
+  const a = pct1 / 100
+  const b = pct2 / 100
   const denom = Math.sqrt((a * (1 - a) + b * (1 - b)) / 2)
   if (denom === 0 || !Number.isFinite(denom)) {
     return undefined

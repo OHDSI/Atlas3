@@ -341,22 +341,28 @@ describe('mapCharacterizationResults', () => {
 
 describe('computeBinaryStdDiff', () => {
   it('returns undefined when inputs are missing', () => {
-    expect(computeBinaryStdDiff(undefined, 0.1)).toBeUndefined()
-    expect(computeBinaryStdDiff(0.1, undefined)).toBeUndefined()
+    expect(computeBinaryStdDiff(undefined, 10)).toBeUndefined()
+    expect(computeBinaryStdDiff(10, undefined)).toBeUndefined()
   })
 
   it('returns undefined when the denominator is zero', () => {
     expect(computeBinaryStdDiff(0, 0)).toBeUndefined()
-    expect(computeBinaryStdDiff(1, 1)).toBeUndefined()
+    expect(computeBinaryStdDiff(100, 100)).toBeUndefined()
   })
 
-  it('handles input as proportions (0-1)', () => {
-    const v = computeBinaryStdDiff(0.5, 0.3)
-    const expected = (0.5 - 0.3) / Math.sqrt((0.25 + 0.21) / 2)
-    expect(v).toBeCloseTo(expected, 6)
+  it.each([
+    [0.8, 2],
+    [2, 0.8],
+    [0.4, 0.9],
+    [1, 5],
+  ])('reads prevalences of 1%% or less as percentages (%d vs %d)', (pct1, pct2) => {
+    const a = pct1 / 100
+    const b = pct2 / 100
+    const expected = (a - b) / Math.sqrt((a * (1 - a) + b * (1 - b)) / 2)
+    expect(computeBinaryStdDiff(pct1, pct2)).toBeCloseTo(expected, 12)
   })
 
-  it('handles input as percentages (0-100)', () => {
+  it('takes percentages (0-100)', () => {
     const v = computeBinaryStdDiff(50, 30)
     const expected = (0.5 - 0.3) / Math.sqrt((0.25 + 0.21) / 2)
     expect(v).toBeCloseTo(expected, 6)
