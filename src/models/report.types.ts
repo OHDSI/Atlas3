@@ -394,6 +394,8 @@ export interface BarChartData {
   categories: string[] // X-axis labels
   values: number[] // Y-axis values
   unit?: string // Unit label (e.g., "People", "Count")
+  xAxisLabel?: string
+  yAxisLabel?: string // Defaults to unit
 }
 
 export interface PieChartData {

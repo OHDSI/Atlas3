@@ -31,6 +31,7 @@
         >
           <BoxPlotChart
             :data="data.conceptsPerPerson"
+            :y-axis-label="t('dataSources.charts.distinctConcepts').value"
             :height="350"
             data-testid="concepts-per-person-chart"
           />

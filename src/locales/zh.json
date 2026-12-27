@@ -900,7 +900,6 @@
       "personsWithContinuousObservationByMonth": "每月连续观察对象",
       "people": "人数",
       "days": "天",
-      "percentOfPopulation": "人口百分比",
       "years": "年",
       "date": "日期"
     },
@@ -936,7 +935,9 @@
     },
     "charts": {
       "records": "记录",
-      "persons": "患者人数"
+      "persons": "患者人数",
+      "ageYears": "年龄（岁）",
+      "distinctConcepts": "不同概念数"
     }
   },
   "search": {

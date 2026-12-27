@@ -108,6 +108,7 @@
             <v-card-text>
               <BoxPlotChart
                 :data="data.ageAtFirstOccurrence"
+                :y-axis-label="t('dataSources.charts.ageYears').value"
                 :height="400"
                 data-testid="drilldown-ageAtFirstOccurrence"
               />
@@ -127,6 +128,7 @@
             <v-card-text>
               <BoxPlotChart
                 :data="data.lengthOfEra"
+                :y-axis-label="t('dataSources.observationPeriodReport.days').value"
                 :height="400"
                 data-testid="drilldown-lengthOfEra"
               />

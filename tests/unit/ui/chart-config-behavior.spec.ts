@@ -610,7 +610,7 @@ describe('trellisChartOptions', () => {
       min: 1,
       max: 8,
       gridIndex: 0,
-      name: 'Prevalence Per 1000 People',
+      name: 'Prevalence per 1000 Persons',
       nameLocation: 'middle',
       nameRotate: 90,
       position: 'left',

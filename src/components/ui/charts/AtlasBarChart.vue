@@ -43,12 +43,17 @@ const props = withDefaults(
     height?: number
     showExport?: boolean
     exportFilename?: string
+    /** Fallback axis titles; labels in `data` win. */
+    xAxisLabel?: string
+    yAxisLabel?: string
   }>(),
   {
     loading: false,
     height: 400,
     showExport: true,
     exportFilename: 'bar-chart',
+    xAxisLabel: undefined,
+    yAxisLabel: undefined,
   }
 )
 
@@ -66,7 +71,11 @@ const chartInstance = computed<EChartsType | null>(() => {
 
 const chartOption = computed(() => {
   if (!props.data || props.data.categories.length === 0) return {}
-  return defaultBarChartOptions(props.data)
+  return defaultBarChartOptions({
+    xAxisLabel: props.xAxisLabel,
+    yAxisLabel: props.yAxisLabel,
+    ...props.data,
+  })
 })
 
 let resizeHandler: (() => void) | null = null

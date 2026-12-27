@@ -25,11 +25,16 @@ interface Props {
   data: MultiLineChartData
   loading?: boolean
   height?: number
+  /** Fallback axis titles; labels in `data` win. */
+  xAxisLabel?: string
+  yAxisLabel?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
   loading: false,
   height: 350,
+  xAxisLabel: undefined,
+  yAxisLabel: undefined,
 })
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,7 +42,11 @@ const chartRef = ref<any>(null)
 
 const chartOption = computed(() => {
   if (!props.data || !props.data.series || props.data.series.length === 0) return {}
-  return multiLineChartOptions(props.data)
+  return multiLineChartOptions({
+    xAxisLabel: props.xAxisLabel,
+    yAxisLabel: props.yAxisLabel,
+    ...props.data,
+  })
 })
 
 let resizeHandler: (() => void) | null = null

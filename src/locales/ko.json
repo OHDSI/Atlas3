@@ -900,7 +900,6 @@
       "personsWithContinuousObservationByMonth": "월별 연속 관찰 환자 수",
       "people": "환자 수",
       "days": "일 수",
-      "percentOfPopulation": "인구 비율",
       "years": "년",
       "date": "일"
     },
@@ -936,7 +935,9 @@
     },
     "charts": {
       "records": "기록 수",
-      "persons": "환자수"
+      "persons": "환자수",
+      "ageYears": "나이(세)",
+      "distinctConcepts": "고유 컨셉 수"
     }
   },
   "search": {
