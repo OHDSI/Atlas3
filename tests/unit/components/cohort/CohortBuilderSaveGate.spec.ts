@@ -15,7 +15,7 @@
  * is not.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
@@ -214,6 +214,31 @@ describe('CohortBuilder save gate (issue #262)', () => {
     // while canSave was false. The two must now agree for a named draft.
     expect(vm.hasUnsavedChanges).toBe(true)
     expect(vm.canSave).toBe(true)
+  })
+
+  it('counts the version WebAPI keeps when a saved cohort is updated', async () => {
+    const { getCohortDefinition } = await import('@/services/cohort-definition.service')
+    const { getVersions } = await import('@/services/cohort-definition-versions.service')
+    vi.mocked(getCohortDefinition).mockResolvedValue({
+      success: true,
+      data: { id: 99, name: 'Saved cohort', expression: {} },
+    } as never)
+    vi.mocked(getVersions).mockResolvedValueOnce([])
+    const wrapper = mount(CohortBuilder, {
+      props: { id: '99' },
+      global: { plugins: [vuetify, router], stubs: childStubs },
+    })
+    await flushPromises()
+    const vm = wrapper.vm as unknown as Vm & { versionCount: number }
+    expect(vm.versionCount).toBe(0)
+
+    vi.mocked(getVersions).mockResolvedValueOnce([{ version: 1 }] as never)
+    vm.cohortName = 'Renamed cohort'
+    await wrapper.vm.$nextTick()
+    await vm.handleSave()
+    await flushPromises()
+
+    expect(vm.versionCount).toBe(1)
   })
 
   it('saves an agent request without a name under a name derived from the entry concept set', async () => {
