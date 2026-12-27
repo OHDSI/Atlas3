@@ -305,6 +305,28 @@ export function chartRootTextStyle(): { textStyle: { color: string } } | Record<
 }
 
 /**
+ * Tooltip shared by the bar chart and the histogram, so that both read the same.
+ */
+function barTooltipHtml(category: string, seriesName: string, value: number, axisLabel?: string): string {
+  const heading = axisLabel ? `${axisLabel}: ${category}` : category
+  return `<strong>${escapeHtml(heading)}</strong><br/>${escapeHtml(seriesName)}: ${formatSINumber(value)}`
+}
+
+/**
+ * Pointer shared by the bar chart and the histogram: a line through the middle
+ * of the bar the tooltip describes. ECharts' 'shadow' pointer is not an option
+ * for the histogram, as it shrinks to 1px for custom series on a value axis.
+ */
+const BAR_AXIS_POINTER = { type: 'line' as const, snap: true }
+
+/** Highlight of the hovered bar, shared by the bar chart and the histogram. */
+const BAR_EMPHASIS_STYLE = {
+  shadowBlur: 10,
+  shadowOffsetX: 0,
+  shadowColor: 'rgba(0, 0, 0, 0.5)',
+}
+
+/**
  * Default bar chart configuration
  */
 export function defaultBarChartOptions(data: BarChartData): EChartsOption {
@@ -313,15 +335,16 @@ export function defaultBarChartOptions(data: BarChartData): EChartsOption {
     ...chartRootTextStyle(),
     tooltip: {
       trigger: 'axis',
-      axisPointer: {
-        type: 'shadow',
-      },
+      axisPointer: BAR_AXIS_POINTER,
       formatter: (params: unknown) => {
         const paramsArray = Array.isArray(params) ? params : [params]
         const param = paramsArray[0] as { name: string; seriesName: string; value: number }
-        const value = formatSINumber(param.value)
-        const unit = data.unit ? ` ${data.unit}` : ''
-        return `${escapeHtml(String(param.name ?? ''))}<br/>${escapeHtml(String(param.seriesName ?? ''))}: <strong>${value}${escapeHtml(unit)}</strong>`
+        return barTooltipHtml(
+          String(param.name ?? ''),
+          String(param.seriesName ?? ''),
+          param.value,
+          data.xAxisLabel
+        )
       },
     },
     grid: {
@@ -379,11 +402,7 @@ export function defaultBarChartOptions(data: BarChartData): EChartsOption {
           color: CHART_COLORS[0],
         },
         emphasis: {
-          itemStyle: {
-            shadowBlur: 10,
-            shadowOffsetX: 0,
-            shadowColor: 'rgba(0, 0, 0, 0.5)',
-          },
+          itemStyle: BAR_EMPHASIS_STYLE,
         },
       },
     ],
@@ -888,6 +907,7 @@ type LocalRenderItemAPI = {
 const ENCODE_X_START = 0
 const ENCODE_X_END = 1
 const ENCODE_Y_VALUE = 2
+const ENCODE_X_MID = 3
 
 // Fraction of each bin's width left empty as the gap between bars, matching the
 // category gap a normal ECharts bar chart leaves between columns.
@@ -1002,18 +1022,26 @@ export function dashboardAgeBarOptions(data: DatasourceHistogramChartData): ECha
   return {
     ...chartRootTextStyle(),
     tooltip: {
-      trigger: 'item',
+      trigger: 'axis',
+      axisPointer: BAR_AXIS_POINTER,
       formatter: (params: unknown) => {
-        const param = params as { data?: [number, number, number] }
-        const point = param.data
+        // Axis tooltips receive one entry per series; the histogram has one.
+        const param = (Array.isArray(params) ? params[0] : params) as
+          | { data?: [number, number, number, number] }
+          | undefined
+        const point = param?.data
         if (!point) {
           return ''
         }
 
         const [xStart, xEnd, yValue] = point
-        const value = formatSINumber(yValue)
         const label = intervalSize === 1 ? fmtBin(xStart) : `${fmtBin(xStart)} - ${fmtBin(xEnd)}`
-        return `<strong>${escapeHtml(String(axisLabel))}: ${escapeHtml(label)}</strong><br/>${escapeHtml(data.seriesName || data.unit || chartLabel('columns.count'))}: ${value}`
+        return barTooltipHtml(
+          label,
+          data.seriesName || data.unit || chartLabel('columns.count'),
+          yValue,
+          axisLabel
+        )
       },
     },
     grid: {
@@ -1050,11 +1078,19 @@ export function dashboardAgeBarOptions(data: DatasourceHistogramChartData): ECha
         name: data.seriesName || data.unit || chartLabel('columns.count'),
         type: 'custom',
         encode: {
-          x: [ENCODE_X_START, ENCODE_X_END],
+          // The axis tooltip picks the point nearest to the first x dimension.
+          // Using the middle of the bin instead of its start keeps the right
+          // half of a bar from selecting the next bin.
+          x: [ENCODE_X_MID, ENCODE_X_START, ENCODE_X_END],
           y: ENCODE_Y_VALUE,
           tooltip: [ENCODE_X_START, ENCODE_X_END, ENCODE_Y_VALUE],
         },
-        data: binStarts.map((xStart, binIndex) => [xStart, xStart + intervalSize, yValues[binIndex]]),
+        data: binStarts.map((xStart, binIndex) => [
+          xStart,
+          xStart + intervalSize,
+          yValues[binIndex],
+          xStart + intervalSize / 2,
+        ]),
         renderItem: (_params: unknown, api: LocalRenderItemAPI) => {
           const xStart = Number(api.value(ENCODE_X_START))
           const xEnd = Number(api.value(ENCODE_X_END))
@@ -1079,14 +1115,12 @@ export function dashboardAgeBarOptions(data: DatasourceHistogramChartData): ECha
             style: {
               fill: CHART_COLORS[0],
             },
+            // ECharts ignores the series-level emphasis.itemStyle for shapes
+            // drawn by renderItem, so the highlight has to be set here.
+            emphasis: {
+              style: BAR_EMPHASIS_STYLE,
+            },
           }
-        },
-        emphasis: {
-          itemStyle: {
-            shadowBlur: 10,
-            shadowOffsetX: 0,
-            shadowColor: 'rgba(0, 0, 0, 0.3)',
-          },
         },
       },
     ],

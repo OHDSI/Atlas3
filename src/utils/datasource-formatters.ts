@@ -589,6 +589,8 @@ export function transformObservationPeriodReport(
           i => i.intervalIndex?.toString() || ''
         ),
         values: raw.personsWithContinuousObservationsByYear.map(i => i.countValue || 0),
+        unit: tv('columns.personCount'),
+        xAxisLabel: tv('components.charts.year'),
       }
     : undefined
 

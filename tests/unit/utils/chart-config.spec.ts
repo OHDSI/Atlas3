@@ -688,9 +688,9 @@ describe('chart-config', () => {
       const series = options.series as ChartSeriesItem[]
 
       expect(series[0].data).toEqual([
-        [10, 15, 10],
-        [15, 20, 20],
-        [20, 25, 30],
+        [10, 15, 10, 12.5],
+        [15, 20, 20, 17.5],
+        [20, 25, 30, 22.5],
       ])
     })
 

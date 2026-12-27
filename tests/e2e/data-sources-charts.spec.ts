@@ -91,6 +91,25 @@ test.describe('DataSources Chart-Parity Reports', () => {
     }
   })
 
+  test('Histogram tooltip follows the cursor anywhere in the plot area', async ({ page }) => {
+    await goToReport(page, 'observationPeriod')
+
+    const chart = page.getByTestId('age-at-first-chart')
+    const canvas = chart.locator('canvas').first()
+    await canvas.scrollIntoViewIfNeeded()
+    const box = (await canvas.boundingBox())!
+
+    // Just below the top of the plot, where only the tallest bar could reach.
+    const labels = new Set<string>()
+    for (const fraction of [0.2, 0.35, 0.5, 0.65, 0.8, 0.9]) {
+      await page.mouse.move(box.x + box.width * fraction, box.y + box.height * 0.12)
+      const tooltip = chart.getByText(/^Age: /)
+      await expect(tooltip).toBeVisible()
+      labels.add(await tooltip.innerText())
+    }
+    expect(labels.size).toBeGreaterThan(1)
+  })
+
   test('Death report renders prevalence-by-gender-age-year trellis chart', async ({ page }) => {
     await goToReport(page, 'death')
 

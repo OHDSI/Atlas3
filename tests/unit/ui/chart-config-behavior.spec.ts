@@ -184,13 +184,13 @@ describe('defaultBarChartOptions', () => {
     expect(rotate(15)).toBe(45)
   })
 
-  it('formats the tooltip with SI value and unit for single or array params', () => {
+  it('formats the tooltip with a bold category and SI value for single or array params', () => {
     const opts = asOpts(defaultBarChartOptions({ categories: ['Jan'], values: [1500], unit: 'People' }))
     const param = { name: 'Jan', seriesName: 'People', value: 1500 }
-    expect(opts.tooltip.formatter([param])).toBe('Jan<br/>People: <strong>1.5k People</strong>')
-    expect(opts.tooltip.formatter(param)).toBe('Jan<br/>People: <strong>1.5k People</strong>')
+    expect(opts.tooltip.formatter([param])).toBe('<strong>Jan</strong><br/>People: 1.5k')
+    expect(opts.tooltip.formatter(param)).toBe('<strong>Jan</strong><br/>People: 1.5k')
     const noUnit = asOpts(defaultBarChartOptions({ categories: ['Jan'], values: [2] }))
-    expect(noUnit.tooltip.formatter(param)).toBe('Jan<br/>People: <strong>1.5k</strong>')
+    expect(noUnit.tooltip.formatter(param)).toBe('<strong>Jan</strong><br/>People: 1.5k')
   })
 
   it('uses a category x-axis, a value y-axis and an axis tooltip', () => {
@@ -198,6 +198,34 @@ describe('defaultBarChartOptions', () => {
     expect(opts.xAxis.type).toBe('category')
     expect(opts.yAxis.type).toBe('value')
     expect(opts.tooltip.trigger).toBe('axis')
+  })
+})
+
+describe('bar chart and histogram tooltips', () => {
+  it('describe the same bar identically', () => {
+    const bar = asOpts(
+      defaultBarChartOptions({ categories: ['1950'], values: [1500], unit: 'Person Count', xAxisLabel: 'Year' })
+    )
+    const histogram = asOpts(
+      dashboardAgeBarOptions({
+        intervalSize: 1,
+        offset: 1950,
+        bins: [{ intervalIndex: 0, countValue: 1500 }],
+        seriesName: 'Person Count',
+        xAxisLabel: 'Year',
+      })
+    )
+    const barHtml = bar.tooltip.formatter([{ name: '1950', seriesName: 'Person Count', value: 1500 }])
+    expect(barHtml).toBe('<strong>Year: 1950</strong><br/>Person Count: 1.5k')
+    expect(histogram.tooltip.formatter([{ data: [1950, 1951, 1500, 1950.5] }])).toBe(barHtml)
+    expect({ ...bar.tooltip, formatter: null }).toEqual({ ...histogram.tooltip, formatter: null })
+  })
+
+  it('escapes the axis label, category and series name', () => {
+    const opts = asOpts(defaultBarChartOptions({ categories: [], values: [], xAxisLabel: '<i>' }))
+    expect(opts.tooltip.formatter([{ name: '<b>', seriesName: '<u>', value: 1 }])).toBe(
+      '<strong>&lt;i&gt;: &lt;b&gt;</strong><br/>&lt;u&gt;: 1'
+    )
   })
 })
 
@@ -381,7 +409,7 @@ describe('dashboardAgeBarOptions', () => {
         ],
       })
     )
-    expect(opts.series[0].data).toEqual([[0, 10, 5]])
+    expect(opts.series[0].data).toEqual([[0, 10, 5, 5]])
   })
 
   it('spans the x-axis from the first bin start to the last bin end', () => {
@@ -420,7 +448,11 @@ describe('dashboardAgeBarOptions', () => {
     expect(ranged.tooltip.formatter({ data: [10, 20, 1500] })).toBe(
       '<strong>Age: 10 - 20</strong><br/>Count: 1.5k'
     )
+    expect(ranged.tooltip.formatter([{ data: [10, 20, 1500, 15] }])).toBe(
+      '<strong>Age: 10 - 20</strong><br/>Count: 1.5k'
+    )
     expect(ranged.tooltip.formatter({})).toBe('')
+    expect(ranged.tooltip.formatter([])).toBe('')
     const single = asOpts(dashboardAgeBarOptions({ intervalSize: 1, offset: 0, bins, xAxisLabel: 'Days' }))
     expect(single.tooltip.formatter({ data: [2.5, 3.5, 4] })).toBe('<strong>Days: 2.5</strong><br/>Count: 4')
   })

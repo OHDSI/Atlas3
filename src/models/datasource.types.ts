@@ -246,7 +246,12 @@ export interface ObservationPeriodReport {
   ageByGender?: BoxPlotData[]
   durationByGender?: BoxPlotData[]
   durationByAgeDecile?: BoxPlotData[]
-  personsWithContinuousObsByYear?: { categories: string[]; values: number[] }
+  personsWithContinuousObsByYear?: {
+    categories: string[]
+    values: number[]
+    unit?: string
+    xAxisLabel?: string
+  }
   observationPeriodsPerPerson?: PieChartData[]
 }
 
