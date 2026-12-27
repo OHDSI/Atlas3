@@ -349,6 +349,7 @@
 import { ref, computed, onMounted, watch, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from '@/composables/useI18n'
+import { isNameTooLong, withNameSuffix } from '@/utils/asset-name'
 import { toggleTagFilter } from '@/utils/asset-tags'
 import { useCohorts } from '@/composables/useCohorts'
 import { usePagination } from '@/composables/usePagination'
@@ -548,6 +549,10 @@ const canImport = computed(() => {
 
 async function confirmImport() {
   importError.value = null
+  if (isNameTooLong(importName.value.trim())) {
+    importError.value = t('commonErrors.lengthValidation').value
+    return
+  }
   let parsed: unknown
   try {
     parsed = JSON.parse(importJson.value)
@@ -605,14 +610,14 @@ async function confirmImport() {
  */
 function buildCopyName(sourceName: string): string {
   const existingNames = new Set(cohorts.value.map(c => c.name))
-  const base = `${sourceName} (copy)`
+  const base = withNameSuffix(sourceName, ' (copy)')
   if (!existingNames.has(base)) return base
 
   let n = 2
-  while (existingNames.has(`${sourceName} (copy ${n})`)) {
+  while (existingNames.has(withNameSuffix(sourceName, ` (copy ${n})`))) {
     n += 1
   }
-  return `${sourceName} (copy ${n})`
+  return withNameSuffix(sourceName, ` (copy ${n})`)
 }
 
 /**

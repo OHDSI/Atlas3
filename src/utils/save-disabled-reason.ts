@@ -12,6 +12,7 @@ export interface SaveGate {
   /** An unsaved asset is gated on create permission, a saved one on write access. */
   isNew: boolean
   hasName: boolean
+  nameTooLong?: boolean
   hasPermission: boolean
   isPreviewing?: boolean
   hasValidationErrors?: boolean
@@ -45,6 +46,10 @@ export function resolveSaveDisabledReason(gate: SaveGate): string {
 
   if (!gate.hasName) {
     return t('const.disabledReason.needsName', { entity })
+  }
+
+  if (gate.nameTooLong) {
+    return t('commonErrors.lengthValidation')
   }
 
   if (gate.hasValidationErrors) {

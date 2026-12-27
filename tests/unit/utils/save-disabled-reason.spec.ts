@@ -53,6 +53,11 @@ describe('resolveSaveDisabledReason (#300)', () => {
     expect(reason).toContain('concept set')
   })
 
+  it('states the length limit when the name is too long', () => {
+    const reason = resolveSaveDisabledReason({ ...base, nameTooLong: true })
+    expect(reason).toBe(tr('commonErrors.lengthValidation'))
+  })
+
   it('asks for a name when one is missing', () => {
     const reason = resolveSaveDisabledReason({ ...base, hasName: false })
     expect(reason).toBe(tr('const.disabledReason.needsName', { entity: 'characterization' }))
