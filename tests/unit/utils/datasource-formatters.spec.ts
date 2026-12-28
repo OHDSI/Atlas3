@@ -408,7 +408,9 @@ describe('Data Source Formatters', () => {
       const result = transformObservationPeriodReport(raw)
       expect(result.personsWithContinuousObsByYear).toEqual({
         categories: ['2005', '2006', '2007'],
-        values: [1000, 1500, 2000]
+        values: [1000, 1500, 2000],
+        unit: 'Person Count',
+        xAxisLabel: 'Year'
       })
     })
 
