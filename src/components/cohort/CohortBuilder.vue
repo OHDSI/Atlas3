@@ -749,27 +749,26 @@ const versionsConfig = computed<VersionsConfig>(() => {
 // Version count for badge display
 const versionCount = ref(0)
 
+async function loadVersionCount(id: number | null): Promise<void> {
+  if (!id) {
+    versionCount.value = 0
+    return
+  }
+  try {
+    logger.debug('CohortBuilder', 'Fetching versions for cohort ID', id)
+    const versions = await cohortDefinitionVersionsService.getVersions(id)
+    if (cohortId.value !== id) return
+    versionCount.value = versions.length
+    logger.debug('CohortBuilder', 'Version count set to', versionCount.value)
+  } catch (err) {
+    if (cohortId.value !== id) return
+    logger.error('CohortBuilder', 'Failed to load version count', err)
+    versionCount.value = 0
+  }
+}
+
 // Load version count when cohort is loaded
-watch(
-  cohortId,
-  async id => {
-    if (id) {
-      try {
-        logger.debug('CohortBuilder', 'Fetching versions for cohort ID', id)
-        const versions = await cohortDefinitionVersionsService.getVersions(id)
-        logger.debug('CohortBuilder', 'Retrieved versions', versions)
-        versionCount.value = versions.length
-        logger.debug('CohortBuilder', 'Version count set to', versionCount.value)
-      } catch (err) {
-        logger.error('CohortBuilder', 'Failed to load version count', err)
-        versionCount.value = 0
-      }
-    } else {
-      versionCount.value = 0
-    }
-  },
-  { immediate: true }
-)
+watch(cohortId, loadVersionCount, { immediate: true })
 
 // The host bridge asks the mounted editor to run its full WebAPI save flow.
 // Always answer the signal — handleSave no-ops when nothing is savable — so the
@@ -1365,6 +1364,9 @@ async function handleSave(): Promise<{ id?: number; name?: string; error?: strin
 
     successMessage.value = tv('components.cohortBuilder.saveSuccess')
     showSuccess.value = true
+
+    // Updating a cohort makes WebAPI keep the previous design as a version.
+    if (cohortId.value === savedId) void loadVersionCount(savedId)
 
     // Adopt the new id in the route. `cohortId` is derived from props.id, so a
     // cohort saved from /cohorts/new stayed id-less in the editor: the
