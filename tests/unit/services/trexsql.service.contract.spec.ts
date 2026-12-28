@@ -89,6 +89,16 @@ describe('trexsql.service request and response contract', () => {
       expect(result).toEqual({ message: 'ok', estimatedTimeSeconds: 5 })
     })
 
+    it('sends the sample rate for a sampled build', async () => {
+      fetchMock().mockResolvedValue(jsonResponse({ message: 'ok' }))
+
+      await buildCache('S', 'cdm', { sampleRate: 0.05 })
+
+      expect(fetchMock().mock.calls[0]?.[1]?.body).toBe(
+        JSON.stringify({ schemaName: 'cdm', sampleRate: 0.05 })
+      )
+    })
+
     it('omits the Authorization header when there is no token', async () => {
       vi.mocked(useAuthStore).mockReturnValueOnce({ token: null } as unknown as ReturnType<typeof useAuthStore>)
       fetchMock().mockResolvedValue(jsonResponse({ message: 'ok' }))

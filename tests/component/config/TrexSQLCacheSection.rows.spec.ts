@@ -73,6 +73,22 @@ const stubs = {
     props: ['modelValue', 'title', 'maxWidth'],
     template: '<div class="dialog" v-if="modelValue"><slot /><slot name="actions" /></div>',
   },
+  AtlasRadioGroup: {
+    props: ['modelValue', 'label'],
+    emits: ['update:modelValue'],
+    template:
+      '<div class="radio-group" :data-value="modelValue"><button class="pick-full" @click="$emit(\'update:modelValue\', \'full\')" /><button class="pick-sample" @click="$emit(\'update:modelValue\', \'sample\')" /><slot /></div>',
+  },
+  AtlasRadio: {
+    props: ['value', 'label'],
+    template: '<span class="radio">{{ label }}</span>',
+  },
+  AtlasTextField: {
+    props: ['modelValue', 'label', 'hint', 'error', 'type'],
+    emits: ['update:modelValue'],
+    template:
+      '<div class="text-field"><input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" /><span class="field-error">{{ error }}</span></div>',
+  },
   AtlasSnackbar: {
     props: ['modelValue', 'severity', 'text'],
     template:
@@ -120,6 +136,13 @@ function statusesByKey(map: Record<string, ReturnType<typeof status>>) {
     if (!s) throw new Error(`no status for ${key}`)
     return s
   })
+}
+
+// Build and Update open a dialog; confirming it with the default (full copy)
+// starts the build.
+async function startBuild(wrapper: VueWrapper, key: string) {
+  await wrapper.get(`[data-testid="cache-update-${key}"]`).trigger('click')
+  await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
 }
 
 const mounted: VueWrapper[] = []
@@ -404,10 +427,64 @@ describe('TrexSQLCacheSection building', () => {
     statusesByKey({ S: status('S') })
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await startBuild(wrapper, 'S')
     await flushPromises()
 
     expect(buildCache).toHaveBeenCalledWith('S', 'cdm_schema')
+  })
+
+  it('builds a patient sample with the chosen share', async () => {
+    listDataSources.mockResolvedValue([source('S', 'Src', daimons)])
+    statusesByKey({ S: status('S') })
+
+    const wrapper = await mountSection()
+    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await wrapper.get('.pick-sample').trigger('click')
+    await wrapper.get('[data-testid="cache-build-sample-percent"] input').setValue('5')
+    await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
+    await flushPromises()
+
+    expect(buildCache).toHaveBeenCalledWith('S', 'cdm_schema', { sampleRate: 0.05 })
+  })
+
+  it.each(['0', '100', '', 'abc'])('refuses a sample share of %j', async value => {
+    listDataSources.mockResolvedValue([source('S', 'Src', daimons)])
+    statusesByKey({ S: status('S') })
+
+    const wrapper = await mountSection()
+    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await wrapper.get('.pick-sample').trigger('click')
+    await wrapper.get('[data-testid="cache-build-sample-percent"] input').setValue(value)
+
+    expect(wrapper.get('.field-error').text()).toBe('Enter a number from 0.1 to 99.9')
+    expect(wrapper.get('[data-testid="cache-build-confirm"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('does not build when the dialog is cancelled', async () => {
+    listDataSources.mockResolvedValue([source('S', 'Src', daimons)])
+    statusesByKey({ S: status('S') })
+
+    const wrapper = await mountSection()
+    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await wrapper.get('[data-testid="cache-build-cancel"]').trigger('click')
+    await flushPromises()
+
+    expect(buildCache).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="cache-build-confirm"]').exists()).toBe(false)
+  })
+
+  it('opens the dialog on a full copy again after a sampled build', async () => {
+    listDataSources.mockResolvedValue([source('S', 'Src', daimons)])
+    statusesByKey({ S: status('S') })
+
+    const wrapper = await mountSection()
+    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await wrapper.get('.pick-sample').trigger('click')
+    await wrapper.get('[data-testid="cache-build-cancel"]').trigger('click')
+    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+
+    expect(wrapper.get('.radio-group').attributes('data-value')).toBe('full')
+    expect(wrapper.find('[data-testid="cache-build-sample-percent"]').exists()).toBe(false)
   })
 
   it('builds without a schema when the source has no CDM daimon', async () => {
@@ -417,7 +494,7 @@ describe('TrexSQLCacheSection building', () => {
     statusesByKey({ S: status('S') })
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await startBuild(wrapper, 'S')
     await flushPromises()
 
     expect(buildCache).toHaveBeenCalledWith('S', undefined)
@@ -432,7 +509,7 @@ describe('TrexSQLCacheSection building', () => {
     })
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-B"]').trigger('click')
+    await startBuild(wrapper, 'B')
     await flushPromises()
 
     expect(statusOf(wrapper, 'B').label).toBe('Building')
@@ -448,7 +525,7 @@ describe('TrexSQLCacheSection building', () => {
     listDataSources.mockResolvedValue([source('S', 'Src')])
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await startBuild(wrapper, 'S')
     await flushPromises()
 
     expect(statusOf(wrapper, 'S').label).toBe('Building')
@@ -461,7 +538,7 @@ describe('TrexSQLCacheSection building', () => {
     statusesByKey({ A: status('A'), B: status('B') })
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-B"]').trigger('click')
+    await startBuild(wrapper, 'B')
     await flushPromises()
 
     getCacheStatus.mockResolvedValueOnce(status('B', { status: 'ready', totalPatientCount: 500 }))
@@ -480,7 +557,7 @@ describe('TrexSQLCacheSection building', () => {
     statusesByKey({ S: status('S') })
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await startBuild(wrapper, 'S')
     await flushPromises()
     getCacheStatus.mockReset()
     getCacheStatus
@@ -507,7 +584,7 @@ describe('TrexSQLCacheSection building', () => {
     statusesByKey({ S: status('S') })
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await startBuild(wrapper, 'S')
     await flushPromises()
     getCacheStatus.mockReset().mockResolvedValue(status('S', { status: 'building' }))
 
@@ -522,7 +599,7 @@ describe('TrexSQLCacheSection building', () => {
     statusesByKey({ S: status('S') })
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-S"]').trigger('click')
+    await startBuild(wrapper, 'S')
     await flushPromises()
     getCacheStatus.mockResolvedValueOnce(status('S', { status: 'stale' }))
     await vi.advanceTimersByTimeAsync(2000)
@@ -538,7 +615,7 @@ describe('TrexSQLCacheSection building', () => {
     statusesByKey({ A: status('A'), B: status('B') })
 
     const wrapper = await mountSection()
-    await wrapper.get('[data-testid="cache-update-B"]').trigger('click')
+    await startBuild(wrapper, 'B')
     await flushPromises()
     expect(wrapper.get('[data-testid="cache-update-A"]').attributes('disabled')).toBeDefined()
 
