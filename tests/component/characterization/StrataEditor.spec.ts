@@ -5,13 +5,14 @@
  * forwards CriteriaGroup updates back to the model.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { defineComponent, h } from 'vue'
+import { defineComponent, h, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 
+import { CONCEPT_SET_EDITOR_SUPPRESSED } from '@/components/characterization/concept-set-editor-suppression'
 import StrataEditor from '@/components/characterization/StrataEditor.vue'
 import { useCriteriaSelection } from '@/composables/useCriteriaSelection'
 import type { Stratum } from '@/models/characterization.types'
@@ -35,6 +36,7 @@ function mountEditor(
   initial: Stratum[] = [],
   strataConceptSets: ConceptSet[] = [],
   stubOverrides: Record<string, unknown> = {},
+  provide: Record<symbol, unknown> = {},
 ) {
   return mount(StrataEditor, {
     props: {
@@ -46,6 +48,7 @@ function mountEditor(
     },
     global: {
       plugins: [vuetify],
+      provide,
       stubs: {
         CriteriaGroup: {
           name: 'CriteriaGroup',
@@ -53,9 +56,9 @@ function mountEditor(
           template:
             '<button data-testid="criteria-group-mutate" @click="group.Type = \'MUTATED\'; group.CriteriaList = [{ Type: \'ATOMIC\', ConceptSets: [], Codesets: [], ExitCriteria: null, InclusionRules: [] }]">mutate</button>',
         },
-        VNavigationDrawer: {
-          name: 'VNavigationDrawer',
-          props: ['modelValue', 'location', 'temporary', 'width', 'scrim'],
+        AtlasSideSheet: {
+          name: 'AtlasSideSheet',
+          props: ['modelValue', 'ariaLabel'],
           template: '<div><slot /></div>',
         },
         AtlasDialog: {
@@ -76,6 +79,31 @@ describe('StrataEditor', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
+  })
+
+  it('copies the selected repository set into the stratum and assigns the new local id', async () => {
+    const existing = { id: 1, name: 'Existing', expression: { items: [] } }
+    wrapper = mountEditor([{ id: 'a', name: '', criteria: {} }], [existing])
+    await wrapper.get('[data-testid="strata-editor-edit-criteria-0"]').trigger('click')
+    const targetRef = ref<number>()
+    const group = wrapper.getComponent({ name: 'CriteriaGroup' })
+    const picker = wrapper.getComponent({ name: 'ConceptSetSelectionDialog' })
+    group.vm.$emit('select-concept-set', { targetRef })
+    await flushPromises()
+    expect(picker.props('modelValue')).toBe(true)
+    picker.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(picker.props('modelValue')).toBe(false)
+    expect(targetRef.value).toBeUndefined()
+    group.vm.$emit('select-concept-set', { targetRef })
+    picker.vm.$emit('concept-set-selected', {
+      id: 92, name: 'Imported', items: [{ concept: { CONCEPT_ID: 123, CONCEPT_NAME: 'Condition' } }],
+    })
+    await flushPromises()
+    expect(targetRef.value).toBe(2)
+    expect(wrapper.emitted('update:strataConceptSets')?.[0][0]).toMatchObject([
+      existing, { id: 2, name: 'Imported' },
+    ])
   })
 
   it('renders empty placeholder when no strata are provided', () => {
@@ -126,7 +154,7 @@ describe('StrataEditor', () => {
     wrapper = mountEditor(initial)
 
     await wrapper.findComponent({ name: 'AtlasSwitch' }).vm.$emit('update:modelValue', true)
-    ;(wrapper.vm as any).$.setupState.updateName(0, 'Renamed')
+    await wrapper.get('[data-testid="strata-editor-name-0"] input').setValue('Renamed')
 
     expect(wrapper.emitted('update:strataOnly')).toEqual([[true]])
     expect(wrapper.emitted('update:modelValue')).toContainEqual([
@@ -139,12 +167,12 @@ describe('StrataEditor', () => {
     const setupState = (wrapper.vm as any).$.setupState
 
     setupState.handleConceptSetApplied({ name: 'New set', items: [] })
-    setupState.handleConceptSetApplied({ id: 0, name: 'Updated set', items: [] })
+    setupState.handleConceptSetApplied({ id: 1, name: 'Updated set', items: [] })
 
     const emitted = wrapper.emitted('update:strataConceptSets')
     expect(emitted).toHaveLength(2)
-    expect((emitted![0]![0] as any[])[0]).toMatchObject({ id: 0 })
-    expect((emitted![1]![0] as any[])[0]).toMatchObject({ id: 0, name: 'Updated set' })
+    expect((emitted![0]![0] as any[])[0]).toMatchObject({ id: 1 })
+    expect((emitted![1]![0] as any[])[0]).toMatchObject({ id: 1, name: 'Updated set' })
   })
 
   it('validates subgroup names and summarizes criteria counts', () => {
@@ -189,6 +217,21 @@ describe('StrataEditor', () => {
 
     setupState.handleCriteriaEditConceptSet({ targetRef: { value: 9 } })
     expect(setupState.conceptSetsStore.currentSet).toMatchObject({ id: 9, name: 'Existing' })
+  })
+
+  it('does not render its concept set editor while suppressed', async () => {
+    const suppressed = ref(true)
+    wrapper = mountEditor([], [], { ConceptSetEditor: { name: 'ConceptSetEditor', template: '<div />' } }, {
+      [CONCEPT_SET_EDITOR_SUPPRESSED]: suppressed,
+    })
+    const setupState = (wrapper.vm as any).$.setupState
+    setupState.conceptSetsStore.editorOpen = true
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent({ name: 'ConceptSetEditor' }).exists()).toBe(false)
+
+    suppressed.value = false
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findComponent({ name: 'ConceptSetEditor' }).exists()).toBe(true)
   })
 
   it('applies edited criteria when Apply is clicked', async () => {
@@ -267,6 +310,14 @@ describe('StrataEditor', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     expect(wrapper.get('[data-testid="strata-editor-discard-criteria"]').exists()).toBe(true)
 
+    await wrapper.get('[data-testid="strata-editor-keep-editing"]').trigger('click')
+    const discard = wrapper.getComponent({ name: 'AtlasDialog' })
+    expect(discard.props('modelValue')).toBe(false)
+    await wrapper.get('[data-testid="strata-editor-cancel-criteria"]').trigger('click')
+    discard.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(discard.props('modelValue')).toBe(false)
+    await wrapper.get('[data-testid="strata-editor-cancel-criteria"]').trigger('click')
     await wrapper.get('[data-testid="strata-editor-discard-criteria"]').trigger('click')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     expect(initial[0]!.criteria).toMatchObject({ Type: 'ALL', CriteriaList: [] })
@@ -298,6 +349,10 @@ describe('StrataEditor', () => {
     const dialog = wrapper.findComponent({ name: 'ConceptSearchDialog' })
     expect(dialog.props('modelValue')).toBe(true)
     expect(dialog.props('domainFilter')).toBe('Gender')
+    dialog.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
+    await wrapper.get('[data-testid="criteria-group-request-concepts"]').trigger('click')
 
     dialog.vm.$emit('concepts-selected', [{ conceptId: 8507, conceptName: 'MALE' }])
     await flushPromises()

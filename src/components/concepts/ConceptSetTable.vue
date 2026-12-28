@@ -79,7 +79,7 @@
     >
       <AtlasDataTable
         v-model:sort-by="sortBy"
-        :headers="headers"
+        :headers="visibleHeaders"
         :items="filteredItems"
         :loading="loading"
         :items-per-page="50"
@@ -114,10 +114,40 @@
           </template>
         </template>
 
+        <template
+          v-for="flag in FLAG_KEYS"
+          :key="flag"
+          #[`header.${flag}`]="{ column }"
+        >
+          <AtlasTooltip
+            :text="flagHelp[flag]"
+            location="top"
+            max-width="320"
+          >
+            <template #activator="{ props: tooltipProps }">
+              <span
+                v-bind="tooltipProps"
+                class="concept-set-table__flag-header"
+                :aria-label="`${column.title}: ${flagHelp[flag]}`"
+                tabindex="0"
+                :data-testid="`flag-header-${flag}`"
+              >
+                {{ column.title }}
+                <AtlasIcon
+                  size="x-small"
+                  icon="mdi-help-circle-outline"
+                  aria-hidden="true"
+                />
+              </span>
+            </template>
+          </AtlasTooltip>
+        </template>
+
         <!-- Descendants Toggle -->
         <template #item.includeDescendants="{ item }">
           <AtlasCheckbox
             :model-value="item.includeDescendants"
+            :disabled="readonly"
             hide-details
             @update:model-value="onToggleDescendants(item)"
           />
@@ -127,6 +157,7 @@
         <template #item.includeMapped="{ item }">
           <AtlasCheckbox
             :model-value="item.includeMapped"
+            :disabled="readonly"
             hide-details
             @update:model-value="onToggleMapped(item)"
           />
@@ -136,6 +167,7 @@
         <template #item.isExcluded="{ item }">
           <AtlasCheckbox
             :model-value="item.isExcluded"
+            :disabled="readonly"
             hide-details
             color="error"
             @update:model-value="onToggleExclude(item)"
@@ -185,7 +217,7 @@
         <!-- Validity Badge -->
         <template #item.invalidReason="{ item }">
           <AtlasChip
-            v-if="item.invalidReason"
+            v-if="isInvalidConcept(item.invalidReason)"
             tone="danger"
             size="xs"
             variant="tonal"
@@ -256,12 +288,13 @@
 import { ref, computed, getCurrentInstance } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { isConceptMissing, type ConceptSetItem } from '@/models/concept-set.types'
-import { AtlasButton, AtlasCard, AtlasCheckbox, AtlasChip, AtlasDataTable, AtlasIcon, AtlasIconButton, AtlasSkeleton, AtlasSpacer } from '@/components/ui'
+import { AtlasButton, AtlasCard, AtlasCheckbox, AtlasChip, AtlasDataTable, AtlasIcon, AtlasIconButton, AtlasSkeleton, AtlasSpacer, AtlasTooltip } from '@/components/ui'
 import { getDomainColor } from '@/utils/domain-colors'
+import { isInvalidConcept } from '@/utils/api-mappers'
 import { useWebAPIStore } from '@/stores/webapi'
 import { useThemeStore } from '@/stores/theme'
 import { useConceptDetailDrawerStore } from '@/stores/concept-detail-drawer'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 
 const { t } = useI18n()
 const webapiStore = useWebAPIStore()
@@ -273,6 +306,8 @@ interface Props {
   items: ConceptSetItem[]
   loading?: boolean
   sourceKey?: string
+  // Display-only: flag checkboxes are disabled and the remove action hidden.
+  readonly?: boolean
 }
 
 const props = defineProps<Props>()
@@ -282,7 +317,7 @@ const props = defineProps<Props>()
 // fallback the row links silently disappear whenever the parent forgets to
 // pass `:source-key` (or passes empty during initial render).
 const resolvedSourceKey = computed(
-  () => props.sourceKey || webapiStore.getValidVocabularySource() || getDefaultSourceKey() || '',
+  () => props.sourceKey || conceptVocabularyKey(webapiStore),
 )
 
 const emit = defineEmits<{
@@ -379,20 +414,28 @@ const filteredItems = computed(() => {
 // Table headers — re-titled, denser. Vocabulary moved before Type.
 // ============================================================================
 
+const FLAG_KEYS = ['includeDescendants', 'includeMapped', 'isExcluded'] as const
+
+const flagHelp = computed<Record<(typeof FLAG_KEYS)[number], string>>(() => ({
+  includeDescendants: t('cs.conceptAddBox.descendantsHelp').value,
+  includeMapped: t('cs.conceptAddBox.mappedHelp').value,
+  isExcluded: t('cs.conceptAddBox.excludeHelp').value,
+}))
+
 const headers = [
   {
     title: t('columns.descendants').value,
     key: 'includeDescendants',
     sortable: false,
-    width: '76px',
+    width: '96px',
   },
   {
     title: t('columns.mapped').value,
     key: 'includeMapped',
     sortable: false,
-    width: '72px',
+    width: '84px',
   },
-  { title: t('columns.exclude').value, key: 'isExcluded', sortable: false, width: '64px' },
+  { title: t('columns.exclude').value, key: 'isExcluded', sortable: false, width: '84px' },
   { title: t('columns.conceptId').value, key: 'conceptId', sortable: true, width: '90px' },
   {
     title: t('columns.conceptCode').value,
@@ -422,6 +465,10 @@ const headers = [
   },
   { title: '', key: 'actions', sortable: false, width: '56px' },
 ]
+
+const visibleHeaders = computed(() =>
+  props.readonly ? headers.filter(h => h.key !== 'actions') : headers,
+)
 
 // ============================================================================
 // Helpers
@@ -478,6 +525,13 @@ function onRemove(item: ConceptSetItem) {
 </script>
 
 <style scoped>
+.concept-set-table__flag-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: help;
+}
+
 .concept-set-table__missing {
   display: inline-flex;
   align-items: center;

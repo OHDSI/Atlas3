@@ -8,6 +8,7 @@ export async function refreshPathwayExecutions(input: {
   onLoading: (loading: boolean) => void
   onSelectExecution: (id: number) => void
   logError: (message: string, error?: unknown) => void
+  followNewest?: boolean
 }): Promise<void> {
   if (!input.pathwayId) {
     input.onExecutions([])
@@ -18,9 +19,19 @@ export async function refreshPathwayExecutions(input: {
     const result = await input.listExecutions(input.pathwayId)
     if (result.success && Array.isArray(result.data)) {
       input.onExecutions(result.data)
+      const newest = result.data.reduce<PathwayExecution | undefined>(
+        (max, execution) => (!max || execution.id > max.id ? execution : max),
+        undefined
+      )
       if (!input.selectedExecutionId) {
         const latestCompleted = result.data.find(execution => execution.status === 'COMPLETED')
         if (latestCompleted) input.onSelectExecution(latestCompleted.id)
+      } else if (
+        input.followNewest &&
+        newest?.status === 'COMPLETED' &&
+        newest.id !== input.selectedExecutionId
+      ) {
+        input.onSelectExecution(newest.id)
       }
     } else {
       input.logError('PathwayWorkbench listPathwayExecutions failed', result.error)

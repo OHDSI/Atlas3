@@ -79,6 +79,34 @@ describe('useCohortStore.applyProposal', () => {
     expect(store.isDirty).toBe(true)
   })
 
+  it('addEntryEvent with nested criteria writes CorrelatedCriteria and registers every concept set', () => {
+    const store = openCohort({ ConceptSets: [] })
+    const conceptSet = (id: string, name: string, conceptId: number) => ({
+      id, name, items: [{ conceptId, conceptName: name, domainId: 'Condition' }],
+    })
+
+    const result = store.applyProposal({
+      kind: 'addEntryEvent',
+      event: {
+        id: 'e1',
+        criteriaType: 'VisitOccurrence',
+        conceptSet: conceptSet('a', 'Inpatient visit', 9201),
+        nestedCriteria: {
+          id: 'n1',
+          logicType: 'ALL',
+          events: [{ id: 'e2', criteriaType: 'ConditionOccurrence', conceptSet: conceptSet('b', 'Sepsis', 132797) }],
+        },
+      } as never,
+    })
+
+    expect(result).toMatchObject({ applied: true })
+    const expression = store.currentCohort!.expression as CohortExpression
+    const visit = (expression.PrimaryCriteria!.CriteriaList![0] as { VisitOccurrence: Record<string, any> }).VisitOccurrence
+    const nestedCodeset = visit.CorrelatedCriteria.CriteriaList[0].Criteria.ConditionOccurrence.CodesetId
+    expect(expression.ConceptSets!.map(cs => cs.id).sort()).toEqual([visit.CodesetId, nestedCodeset].sort())
+    expect(CohortExpressionSchema.safeParse(expression).success).toBe(true)
+  })
+
   it('addEntryEvent appends multiple events to PrimaryCriteria.CriteriaList', () => {
     const store = openCohort({})
 
@@ -160,6 +188,34 @@ describe('useCohortStore.applyProposal', () => {
     expect(store.currentCohort!.expression?.EndStrategy).toEqual({
       DateOffset: { DateField: 'StartDate', Offset: 30 },
     })
+  })
+
+  it('setCohortExit CONTINUOUS_DRUG without a drug ends on the entry drug', () => {
+    const store = openCohort({
+      ConceptSets: [{ id: 3, name: 'lisinopril', expression: { items: [] } }],
+      PrimaryCriteria: { CriteriaList: [{ DrugExposure: { CodesetId: 3 } }] },
+    })
+
+    store.applyProposal({
+      kind: 'setCohortExit',
+      exitCriteria: { strategy: 'CONTINUOUS_DRUG', persistenceWindow: 30 } as never,
+    })
+
+    expect(store.currentCohort!.expression?.EndStrategy).toEqual({
+      CustomEra: { DrugCodesetId: 3, GapDays: 30, Offset: 0 },
+    })
+  })
+
+  it('setCohortExit CONTINUOUS_DRUG refuses when there is no drug to follow', () => {
+    const store = openCohort({ PrimaryCriteria: { CriteriaList: [{ ConditionOccurrence: { CodesetId: 1 } }] } })
+
+    expect(
+      store.applyProposal({
+        kind: 'setCohortExit',
+        exitCriteria: { strategy: 'CONTINUOUS_DRUG', persistenceWindow: 30 } as never,
+      })
+    ).toEqual({ applied: false, reason: 'untranslatable-criteria' })
+    expect(store.currentCohort!.expression?.EndStrategy).toBeUndefined()
   })
 
   it('addCensoringCriterion appends a Death wrapper to expression.CensoringCriteria', () => {

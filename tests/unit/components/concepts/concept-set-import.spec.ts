@@ -7,7 +7,11 @@ import {
   parsePastedIds,
   parsePastedSourceCodes,
   parseConceptSetJson,
+  indexStandardConceptsBySource,
+  collectStandardConcepts,
+  conceptsForImportTarget,
 } from '@/components/concepts/concept-set-import'
+import type { Concept, StandardConceptMapping } from '@/models/concept-set.types'
 
 describe('parsePastedIds', () => {
   it('splits on spaces, commas, semicolons, tabs, and newlines', () => {
@@ -141,5 +145,95 @@ describe('parseConceptSetJson', () => {
     const result = parseConceptSetJson(JSON.stringify({ items: [] }))
     expect(result.ok).toBe(true)
     expect(result.items).toEqual([])
+  })
+})
+
+describe('source code to standard concept mapping', () => {
+  const concept = (conceptId: number, conceptCode: string, vocabularyId: string): Concept => ({
+    conceptId,
+    conceptName: `Concept ${conceptId}`,
+    conceptCode,
+    domainId: 'Condition',
+    vocabularyId,
+    conceptClassId: 'Clinical Finding',
+    standardConcept: vocabularyId === 'SNOMED' ? 'S' : null,
+    invalidReason: null,
+  })
+
+  const e119 = concept(45542738, 'E11.9', 'ICD10CM')
+  const icd9 = concept(44824073, '250.00', 'ICD9CM')
+  const combo = concept(45566731, 'E11.21', 'ICD10CM')
+  const unmapped = concept(45600000, 'Z99.9', 'ICD10CM')
+  const t2dm = concept(201826, '44054006', 'SNOMED')
+  const nephropathy = concept(443731, '127013003', 'SNOMED')
+
+  const mappings: StandardConceptMapping[] = [
+    { concept: t2dm, mappedFromIds: [e119.conceptId, icd9.conceptId, combo.conceptId] },
+    { concept: nephropathy, mappedFromIds: [combo.conceptId] },
+  ]
+  const bySource = indexStandardConceptsBySource(mappings)
+
+  describe('indexStandardConceptsBySource', () => {
+    it('lists every standard concept a source concept maps to', () => {
+      expect(bySource.get(e119.conceptId)).toEqual([t2dm])
+      expect(bySource.get(combo.conceptId)).toEqual([t2dm, nephropathy])
+    })
+
+    it('has no entry for a source concept without a mapping', () => {
+      expect(bySource.has(unmapped.conceptId)).toBe(false)
+    })
+
+    it('ignores repeated mapping rows for the same pair', () => {
+      const repeated = indexStandardConceptsBySource([
+        { concept: t2dm, mappedFromIds: [e119.conceptId, e119.conceptId] },
+        { concept: t2dm, mappedFromIds: [e119.conceptId] },
+      ])
+      expect(repeated.get(e119.conceptId)).toEqual([t2dm])
+    })
+
+    it('returns an empty index for no mappings', () => {
+      expect(indexStandardConceptsBySource([]).size).toBe(0)
+    })
+  })
+
+  describe('collectStandardConcepts', () => {
+    it('de-duplicates a standard concept that several codes map to', () => {
+      expect(collectStandardConcepts([e119, icd9, combo], bySource)).toEqual([t2dm, nephropathy])
+    })
+
+    it('contributes nothing for unmapped source concepts', () => {
+      expect(collectStandardConcepts([unmapped], bySource)).toEqual([])
+      expect(collectStandardConcepts([unmapped, e119], bySource)).toEqual([t2dm])
+    })
+  })
+
+  describe('conceptsForImportTarget', () => {
+    it('returns only the source concepts for the source target', () => {
+      expect(conceptsForImportTarget([e119, unmapped], bySource, 'source')).toEqual([
+        e119,
+        unmapped,
+      ])
+    })
+
+    it('returns the distinct mapped standard concepts for the standard target', () => {
+      expect(conceptsForImportTarget([e119, icd9, unmapped], bySource, 'standard')).toEqual([t2dm])
+    })
+
+    it('returns source concepts followed by their standard concepts for both', () => {
+      expect(conceptsForImportTarget([e119, combo, unmapped], bySource, 'both')).toEqual([
+        e119,
+        combo,
+        unmapped,
+        t2dm,
+        nephropathy,
+      ])
+    })
+
+    it('adds a pasted standard code once when it maps to itself', () => {
+      const selfMapped = indexStandardConceptsBySource([
+        { concept: t2dm, mappedFromIds: [t2dm.conceptId] },
+      ])
+      expect(conceptsForImportTarget([t2dm], selfMapped, 'both')).toEqual([t2dm])
+    })
   })
 })

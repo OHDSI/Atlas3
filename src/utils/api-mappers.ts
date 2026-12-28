@@ -12,6 +12,7 @@ import type {
   ComparisonResultItem,
 } from '@/models/concept-set.types'
 import type { Tag } from '@/models/cohort.types'
+import { userDisplayName } from '@/utils/user-display'
 
 /**
  * WebAPI concept set metadata response format
@@ -64,6 +65,15 @@ export interface ConceptSetAPIResponse extends ConceptSetAPIMetadata {
  */
 export function normalizeInvalidReason(invalidReason: string | null | undefined): string | null {
   return invalidReason && invalidReason !== 'V' ? invalidReason : null
+}
+
+/**
+ * Concept-set items read from a cohort or analysis expression keep the raw
+ * `"V"` so the expression saves back unchanged, which is why display code asks
+ * this rather than testing `invalidReason` for truthiness.
+ */
+export function isInvalidConcept(invalidReason: string | null | undefined): boolean {
+  return normalizeInvalidReason(invalidReason) !== null
 }
 
 /**
@@ -135,20 +145,13 @@ export function mapExpressionItemsFromAPI(
  * Map WebAPI concept set response to ConceptSet interface
  */
 export function mapConceptSetFromAPI(raw: ConceptSetAPIResponse): ConceptSet {
-  // Extract user login from user object if present
-  const getLogin = (userOrString: string | { login: string } | undefined) => {
-    if (!userOrString) return undefined
-    if (typeof userOrString === 'string') return userOrString
-    return userOrString.login
-  }
-
   return {
     id: raw.id,
     name: raw.name,
     createdDate: raw.createdDate,
-    createdBy: getLogin(raw.createdBy),
+    createdBy: userDisplayName(raw.createdBy) ?? undefined,
     modifiedDate: raw.modifiedDate,
-    modifiedBy: getLogin(raw.modifiedBy),
+    modifiedBy: userDisplayName(raw.modifiedBy) ?? undefined,
     shared: raw.shared ?? false,
     tags: raw.tags ?? [],
     items: mapExpressionItemsFromAPI(raw.expression),

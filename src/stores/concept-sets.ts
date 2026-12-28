@@ -27,7 +27,7 @@ import type { Version } from '@/components/versions/types'
 import type { Tag } from '@/models/cohort.types'
 import { getUserString, isDateInRange, type DateRange } from '@/utils/list-filters'
 import { conceptToConceptSetItem, conceptSetItemToExpressionItem } from '@/utils/api-mappers'
-import { diffConceptLists } from '@/utils/concept-compare'
+import { diffConceptLists, sourceCodeKey } from '@/utils/concept-compare'
 import {
   getVersion as getVersionAPI,
   type ConceptSetVersionedAsset,
@@ -44,8 +44,10 @@ import { logger } from '@/utils/logger'
 import { syncAssetTags } from '@/utils/asset-tags'
 import { toggleTagFilter } from '@/utils/asset-tags'
 import { debounce } from '@/utils/debounce'
-import { getSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import { useI18n } from '@/composables/useI18n'
+import { ConceptSetCreateError } from '@/services/concept-set-create-error'
+import { ApiError } from '@/services/api-error'
 
 export interface ConceptSetFilterState {
   searchQuery: string
@@ -58,8 +60,22 @@ export interface ConceptSetFilterState {
 /** Which projection of the two concept sets the Compare view diffs. */
 export type ComparisonMode = 'expression' | 'included' | 'source'
 
+function expressionSignature(items: ConceptSetItem[]): string {
+  return items
+    .map(i => `${i.conceptId}:${+!!i.isExcluded}${+!!i.includeDescendants}${+!!i.includeMapped}`)
+    .join(',')
+}
+
 export const useConceptSetsStore = defineStore('concept-sets', () => {
   const { tv } = useI18n()
+
+  // WebAPI maps database constraint violations to 409, and the only one a
+  // concept set save can hit is the unique name.
+  function saveErrorMessage(err: unknown, fallback: string): string {
+    if (err instanceof ApiError && err.status === 409) return tv('conceptSets.nameExists')
+    return err instanceof Error ? err.message : fallback
+  }
+
   // ============================================================================
   // State
   // ============================================================================
@@ -91,6 +107,9 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
 
   // Version preview state (T017)
   const previewVersion = ref<Version | null>(null)
+  // During a preview currentSet holds the historical version, so the latest
+  // saved set is kept aside for anything that must still describe "Current".
+  const latestSavedSet = ref<ConceptSet | null>(null)
   const isDirty = ref<boolean>(false)
 
   const recommendedConcepts = ref<Concept[]>([])
@@ -107,9 +126,16 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
   // Cleared when the other set changes or a fresh compare is requested.
   let comparisonCache: Partial<Record<ComparisonMode, ComparisonResultItem[]>> = {}
   let comparisonCacheOtherId: number | string | null = null
+  let comparisonRequestId = 0
   function clearComparisonCache(): void {
     comparisonCache = {}
     comparisonCacheOtherId = null
+  }
+  function resetComparison(): void {
+    comparison.value = []
+    comparisonOtherSet.value = null
+    comparisonError.value = null
+    clearComparisonCache()
   }
 
   const includedItems = ref<Concept[]>([])
@@ -125,6 +151,20 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
   const sourceCodeError = ref<string | null>(null)
   const sourceCodeFetchedAt = ref<number | null>(null)
   let sourceCodeAbortCtrl: AbortController | null = null
+
+  // Which expression the included concepts, and the source codes derived from
+  // them, were resolved for. Source codes are only resolved on demand, so the
+  // count is unknown, not zero, until they have been resolved for the
+  // expression as it stands now.
+  const includedExpressionSig = ref<string | null>(null)
+  const sourceCodesExpressionSig = ref<string | null>(null)
+  const currentExpressionSig = computed(() => expressionSignature(currentSet.value?.items ?? []))
+  const sourceCodesResolved = computed(
+    () =>
+      (currentSet.value?.items.length ?? 0) === 0 ||
+      (sourceCodesExpressionSig.value !== null &&
+        sourceCodesExpressionSig.value === currentExpressionSig.value)
+  )
 
   // ============================================================================
   // Getters
@@ -232,6 +272,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
    */
   async function fetchOne(id: number | string) {
     const requestId = ++fetchOneRequestId
+    if (String(currentSet.value?.id) !== String(id)) resetComparison()
 
     loading.value = true
     error.value = null
@@ -260,55 +301,57 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     }
   }
 
-  /**
-   * Create a new concept set
-   */
-  async function create(
+  function create(
     set: Omit<ConceptSet, 'id' | 'createdDate' | 'createdBy' | 'modifiedDate' | 'modifiedBy'>
   ) {
-    loading.value = true
-    error.value = null
-
-    try {
-      const created = await createConceptSet(set)
-      // Refresh the list
-      await fetchAll()
-      currentSet.value = created
-      return created
-    } catch (err) {
-      error.value =
-        err instanceof Error
-          ? err.message
-          : tv('conceptSets.createFailed')
-      logger.error('ConceptSetsStore', 'Create concept set error', err)
-      return null
-    } finally {
-      loading.value = false
-    }
+    return persistSet(set, 'create')
   }
 
-  /**
-   * Update an existing concept set
-   */
-  async function update(set: ConceptSet) {
+  function update(set: ConceptSet) {
+    return persistSet(set, 'update')
+  }
+
+  async function persistSet(set: ConceptSet, action: 'create' | 'update') {
+    const editor = currentSet.value
+    const requestId = fetchOneRequestId
+    const isCurrent = () => editor === currentSet.value && requestId === fetchOneRequestId
+    // Metadata and rows are separate writes. Freeze flags and row order
+    // before the first request, including duplicate ids with different flags.
+    const editingRows = editor?.items === set.items
+    const submitted = { ...set, items: set.items.map(item => ({ ...item })) }
     loading.value = true
     error.value = null
-
     try {
-      const updated = await updateConceptSet(set)
-      // Refresh the list
+      const saved = action === 'create'
+        ? await createConceptSet(submitted)
+        : await updateConceptSet(submitted)
+      if (!isCurrent()) return null
       await fetchAll()
-      currentSet.value = updated
-      return updated
+      if (!isCurrent()) return null
+
+      // An optimized copy can have intentionally different rows. Preserve
+      // edits only when the request came from the live editor's own rows.
+      if (editor && editingRows && currentExpressionSig.value !== expressionSignature(submitted.items)) {
+        currentSet.value = { ...saved, items: editor.items }
+      } else {
+        currentSet.value = saved
+      }
+      return saved
     } catch (err) {
-      error.value =
-        err instanceof Error
-          ? err.message
-          : tv('conceptSets.updateFailed')
-      logger.error('ConceptSetsStore', 'Update concept set error', err)
+      if (!isCurrent()) return null
+      if (action === 'create' && err instanceof ConceptSetCreateError && editor &&
+          editingRows && editor.id == null) {
+        // Adopt the server id in place. Replacing the draft would reset the
+        // editor's pending rows, title and tags, and a second POST may conflict.
+        editor.id = err.createdId
+        editor.name = submitted.name
+      }
+      const fallback = action === 'create' ? tv('conceptSets.createFailed') : tv('conceptSets.updateFailed')
+      error.value = saveErrorMessage(err, fallback)
+      logger.error('ConceptSetsStore', 'Save concept set error', err)
       return null
     } finally {
-      loading.value = false
+      if (requestId === fetchOneRequestId) loading.value = false
     }
   }
 
@@ -343,10 +386,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       currentSet.value = created
       return created
     } catch (err) {
-      error.value =
-        err instanceof Error
-          ? err.message
-          : tv('conceptSets.copyFailed')
+      error.value = saveErrorMessage(err, tv('conceptSets.copyFailed'))
       logger.error('ConceptSetsStore', 'Copy concept set error', err)
       return null
     } finally {
@@ -362,15 +402,13 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     oldTags: Tag[],
     newTags: Tag[]
   ): Promise<{ success: boolean; error?: string }> {
+    const editor = currentSet.value
     const result = await syncAssetTags(oldTags, newTags, {
       assign: tagId => assignTagToConceptSet(id, tagId),
       unassign: tagId => unassignTagFromConceptSet(id, tagId),
     })
-    if (currentSet.value?.id === id) {
-      currentSet.value = {
-        ...currentSet.value,
-        tags: result.tags,
-      } as typeof currentSet.value
+    if (editor === currentSet.value && editor?.id === id) {
+      editor.tags = result.tags
     }
     if (!result.success) {
       error.value = result.failures
@@ -450,6 +488,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
    * Open editor for creating new concept set
    */
   function openCreateEditor(id?: number, name = '') {
+    resetComparison()
     currentSet.value = {
       id,
       name,
@@ -475,6 +514,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     name: string
     items?: ConceptSetItem[]
   }) {
+    resetComparison()
     currentSet.value = JSON.parse(
       JSON.stringify({ id: set.id, name: set.name, items: set.items ?? [] })
     ) as ConceptSet
@@ -488,6 +528,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     editorOpen.value = false
     currentSet.value = null
     error.value = null
+    resetComparison()
   }
 
   /**
@@ -697,6 +738,10 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
         versionNumber
       )
 
+      if (!previewVersion.value || latestSavedSet.value?.id !== conceptSetId) {
+        latestSavedSet.value = currentSet.value
+      }
+
       // Set preview version metadata
       previewVersion.value = versionedAsset.versionDTO
 
@@ -729,6 +774,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
 
     // Clear preview state
     previewVersion.value = null
+    latestSavedSet.value = null
 
     // Reload current version if we were previewing
     if (wasPreviewingId) {
@@ -760,6 +806,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       if (result) {
         // Clear preview state after successful save
         previewVersion.value = null
+        latestSavedSet.value = null
         isDirty.value = false
         logger.debug('ConceptSetsStore', 'Preview saved as current version')
         return true
@@ -805,7 +852,10 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       const candidates = result.concepts.filter(c => !existingIds.has(c.conceptId))
 
       const ids = candidates.map(c => c.conceptId)
-      const counts = await getConceptRecordCounts(sourceKey, ids)
+      const resultsSourceKey = useWebAPIStore().getValidResultsSource()
+      const counts = resultsSourceKey
+        ? await getConceptRecordCounts(resultsSourceKey, ids)
+        : new Map()
       const enriched = candidates.map(c => {
         const rc = counts.get(c.conceptId)
         if (!rc) return c
@@ -842,6 +892,8 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     mode: ComparisonMode
   ): Promise<void> {
     comparisonMode.value = mode
+    const requestId = ++comparisonRequestId
+    loadingComparison.value = false
 
     if (!currentSet.value || (currentSet.value.items?.length ?? 0) === 0) {
       comparison.value = []
@@ -866,6 +918,9 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       return
     }
 
+    // Rows of the previous mode would otherwise sit under this mode's headers
+    // until the (possibly slow) new projection arrives.
+    comparison.value = []
     loadingComparison.value = true
     comparisonError.value = null
     try {
@@ -898,13 +953,15 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
 
       comparisonCache[mode] = rows
       comparisonCacheOtherId = otherSetId
+      if (requestId !== comparisonRequestId) return
       comparison.value = rows
     } catch (err) {
       logger.error('ConceptSetsStore', 'Failed to load concept set comparison', err)
-      comparisonError.value = String(err)
+      if (requestId !== comparisonRequestId) return
+      comparisonError.value = err instanceof Error ? err.message : String(err)
       comparison.value = []
     } finally {
-      loadingComparison.value = false
+      if (requestId === comparisonRequestId) loadingComparison.value = false
     }
   }
 
@@ -932,16 +989,10 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       resolveConceptSetExpression(sourceKey, expr2),
     ])
     const [src1, src2] = await Promise.all([
-      getMappedSourceCodes(
-        sourceKey,
-        inc1.map(c => c.conceptId)
-      ),
-      getMappedSourceCodes(
-        sourceKey,
-        inc2.map(c => c.conceptId)
-      ),
+      getMappedSourceCodes(sourceKey, inc1.map(c => c.conceptId)),
+      getMappedSourceCodes(sourceKey, inc2.map(c => c.conceptId)),
     ])
-    return diffConceptLists(src1, src2)
+    return diffConceptLists(src1, src2, sourceCodeKey)
   }
 
   // ============================================================================
@@ -956,10 +1007,12 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       includedItems.value = []
       includedError.value = null
       includedLoading.value = false
+      includedExpressionSig.value = expressionSignature(items)
       return
     }
+    const sig = expressionSignature(items)
 
-    const key = sourceKey || useWebAPIStore().getValidVocabularySource() || getSourceKey()
+    const key = sourceKey || conceptVocabularyKey(useWebAPIStore())
     if (!key) {
       includedError.value = tv('conceptSets.noVocabularySource')
       return
@@ -981,6 +1034,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       if (ctrl !== includedAbortCtrl) return
       includedItems.value = concepts
       includedFetchedAt.value = Date.now()
+      includedExpressionSig.value = sig
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return
       if (ctrl !== includedAbortCtrl) return
@@ -1003,17 +1057,20 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     includedLoading.value = false
     includedError.value = null
     includedFetchedAt.value = null
+    includedExpressionSig.value = null
     resetSourceCodes()
   }
 
   async function resolveSourceCodes(sourceKey?: string): Promise<void> {
     const conceptIds = includedItems.value.map((c) => c.conceptId)
+    const sig = includedExpressionSig.value
     if (conceptIds.length === 0) {
       sourceCodeAbortCtrl?.abort()
       sourceCodeAbortCtrl = null
       sourceCodeItems.value = []
       sourceCodeError.value = null
       sourceCodeLoading.value = false
+      sourceCodesExpressionSig.value = sig
       return
     }
 
@@ -1035,6 +1092,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       if (ctrl !== sourceCodeAbortCtrl) return
       sourceCodeItems.value = concepts
       sourceCodeFetchedAt.value = Date.now()
+      sourceCodesExpressionSig.value = sig
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return
       if (ctrl !== sourceCodeAbortCtrl) return
@@ -1057,6 +1115,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     sourceCodeLoading.value = false
     sourceCodeError.value = null
     sourceCodeFetchedAt.value = null
+    sourceCodesExpressionSig.value = null
   }
 
   // ============================================================================
@@ -1127,6 +1186,8 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
         includedError.value = null
         includedLoading.value = false
         includedFetchedAt.value = null
+        includedExpressionSig.value = null
+        sourceCodesExpressionSig.value = null
         sourceCodeAbortCtrl?.abort()
         sourceCodeAbortCtrl = null
         sourceCodeItems.value = []
@@ -1157,6 +1218,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     activeFilterCount,
     editorOpen,
     previewVersion,
+    latestSavedSet,
     isDirty,
     recommendedConcepts,
     loadingRecommended,
@@ -1224,6 +1286,7 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
     sourceCodeLoading,
     sourceCodeError,
     sourceCodeFetchedAt,
+    sourceCodesResolved,
     resolveSourceCodes,
     resetSourceCodes,
   }

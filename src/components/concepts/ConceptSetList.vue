@@ -343,7 +343,13 @@ const headers = [
     sortable: true,
     width: '120px',
   },
-  { title: t('columns.author').value, key: 'createdBy', sortable: true, width: '150px' },
+  {
+    title: t('columns.author').value,
+    key: 'createdBy',
+    value: (item: unknown) => getAuthorName((item as ConceptSetListItem).createdBy),
+    sortable: true,
+    width: '150px',
+  },
   { title: '', key: 'actions', sortable: false, width: '80px', align: 'center' as const },
 ]
 

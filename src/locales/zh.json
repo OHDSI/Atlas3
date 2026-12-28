@@ -276,7 +276,13 @@
       "title": "事件时间轴",
       "dayRange": "第 {start} 天 → 第 {end} 天",
       "axisDay": "天（0 = 队列入组）",
-      "cohortEntry": "队列入组"
+      "cohortEntry": "队列入组",
+      "timeRange": "时间范围",
+      "allTime": "全部时间",
+      "days30": "±30天",
+      "year1": "±1年",
+      "selectOnChart": "在图表上选择",
+      "selectOnChartHint": "在图表上拖动以选择时间范围。"
     },
     "profileEventsTable": {
       "eyebrow": "事件"
@@ -305,7 +311,10 @@
       "newSample": "新建样本",
       "failedToLoadSamples": "加载样本失败",
       "failedToLoadSampleDetail": "加载样本详情失败",
-      "failedToCreateSample": "创建样本失败"
+      "failedToCreateSample": "创建样本失败",
+      "creating": "正在创建样本…",
+      "sampleCreated": "已创建样本“{name}”",
+      "creationInProgress": "此数据源正在创建样本，请等待完成后再创建新的样本。"
     },
     "cohortSampleDetail": {
       "personsCreated": "{count} 人 · 创建于 {date}",
@@ -503,7 +512,7 @@
       "permissions": {
         "editRole": "编辑角色",
         "createNewRole": "创建新角色",
-        "roleNameRequiredLabel": "角色名称 *",
+        "roleNameRequiredLabel": "角色名称",
         "roleNameRequired": "角色名称为必填项",
         "roleNameEmpty": "角色名称不能为空",
         "roleNameTooLong": "角色名称必须少于 255 个字符",
@@ -521,16 +530,12 @@
         "deleteRoleError": "删除角色失败。请重试。",
         "newRole": "新角色",
         "noRolesFound": "未找到角色。创建您的第一个角色以开始。",
-        "noDescription": "无描述",
         "backToRoles": "返回角色",
         "editRoleAria": "编辑角色",
         "deleteRoleAria": "删除角色",
         "roleName": "角色名称",
         "editRoleNameAria": "编辑角色名称",
-        "noDescriptionProvided": "未提供描述",
-        "editDescriptionAria": "编辑描述",
         "updateRoleNameError": "更新角色名称失败。请重试。",
-        "updateDescriptionError": "更新描述失败。请重试。",
         "noRolesFoundTitle": "未找到角色",
         "createFirstRoleHint": "创建您的第一个角色以开始使用基于角色的访问控制。",
         "createFirstRole": "创建第一个角色",
@@ -585,7 +590,6 @@
         "readyToImport": "准备导入",
         "importPreviewIntro": "将导入以下角色配置：",
         "roleNameLabel": "角色名称：",
-        "descriptionLabel": "描述：",
         "permissionsLabel": "权限：",
         "usersLabel": "用户：",
         "warningsLabel": "警告：",
@@ -1507,6 +1511,9 @@
     },
     "dataSources": {
       "title": "数据来源"
+    },
+    "docs": {
+      "title": "参考文档"
     }
   },
   "characterizations": {

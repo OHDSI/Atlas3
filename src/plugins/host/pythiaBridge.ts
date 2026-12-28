@@ -16,6 +16,7 @@ import type {
   FeatureAnalysisCreatePayload,
   IncidenceRateCreatePayload,
   NavigateRoute,
+  PatchOperation,
   PathwayCreatePayload,
   StandaloneConceptSetPayload,
   UpdateCharacterizationPayload,
@@ -27,9 +28,10 @@ import type {
 import router from '@/router'
 import { createConceptSet, getConceptSetById } from '@/services/concept-set.service'
 import { createFeatureAnalysis } from '@/services/feature-analysis.service'
-import { createCharacterization } from '@/services/characterization.service'
+import { createCharacterization, generateCharacterization } from '@/services/characterization.service'
 import { createPathway, generatePathway } from '@/services/pathway.service'
-import { createIncidenceRate } from '@/services/incidence-rate.service'
+import { createIncidenceRate, generateIncidenceRate } from '@/services/incidence-rate.service'
+import { useIncidenceRateGeneration } from '@/composables/useIncidenceRateGeneration'
 import type { ConceptSetItem } from '@/models/concept-set.types'
 import type { CohortEvent, ConceptSetReference, CriteriaGroup } from '@/models/cohort.types'
 import { ensureUniqueConceptSetId } from '@/utils/concept-set-id'
@@ -40,6 +42,7 @@ import type { IncidenceRate } from '@/models/incidence-rate.types'
 import { logger } from '@/utils/logger'
 import { applyCapability, type ApplyResult } from './capabilities/apply'
 import { domainToCriteriaType } from './capabilities/translate'
+import { applyJsonPatch, checkCohortExpression } from './capabilities/cohort-expression'
 
 const PLUGIN_ID = 'pythia-plugin'
 
@@ -49,6 +52,7 @@ export interface ProposalOutcome {
   id?: number | string
   name?: string
   applied?: boolean
+  error?: string
 }
 
 const REFUSAL_MESSAGES: Record<NonNullable<ProposalResult['reason']>, string> = {
@@ -157,7 +161,7 @@ async function applyProposalInner(
     case 'createIncidenceRate':
       return await handleCreateIncidenceRate(proposal.payload)
     case 'generateAnalysis':
-      await handleGenerateAnalysis(proposal.payload); return
+      return await handleGenerateAnalysis(proposal.payload)
     case 'updateConceptSet':
       return await handleUpdateConceptSet(proposal.payload)
     case 'updateFeatureAnalysis':
@@ -168,6 +172,8 @@ async function applyProposalInner(
       return await handleUpdatePathway(proposal.payload)
     case 'updateIncidenceRate':
       return await handleUpdateIncidenceRate(proposal.payload)
+    case 'patchCohortExpression':
+      return await handlePatchCohortExpression(proposal.operations)
     default: {
       const cohortStore = useCohortStore()
       const currentRoute = router.currentRoute.value
@@ -185,7 +191,7 @@ async function applyProposalInner(
       // event, and each inclusion rule cleared the rule before it. The agent
       // could not add anything to a cohort it had just saved, and the saved
       // definition kept only whatever the final proposal put there.
-      const startsNewDefinition = proposal.kind === 'addEntryEvent'
+      const startsNewDefinition = proposal.kind === 'addEntryEvent' || proposal.kind === 'setCohortExpression'
       // requestNewCohort (not createNewCohort) so the MOUNTED editor re-syncs:
       // the plain reset clears the store but leaves the editor's local refs
       // holding the previous cohort's criteria.
@@ -213,6 +219,32 @@ async function applyProposalInner(
   }
 }
 
+// edit_cohort_expression: patch the definition open in the editor. Never
+// starts a new cohort; there must be one to edit. The patched definition goes
+// through the same check as set_cohort_expression and replaces the editor's
+// contents in one step, so a patch that would break the definition leaves it
+// as it was and the agent hears why.
+async function handlePatchCohortExpression(operations: PatchOperation[]): Promise<ProposalOutcome> {
+  const cohortStore = useCohortStore()
+  if (!cohortStore.currentCohort?.expression) {
+    return { applied: false, error: 'no cohort is open to edit; use set_cohort_expression to start one' }
+  }
+  await ensureOnCohortRoute()
+  await waitForCohortDocument()
+  const patched = applyJsonPatch(cohortStore.currentCohort.expression, operations)
+  if ('problem' in patched) return { applied: false, error: patched.problem }
+  const checked = checkCohortExpression(patched.doc)
+  if ('problem' in checked) return { applied: false, error: `the edited definition is invalid: ${checked.problem}` }
+  const proposal = { kind: 'setCohortExpression', expression: checked.expression } as unknown as AgentProposal
+  adoptProposalConceptSets(proposal)
+  const result = cohortStore.applyProposal(proposal)
+  if (!result.applied) {
+    showSnackbar(REFUSAL_MESSAGES[result.reason ?? 'unsupported-kind'], 'error')
+    return { applied: false }
+  }
+  return { applied: true }
+}
+
 // The editor attaches its document while mounting, which the router only
 // schedules; a proposal that arrives from another view would otherwise reach an
 // empty slot and be rejected.
@@ -224,7 +256,11 @@ async function waitForCohortDocument(ticks = 3): Promise<void> {
 }
 
 function groupEvents(group: CriteriaGroup): CohortEvent[] {
-  return [...group.events, ...(group.nestedGroups ?? []).flatMap(groupEvents)]
+  return [...group.events.flatMap(eventWithNested), ...(group.nestedGroups ?? []).flatMap(groupEvents)]
+}
+
+function eventWithNested(event: CohortEvent): CohortEvent[] {
+  return [event, ...(event.nestedCriteria ? groupEvents(event.nestedCriteria) : [])]
 }
 
 // A proposal's concept sets arrive with client-side UUID ids, but the Atlas
@@ -238,7 +274,7 @@ function adoptProposalConceptSets(proposal: AgentProposal): void {
   switch (proposal.kind) {
     case 'addEntryEvent':
     case 'addCensoringCriterion':
-      owners.push(proposal.event)
+      owners.push(...eventWithNested(proposal.event))
       break
     case 'addInclusionRule':
       owners.push(...proposal.rule.criteriaGroups.flatMap(groupEvents))
@@ -302,8 +338,8 @@ let savedCohortId: number | null = null
 
 // Reuse a concept set the user already curated instead of rebuilding it concept
 // by concept. Circe resolves criteria against the sets embedded in the cohort
-// expression, so "reuse" means copying the saved set's concepts in — keeping its
-// name and id so the cohort still reads as that set.
+// expression, so "reuse" means copying the saved set's concepts in as a new set.
+// The repository id is not carried over; the cohort assigns its own codeset id.
 async function handleUseConceptSet(payload: {
   conceptSetId: number
   group?: 'entry' | 'inclusion' | 'exclusion'
@@ -335,7 +371,6 @@ async function handleUseConceptSet(payload: {
   const domain = String(first.domainId ?? nested.DOMAIN_ID ?? '')
   const group = payload.group ?? 'inclusion'
   const conceptSet = {
-    id: set.id,
     name: set.name,
     conceptCount: items.length,
     items,
@@ -390,7 +425,7 @@ async function handleUseConceptSet(payload: {
 
 async function handleSaveCohort(
   proposal: { name?: string; description?: string } = {}
-): Promise<{ id?: number; name?: string } | void> {
+): Promise<ProposalOutcome | void> {
   const cohortStore = useCohortStore()
   if (!cohortStore.currentCohort) {
     showSnackbar('There is no cohort to save yet', 'error')
@@ -402,8 +437,17 @@ async function handleSaveCohort(
   // cohort, so the editor must start blank — otherwise the next entry event is
   // added on top of this one and the user watches a single editor accumulate
   // three entry criteria while three separate cohorts are saved underneath.
-  if (saved?.id) savedCohortId = Number(saved.id)
-  return saved
+  if (saved?.id) {
+    savedCohortId = Number(saved.id)
+    return saved
+  }
+  if (saved?.timedOut) {
+    return {
+      applied: false,
+      error: 'The save did not finish in time. It may still complete, so check the open cohort before saving again.',
+    }
+  }
+  return { applied: false, error: saved?.error ?? 'ATLAS could not save the cohort.' }
 }
 
 async function handleNavigate(route: NavigateRoute) {
@@ -670,14 +714,13 @@ async function handleCreatePathway(
   }
 }
 
-// Run a saved analysis, the same thing the Generate button does. The agent can
-// create an analysis but previously had no way to execute it, so every demo
-// ended with an unrun analysis the user had to kick off by hand.
+// Run a saved cohort or analysis, the same thing the Generate button does, and
+// report a failed start so the agent does not hear success.
 async function handleGenerateAnalysis(payload: {
-  analysisType: 'pathway' | 'characterization' | 'incidenceRate'
+  analysisType: 'cohort' | 'pathway' | 'characterization' | 'incidenceRate'
   analysisId: number
   sourceKey?: string
-}): Promise<void> {
+}): Promise<ProposalOutcome | void> {
   // Fall back to whatever source the user is working against.
   const webapiStore = useWebAPIStore()
   if (!webapiStore.sources.length) await webapiStore.fetchSources().catch(() => {})
@@ -688,25 +731,76 @@ async function handleGenerateAnalysis(payload: {
     ''
   if (!sourceKey) {
     showSnackbar('Cannot generate: no data source selected', 'error')
-    return
+    return { applied: false, error: 'No data source selected' }
   }
-  if (payload.analysisType !== 'pathway') {
-    showSnackbar(`Generating a ${payload.analysisType} is not supported yet`, 'warning')
+  if (payload.analysisType === 'cohort') {
+    try {
+      const job = await webapiStore.generateCohort(payload.analysisId, sourceKey)
+      if (!job) {
+        showSnackbar('Failed to start generation', 'error')
+        return { applied: false, error: 'Failed to start generation' }
+      }
+      showSnackbar(`Generating cohort against ${sourceKey}`, 'success')
+    } catch (err) {
+      logger.error('pythiaBridge', 'generateAnalysis failed', err)
+      showSnackbar(`Failed to start generation: ${(err as Error).message}`, 'error')
+      return { applied: false, error: (err as Error).message }
+    }
     return
   }
   try {
-    const result = await generatePathway(payload.analysisId, sourceKey)
-    if (!result.success) {
-      showSnackbar(`Failed to start generation: ${result.error}`, 'error')
+    if (payload.analysisType === 'pathway') {
+      const result = await generatePathway(payload.analysisId, sourceKey)
+      if (!result.success) {
+        showSnackbar(`Failed to start generation: ${result.error.message}`, 'error')
+        return { applied: false, error: result.error.message }
+      }
+      showSnackbar(`Generating pathway analysis against ${sourceKey}`, 'success')
+      // The workbench only polls runs it started itself, so tell it to watch this
+      // one — otherwise the page sits on "No runs yet" until a manual reload.
+      usePathwayStore().notifyAgentGeneration()
       return
     }
-    showSnackbar(`Generating pathway analysis against ${sourceKey}`, 'success')
-    // The workbench only polls runs it started itself, so tell it to watch this
-    // one — otherwise the page sits on "No runs yet" until a manual reload.
-    usePathwayStore().notifyAgentGeneration()
+    if (payload.analysisType === 'characterization') {
+      const result = await generateCharacterization(payload.analysisId, sourceKey)
+      if (!result.success) {
+        showSnackbar(`Failed to start generation: ${result.error.message}`, 'error')
+        return { applied: false, error: result.error.message }
+      }
+      showSnackbar(`Generating characterization against ${sourceKey}`, 'success')
+      // Register the run with the store the workbench reads, so an open
+      // characterization page shows it and its progress without a reload.
+      const store = useCharacterizationStore()
+      const characterizationId = payload.analysisId
+      await store.loadExecutions(characterizationId)
+      if (result.data?.id != null) {
+        store.pollExecution(result.data.id, () => {
+          void store.loadExecutions(characterizationId)
+        })
+      }
+      return
+    }
+    if (payload.analysisType === 'incidenceRate') {
+      const result = await generateIncidenceRate(payload.analysisId, sourceKey)
+      if (!result.success) {
+        showSnackbar(`Failed to start generation: ${result.error.message}`, 'error')
+        return { applied: false, error: result.error.message }
+      }
+      showSnackbar(`Generating incidence rate analysis against ${sourceKey}`, 'success')
+      // Same poller the workbench's own Generate button uses (tracked per id).
+      const generation = useIncidenceRateGeneration(payload.analysisId)
+      await generation.pollOnce()
+      generation.startPolling()
+      return
+    }
+    // Anything else must be reported as not applied: returning nothing reads
+    // as success, and the assistant then told the user a run had started.
+    showSnackbar(`Generating a ${payload.analysisType} is not supported`, 'warning')
+    return { applied: false, error: `Generating a ${payload.analysisType} is not supported` }
   } catch (err) {
     logger.error('pythiaBridge', 'generateAnalysis failed', err)
     showSnackbar(`Failed to start generation: ${(err as Error).message}`, 'error')
+    return { applied: false, error: (err as Error).message }
   }
 }
 
@@ -1115,7 +1209,10 @@ function handleGetContext(callbackId?: string) {
 
   bus.handleResponse(callbackId, {
     route: { name: routeName, params: routeParams },
-    sourceKey: sources.selectedSource?.sourceKey ?? null,
+    // The Data Sources page's selection stays empty until that page has loaded;
+    // fall back to the source ATLAS itself works against, so the assistant does
+    // not run without one.
+    sourceKey: sources.selectedSource?.sourceKey ?? useWebAPIStore().selectedSource ?? null,
     routeContext: {
       routeName,
       routeParams,

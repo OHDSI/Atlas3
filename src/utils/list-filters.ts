@@ -118,7 +118,7 @@ export function getUserString(userValue: unknown): string {
   if (typeof userValue === 'string') return userValue.toLowerCase()
   if (typeof userValue === 'object') {
     const user = userValue as Record<string, unknown>
-    return ((user.name || user.login || user.id || '') as string).toLowerCase()
+    return String(user.name || user.login || (user.id ?? '')).toLowerCase()
   }
   return ''
 }

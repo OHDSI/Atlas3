@@ -20,7 +20,6 @@ export const RawRoleSchema = z
     role: z.string().min(1).max(255).optional(),
     name: z.string().min(1).max(255).optional(),
     roleName: z.string().min(1).max(255).optional(),
-    description: z.string().max(1000).optional().nullable(),
     createdDate: z.string().optional().nullable(),
     modifiedDate: z.string().optional().nullable(),
     createdBy: z.any().optional(),
@@ -32,7 +31,6 @@ export const RawRoleSchema = z
   .transform(data => ({
     id: data.id,
     name: data.role || data.name || data.roleName || '',
-    description: data.description || null,
     createdDate: data.createdDate || null,
     modifiedDate: data.modifiedDate || null,
   }))
@@ -44,7 +42,6 @@ export const RawRoleSchema = z
 export const RoleSchema = z.object({
   id: z.number().int(),
   name: z.string().min(1).max(255),
-  description: z.string().max(1000).optional().nullable(),
   createdDate: z.string().optional().nullable(),
   modifiedDate: z.string().optional().nullable(),
 })
@@ -58,23 +55,16 @@ export const RoleListSchema = z.array(RawRoleSchema)
  */
 export const RoleCreateSchema = z.object({
   name: z.string().min(1).max(255),
-  description: z.string().max(1000).optional(),
 })
 
 export type RoleCreate = z.infer<typeof RoleCreateSchema>
 
 /**
- * Role update payload
- * At least one field must be provided
+ * Role update payload. WebAPI stores only the name of a role.
  */
-export const RoleUpdateSchema = z
-  .object({
-    name: z.string().min(1).max(255).optional(),
-    description: z.string().max(1000).optional(),
-  })
-  .refine(data => data.name !== undefined || data.description !== undefined, {
-    message: 'At least one field (name or description) must be provided',
-  })
+export const RoleUpdateSchema = z.object({
+  name: z.string().min(1).max(255),
+})
 
 export type RoleUpdate = z.infer<typeof RoleUpdateSchema>
 

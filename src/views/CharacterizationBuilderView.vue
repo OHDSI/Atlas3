@@ -6,12 +6,6 @@
   editor with JSON criteria input — the criteria builder integration
   lands in a follow-up. The Run button is rendered but disabled; cohort
   characterization execution arrives in Phase 4.
-
-  Versions integration TODO: the shared VersionsTabContent component is
-  hard-typed to `cohortdefinition` / `conceptset` and reaches into the
-  matching Pinia stores via dynamic imports. Until that contract is
-  generalised the tab renders a stub note and we wire characterization
-  versions through `characterization-versions.service` separately.
 -->
 <template>
   <AnalysisBuilderShell
@@ -25,24 +19,26 @@
     @clear-error="store.clearError()"
   >
     <template #title>
-      <input
+      <AtlasInlineField
+        kind="title"
         :value="draft.name"
         :placeholder="t('cc.viewEdit.namePlaceholder').value"
         :aria-label="t('columns.name').value"
         class="char-builder__title-input"
         data-testid="char-builder-name"
         @input="(e: Event) => onDraftChange({ ...draft, name: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template #subtitle>
-      <input
+      <AtlasInlineField
+        kind="subtitle"
         :value="draft.description ?? ''"
         :placeholder="t('cc.viewEdit.descriptionPlaceholder').value"
         :aria-label="t('columns.description').value"
         class="char-builder__subtitle-input"
         data-testid="char-builder-description"
         @input="(e: Event) => onDraftChange({ ...draft, description: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template #actions>
       <AtlasActionToolbar>
@@ -121,7 +117,7 @@
                   icon="mdi-tag-outline"
                   variant="text"
                   size="sm"
-                  :disabled="!draftId"
+                  :disabled="!draftId || isPreviewing"
                   data-testid="char-builder-tags-icon"
                   @click="showTagsDialog = true"
                 />
@@ -168,7 +164,7 @@
                 data-testid="char-builder-export-icon"
                 prepend-icon="mdi-download"
                 :title="t('common.exportDesign').value"
-                :disabled="!isEditing || !canExport || exporting"
+                :disabled="!isEditing || !canExport || exporting || isPreviewing"
                 @click="handleExport"
               />
             </AtlasList>
@@ -186,15 +182,30 @@
             </AtlasIcon>
             <span class="d-none d-md-inline">{{ t('common.close').value }}</span>
           </AtlasButton>
-          <input
+          <AtlasTooltip
+            v-if="isPreviewing"
+            :text="t('common.backToCurrent').value"
+            location="bottom"
+          >
+            <template #activator="{ props: tipProps }">
+              <AtlasIconButton
+                v-bind="{ ...tipProps, ariaLabel: t('common.backToCurrent').value }"
+                icon="mdi-undo"
+                variant="text"
+                size="sm"
+                data-testid="char-builder-back-to-current"
+                @click="backToCurrentVersion"
+              />
+            </template>
+          </AtlasTooltip>
+          <AtlasFileInput
             ref="importFileInput"
-            type="file"
+            hidden
             accept="application/json,.json"
             :aria-label="t('views.characterizationBuilder.importInputAria').value"
-            style="display: none"
             data-testid="char-builder-import-input"
             @change="handleImportFileChange"
-          >
+          />
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
@@ -203,11 +214,18 @@
               data-testid="char-builder-save"
               @click="handleSave"
             >
-              {{ t('common.save') }}
+              {{ isPreviewing ? t('common.saveAsCurrentVersion') : t('common.save') }}
             </AtlasButton>
           </DisabledReasonTooltip>
         </template>
       </AtlasActionToolbar>
+    </template>
+
+    <template
+      v-if="isPreviewing"
+      #banner
+    >
+      {{ t('versions.previewingVersion', { version: store.previewVersion?.version ?? '' }).value }}
     </template>
 
     <CharacterizationWorkbench
@@ -215,10 +233,14 @@
       :characterization-id="draftId"
       :available-cohorts="availableCohorts"
       :available-feature-analyses="availableFeatureAnalyses"
+      :create-disabled-reason="createFeatureAnalysisDisabledReason"
       data-testid="char-builder-workbench"
       @update:model-value="onDraftChange"
+      @create-feature-analysis="onCreateFeatureAnalysis"
+      @edit-feature-analysis="onEditFeatureAnalysis"
       @explore="onExplore"
       @snackbar="(msg, sev) => showSnackbar(msg, sev)"
+      @show-validation="showValidationDialog = true"
     />
 
     <ExplorePrevalenceDialog
@@ -289,20 +311,40 @@
       max-width="1000"
       @close="showVersionsDialog = false"
     >
-      <div
-        class="char-builder__versions-stub"
+      <VersionsTabContent
+        v-if="showVersionsDialog && versionsConfig"
+        :config="versionsConfig"
         data-testid="char-builder-versions-tab"
-      >
-        <p>
-          {{
-            t('characterizations.editor.versionsTodo')
-          }}
-        </p>
-      </div>
+      />
+    </AtlasDialog>
+
+    <AtlasDialog
+      v-model="showSavePreviewConfirm"
+      :eyebrow="t('common.confirm').value"
+      :title="t('common.saveAsCurrentVersion').value"
+      max-width="440"
+      @close="showSavePreviewConfirm = false"
+    >
+      {{ t('common.savePreviewWarning').value }}
+      <template #actions>
+        <AtlasButton
+          variant="ghost"
+          @click="showSavePreviewConfirm = false"
+        >
+          {{ t('common.cancel').value }}
+        </AtlasButton>
+        <AtlasButton
+          :loading="saving"
+          data-testid="char-builder-save-preview-confirm"
+          @click="confirmSavePreviewAsCurrent"
+        >
+          {{ t('common.save').value }}
+        </AtlasButton>
+      </template>
     </AtlasDialog>
 
     <ConceptSetEditor
-      v-if="conceptSetsStore.editorOpen"
+      v-if="conceptSetsStore.editorOpen && !featureAnalysisPanelOpen"
       :model-value="conceptSetsStore.editorOpen"
       :concept-set="conceptSetsStore.currentSet"
       embedded
@@ -360,6 +402,13 @@
       </template>
     </AtlasDialog>
 
+    <FeatureAnalysisEditorPanel
+      ref="featureAnalysisPanel"
+      :target="featureAnalysisPanelTarget"
+      @saved="onFeatureAnalysisSaved"
+      @closed="featureAnalysisPanelTarget = null"
+    />
+
     <AtlasSnackbar
       v-model="snackbar.show"
       :severity="snackbar.severity"
@@ -371,10 +420,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, provide, reactive, ref, toRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import { useI18n } from '@/composables/useI18n'
+import { useBeforeUnloadWarning } from '@/composables/useUnsavedChangesGuard'
 import { useCharacterizationStore } from '@/stores/characterization'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { usePermissions } from '@/composables/usePermissions'
@@ -385,22 +435,29 @@ import { assignCharacterizationTag, exportCharacterization, importCharacterizati
 import { logger } from '@/utils/logger'
 import { assignedTags, syncAssetTags } from '@/utils/asset-tags'
 import CharacterizationWorkbench from '@/components/characterization/CharacterizationWorkbench.vue'
+import FeatureAnalysisEditorPanel from '@/components/characterization/FeatureAnalysisEditorPanel.vue'
 import CharacterizationMessagesTab from '@/components/characterization/CharacterizationMessagesTab.vue'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
 import ConceptSetsListDialog from '@/components/cohort/ConceptSetsListDialog.vue'
 import ConceptSetEditor from '@/components/concepts/ConceptSetEditor.vue'
+import { CONCEPT_SET_EDITOR_SUPPRESSED } from '@/components/characterization/concept-set-editor-suppression'
 import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
-import { AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
+import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
+import type { VersionsConfig } from '@/components/versions/types'
+import { entityAuthor } from '@/utils/user-display'
+import { AtlasFileInput, AtlasInlineField, AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import ExplorePrevalenceDialog from '@/components/characterization-results/ExplorePrevalenceDialog.vue'
 import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import type { FeatureAnalysisCreateKind } from '@/utils/feature-analysis-create-kind'
+import { designFlags, toLinkedFeatureAnalysis } from '@/utils/linked-feature-analysis'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
 import { validateCharacterization, countByLevel } from '@/utils/characterization-validators'
 import type { CharacterizationDefinition, PrevalenceStat } from '@/models/characterization.types'
 import type { CohortDefinitionSummary, Tag } from '@/models/webapi.types'
-import type { FeatureAnalysisListItem } from '@/models/feature-analysis.types'
+import type { FeatureAnalysis, FeatureAnalysisListItem } from '@/models/feature-analysis.types'
 import type { ConceptSetReference } from '@/models/cohort.types'
 import type { ConceptSet as CirceConceptSet, ConceptSetItem as CirceConceptSetItem, CriteriaGroup as CirceCriteriaGroup } from '@/models/circe-types'
 import type { ConceptSetItem as AtlasConceptSetItem } from '@/models/concept-set.types'
@@ -409,12 +466,17 @@ import { countCriteriaGroupConceptSetReferences, findUsedCriteriaGroupConceptSet
 
 const props = defineProps<{
   id?: string
+  version?: string
 }>()
 
 const router = useRouter()
 const { t, tv } = useI18n()
 const store = useCharacterizationStore()
 const conceptSetsStore = useConceptSetsStore()
+const featureAnalysisPanelTarget = ref<{ featureAnalysisId: number } | { createKind: FeatureAnalysisCreateKind } | null>(null)
+const featureAnalysisPanelOpen = computed(() => featureAnalysisPanelTarget.value !== null)
+const featureAnalysisPanel = ref<{ isDirty: () => boolean } | null>(null)
+provide(CONCEPT_SET_EDITOR_SUPPRESSED, featureAnalysisPanelOpen)
 
 // ---------------------------------------------------------------------------
 // Local state
@@ -434,13 +496,14 @@ const draft = ref<CharacterizationDefinition>(makeEmptyDraft())
 const saving = ref<boolean>(false)
 const showConceptSetsDialog = ref<boolean>(false)
 const showVersionsDialog = ref<boolean>(false)
+const showSavePreviewConfirm = ref<boolean>(false)
 const showAccessDialog = ref<boolean>(false)
 const showTagsDialog = ref<boolean>(false)
 const showValidationDialog = ref<boolean>(false)
 const showUnsavedDialog = ref<boolean>(false)
 const importing = ref<boolean>(false)
 const exporting = ref<boolean>(false)
-const importFileInput = ref<HTMLInputElement | null>(null)
+const importFileInput = ref<InstanceType<typeof AtlasFileInput> | null>(null)
 
 // Unsaved-changes navigation guard state (mirrors CohortBuilder.vue) - see
 // the onBeforeRouteLeave comment near the bottom of this file for why a
@@ -483,6 +546,7 @@ function onExplore(row: PrevalenceStat): void {
 // ---------------------------------------------------------------------------
 
 const isEditing = computed<boolean>(() => Boolean(props.id))
+const isPreviewing = computed<boolean>(() => store.isPreviewMode)
 
 const titleText = computed(() => {
   if (!isEditing.value) {
@@ -535,10 +599,14 @@ const showDeleteConceptSetDialog = ref<boolean>(false)
 const { hasPermission } = usePermissions()
 const { canWrite } = useEntityAccess('cohortCharacterization', draftId)
 
+const hasSavePermission = computed<boolean>(() =>
+  isEditing.value ? canWrite.value : hasPermission('create:cohort-characterization')
+)
+
 const canSave = computed<boolean>(() => {
   if (saving.value || loading.value) return false
   if (draft.value.name.trim().length === 0) return false
-  return isEditing.value ? canWrite.value : hasPermission('create:cohort-characterization')
+  return hasSavePermission.value
 })
 
 const saveDisabledReason = computed<string>(() =>
@@ -546,11 +614,44 @@ const saveDisabledReason = computed<string>(() =>
     entity: tv('const.entityName.characterization'),
     isNew: !isEditing.value,
     hasName: draft.value.name.trim().length > 0,
-    hasPermission: isEditing.value ? canWrite.value : hasPermission('create:cohort-characterization'),
+    hasPermission: hasSavePermission.value,
     isSaving: saving.value || loading.value,
     translate: tv,
   })
 )
+
+const createFeatureAnalysisDisabledReason = computed<string | undefined>(() =>
+  hasPermission('create:feature-analysis') ? undefined : t('cc.viewEdit.design.fa.noCreatePermission').value
+)
+
+const canEditVersions = computed<boolean>(() => !isPreviewing.value && hasSavePermission.value)
+
+const versionsConfig = computed<VersionsConfig | null>(() => {
+  const cc = store.currentCharacterization
+  if (typeof cc?.id !== 'number') return null
+  const date = cc.modifiedDate ?? cc.createdDate
+  const current = {
+    version: 0,
+    assetId: cc.id,
+    createdBy: entityAuthor(cc),
+    createdDate: date != null ? new Date(date).toISOString() : '',
+    comment: null,
+    archived: false,
+    displayVersion: tv('versions.current'),
+    isCurrent: true,
+    isPreviewing: false,
+    formattedDate: '',
+  }
+  return {
+    assetType: 'characterization',
+    assetId: cc.id,
+    currentVersion: () => current,
+    previewVersion: toRef(store, 'previewVersion'),
+    canEdit: canEditVersions,
+    isDirty: toRef(store, 'isDirty'),
+    clearPreview: () => store.clearPreviewVersion(),
+  }
+})
 
 // ---------------------------------------------------------------------------
 // Hydration
@@ -694,10 +795,10 @@ function deleteConceptSet(conceptSet: ConceptSetReference) {
 // Actions
 // ---------------------------------------------------------------------------
 
-async function handleSave() {
+async function handleSave(): Promise<number | null> {
   if (draft.value.name.trim().length === 0) {
     showSnackbar(t('components.nameValidation.empty').value, 'error')
-    return
+    return null
   }
 
   if (hasValidationErrors.value) {
@@ -706,7 +807,12 @@ async function handleSave() {
       'error'
     )
     showValidationDialog.value = true
-    return
+    return null
+  }
+
+  if (isPreviewing.value) {
+    showSavePreviewConfirm.value = true
+    return null
   }
 
   saving.value = true
@@ -720,9 +826,9 @@ async function handleSave() {
         )
         store.markClean()
         hydrateFrom(updated)
-      } else {
-        showSnackbar(t('cc.viewEdit.saveError').value, 'error')
+        return updated.id ?? null
       }
+      showSnackbar(t('cc.viewEdit.saveError').value, 'error')
     } else {
       const created = await store.create(draft.value)
       if (created?.id) {
@@ -736,9 +842,9 @@ async function handleSave() {
         // because its gate checks characterizationId == null (#223).
         hydrateFrom(created)
         await router.push(`/characterizations/${created.id}`)
-      } else {
-        showSnackbar(t('cc.viewEdit.saveError').value, 'error')
+        return created.id
       }
+      showSnackbar(t('cc.viewEdit.saveError').value, 'error')
     }
   } catch (err) {
     logger.error('CharacterizationBuilder', 'Save failed', err)
@@ -746,6 +852,64 @@ async function handleSave() {
   } finally {
     saving.value = false
   }
+  return null
+}
+
+async function confirmSavePreviewAsCurrent(): Promise<void> {
+  saving.value = true
+  try {
+    if (!(await store.savePreviewAsCurrent(draft.value)) || !store.currentCharacterization?.id) {
+      showSnackbar(t('versions.saveError').value, 'error')
+      return
+    }
+    showSavePreviewConfirm.value = false
+    hydrateFrom(store.currentCharacterization)
+    showSnackbar(t('versions.saveSuccess').value, 'success')
+    const id = String(store.currentCharacterization.id)
+    loadedKey.value = loadKey(id, undefined)
+    await router.push(`/characterizations/${id}`)
+  } catch (err) {
+    logger.error('CharacterizationBuilder', 'Save preview as current failed', err)
+    showSnackbar(t('versions.saveError').value, 'error')
+  } finally {
+    saving.value = false
+  }
+}
+
+function backToCurrentVersion() {
+  if (props.id) router.push(`/characterizations/${props.id}`)
+}
+
+function onCreateFeatureAnalysis(kind: FeatureAnalysisCreateKind) {
+  featureAnalysisPanelTarget.value = { createKind: kind }
+}
+
+function onEditFeatureAnalysis(id: number) {
+  featureAnalysisPanelTarget.value = { featureAnalysisId: id }
+}
+
+async function onFeatureAnalysisSaved(fa: FeatureAnalysis, created: boolean): Promise<void> {
+  featureAnalysisPanelTarget.value = null
+  const keyAtSave = loadedKey.value
+  await loadAvailableFeatureAnalyses()
+  if (!created) {
+    showSnackbar(t('cc.viewEdit.design.fa.updated', { name: fa.name }).value, 'success')
+    return
+  }
+  if (loadedKey.value !== keyAtSave) return
+  const linked = draft.value.featureAnalyses ?? []
+  if (linked.some(existing => existing.id === fa.id)) return
+  const match = availableFeatureAnalyses.value.find(candidate => candidate.id === fa.id)
+  if (!match) {
+    logger.warn('CharacterizationBuilder', 'Created feature analysis missing from refreshed list', fa.id)
+    showSnackbar(t('cc.viewEdit.design.fa.addFailed').value, 'error')
+    return
+  }
+  onDraftChange({
+    ...draft.value,
+    featureAnalyses: [...linked, toLinkedFeatureAnalysis(match, designFlags(linked))],
+  })
+  showSnackbar(t('cc.viewEdit.design.fa.added', { name: match.name }).value, 'success')
 }
 
 const canExport = computed<boolean>(() => Boolean(draft.value.id))
@@ -863,7 +1027,7 @@ async function loadAvailableCohorts() {
   }
 }
 
-async function loadAvailableFeatureAnalyses() {
+async function loadAvailableFeatureAnalyses(): Promise<void> {
   const result = await listFeatureAnalyses()
   if (result.success) {
     availableFeatureAnalyses.value = result.data
@@ -872,31 +1036,42 @@ async function loadAvailableFeatureAnalyses() {
   }
 }
 
-// Which id this editor has already loaded ('' means the blank "new" draft,
-// null means "nothing loaded yet"). Guards the watcher and onMounted from
-// both fetching on first mount, and doubles as a race token below.
+// Which id and version this editor has already loaded ('' means the blank
+// "new" draft, null means "nothing loaded yet"). Guards the watcher and
+// onMounted from both fetching on first mount, and doubles as a race token
+// below.
 const loadedKey = ref<string | null>(null)
 
+function loadKey(rawId: string | undefined, rawVersion: string | undefined): string {
+  return rawVersion ? `${rawId ?? ''}@${rawVersion}` : (rawId ?? '')
+}
+
 /**
- * Load (or reset) the editor for a given route id. Shared by onMounted and
- * the props.id watcher so both paths hydrate identically.
+ * Load (or reset) the editor for a given route id and optional version.
+ * Shared by onMounted and the route-param watcher so both paths hydrate
+ * identically.
  */
-async function loadForId(rawId: string | undefined): Promise<void> {
-  const key = rawId ?? ''
-  if (loadedKey.value === key) return
+async function loadForId(rawId: string | undefined, rawVersion?: string): Promise<boolean> {
+  if (rawId && rawVersion === 'current') {
+    await router.replace(`/characterizations/${rawId}`)
+    return false
+  }
+
+  const key = loadKey(rawId, rawVersion)
+  if (loadedKey.value === key) return false
   loadedKey.value = key
 
   if (!rawId) {
     // :id -> new must not keep showing the previous design.
     store.clearCurrent()
     hydrateFrom(null)
-    return
+    return true
   }
 
   const numericId = Number(rawId)
   if (Number.isNaN(numericId)) {
     router.push('/characterizations')
-    return
+    return false
   }
 
   // Drop the previous entity up front so a slow fetch can never leave one
@@ -904,11 +1079,17 @@ async function loadForId(rawId: string | undefined): Promise<void> {
   store.clearCurrent()
   hydrateFrom(null)
 
-  await store.fetchOne(numericId)
+  const versionNumber = rawVersion ? Number(rawVersion) : null
+  if (versionNumber !== null && Number.isInteger(versionNumber)) {
+    await store.loadVersionPreview(numericId, versionNumber)
+  } else {
+    await store.fetchOne(numericId)
+  }
   // A newer navigation started while this fetch was in flight — it owns the
   // draft now, so discard this (stale) result.
-  if (loadedKey.value !== key) return
+  if (loadedKey.value !== key) return false
   hydrateFrom(store.currentCharacterization)
+  return true
 }
 
 // /characterizations/new and /characterizations/:id are two route records
@@ -918,19 +1099,16 @@ async function loadForId(rawId: string | undefined): Promise<void> {
 // characterization to another). Without this watcher the draft stayed empty
 // while the URL claimed an id — the "stuck on an empty page after Import"
 // bug (OHDSI/Atlas3 #271, #272).
-watch(
-  () => props.id,
-  newId => {
-    void loadForId(newId)
-  }
-)
+watch([() => props.id, () => props.version], ([newId, newVersion]) => {
+  void loadForId(newId, newVersion)
+})
 
 onMounted(async () => {
   // Load picker data once per editor mount.
   loadAvailableCohorts()
   loadAvailableFeatureAnalyses()
 
-  await loadForId(props.id)
+  await loadForId(props.id, props.version)
 })
 
 // The confirm step opens a styled AtlasDialog instead of the native
@@ -939,8 +1117,16 @@ onMounted(async () => {
 // Instead we remember the target route and re-push it via router.push once
 // confirmLeaveUnsaved fires (same pattern as CohortBuilder.vue).
 let navigationConfirmed = false
+// A dirty panel editor guards this same route record and its single prompt
+// covers the design too; prompting here as well would ask two or three times.
+function panelOwnsLeavePrompt(): boolean {
+  return featureAnalysisPanelOpen.value && (featureAnalysisPanel.value?.isDirty() ?? false)
+}
+
+useBeforeUnloadWarning(() => store.isDirty)
+
 onBeforeRouteLeave((to, _from, next) => {
-  if (!store.isDirty || navigationConfirmed) {
+  if (!store.isDirty || navigationConfirmed || panelOwnsLeavePrompt()) {
     navigationConfirmed = false
     next()
     return
@@ -976,12 +1162,6 @@ function cancelLeaveUnsaved() {
 </script>
 
 <style scoped>
-.char-builder__versions-stub {
-  padding: 24px;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  font-style: italic;
-}
-
 .confirm-dialog__header {
   padding: 20px 24px 14px;
 }
@@ -1013,54 +1193,4 @@ function cancelLeaveUnsaved() {
   color: rgb(var(--v-theme-primary));
 }
 
-.char-builder__title-input {
-  width: 100%;
-  font-size: 26px;
-  font-weight: 300;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.char-builder__title-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-  font-weight: 300;
-}
-.char-builder__title-input:hover {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.16);
-}
-.char-builder__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
-
-.char-builder__subtitle-input {
-  width: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgb(var(--v-theme-on-surface-variant));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.char-builder__subtitle-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-}
-.char-builder__subtitle-input:hover {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.12);
-}
-.char-builder__subtitle-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
 </style>

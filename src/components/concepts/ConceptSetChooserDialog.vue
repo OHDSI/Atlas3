@@ -79,7 +79,7 @@ import { useI18n } from '@/composables/useI18n'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import type { ConceptSetListItem } from '@/models/concept-set.types'
 import { AtlasButton, AtlasDataTable, AtlasDialog, AtlasProgressLinear, AtlasTextField } from '@/components/ui'
-import { matchesTerms } from '@/utils/list-filters'
+import { matchesFieldsOrId } from '@/utils/list-filters'
 
 interface Props {
   modelValue: boolean
@@ -106,7 +106,13 @@ const dialogTitle = computed(
 const headers = [
   { title: t('columns.id').value, key: 'id', sortable: true, width: '90px' },
   { title: t('columns.name').value, key: 'name', sortable: true },
-  { title: t('columns.author').value, key: 'createdBy', sortable: true, width: '160px' },
+  {
+    title: t('columns.author').value,
+    key: 'createdBy',
+    value: (item: unknown) => getAuthorName((item as ConceptSetListItem).createdBy),
+    sortable: true,
+    width: '160px',
+  },
   { title: '', key: 'actions', sortable: false, width: '110px', align: 'end' as const },
 ]
 
@@ -115,7 +121,7 @@ const filteredRows = computed<ConceptSetListItem[]>(() => {
   return store.conceptSets.filter(row => {
     if (props.excludeId !== undefined && row.id === props.excludeId) return false
     if (!term) return true
-    return matchesTerms([row.name], term)
+    return matchesFieldsOrId(row.id, [row.name], term)
   })
 })
 

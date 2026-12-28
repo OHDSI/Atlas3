@@ -92,7 +92,18 @@
       :used-concept-sets="usedConceptSets"
       @view="handleViewConceptSet"
       @delete="handleDeleteConceptSet"
-    />
+    >
+      <template #actions>
+        <AtlasButton
+          variant="secondary"
+          icon="mdi-plus"
+          data-testid="cohort-builder-conceptset-create"
+          @click="handleCreateConceptSetFromList"
+        >
+          {{ t('components.conceptSetBuilder.newConceptSet').value }}
+        </AtlasButton>
+      </template>
+    </concept-sets-list-dialog>
 
     <validation-messages-dialog
       v-model="showValidationDialog"
@@ -131,11 +142,21 @@
     <AtlasAlert
       v-if="loadError"
       class="cohort-builder__load-error"
-      severity="danger"
+      :severity="loadNotFound ? 'warning' : 'danger'"
       :title="loadError"
     >
       <template #actions>
         <AtlasButton
+          v-if="loadNotFound"
+          size="sm"
+          variant="ghost"
+          icon="mdi-arrow-left"
+          @click="router.push('/cohorts')"
+        >
+          {{ t('components.cohortBuilder.backToCohorts') }}
+        </AtlasButton>
+        <AtlasButton
+          v-else
           size="sm"
           variant="ghost"
           @click="retryLoad"
@@ -304,7 +325,7 @@
 
 <script setup lang="ts">
 import { AtlasAlert, AtlasButton, AtlasDialog, AtlasIcon, AtlasProgressCircular, AtlasSnackbar, AtlasSpacer } from '@/components/ui'
-import { ref, computed, onMounted, onBeforeUnmount, watch, toRef, toRaw } from 'vue'
+import { ref, computed, getCurrentScope, onMounted, onBeforeUnmount, watch, toRef, toRaw } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import { logger } from '@/utils/logger'
 import { assignedTags, syncAssetTags } from '@/utils/asset-tags'
@@ -327,6 +348,7 @@ import ConceptSearchDialog from './ConceptSearchDialog.vue'
 import ConceptSetEditor from '../concepts/ConceptSetEditor.vue'
 import CohortExpressionEditor from '@/components/cohort-editor/CohortExpressionEditor.vue'
 import { defaultExpression as blankExpression } from '@/models/circe-types'
+import { defaultAgentCohortName } from '@/utils/agent-cohort-name'
 import type { CohortExpression, ConceptSetItem as CirceConceptSetItem } from '@/models/circe-types'
 import { unassignConceptSetId, walkConceptSetReferences } from '@/components/cohort-editor/concept-set-usage'
 import { normalizeForCirce } from '@/components/cohort-editor/normalize'
@@ -335,6 +357,7 @@ import { convertAtlasItemToCirce } from '@/components/cohort-editor/atlas-concep
 import CohortGenerationSection from './CohortGenerationSection.vue'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import type { VersionsConfig, User } from '@/components/versions/types'
+import { entityAuthor } from '@/utils/user-display'
 import { format, parseISO } from 'date-fns'
 import * as cohortDefinitionVersionsService from '@/services/cohort-definition-versions.service'
 import CohortBreadcrumb from './CohortBreadcrumb.vue'
@@ -505,6 +528,7 @@ const isLoadingCohort = ref(!!props.id)
 // Set when a fetch for props.id fails; the definition surface is replaced by
 // the failure rather than by the last cohort that loaded successfully.
 const loadError = ref<string | null>(null)
+const loadNotFound = ref(false)
 // Set to the id we just saved, so the props.id watcher can tell our own route
 // adoption apart from a real navigation to another cohort.
 const adoptedSavedId = ref<string | null>(null)
@@ -578,6 +602,7 @@ const {
   cohortDescription,
   cohortId,
   usedConceptSetsRevision,
+  tags: () => assignedTags(cohortStore.currentCohort?.tags),
 })
 
 const criticalValidationCount = computed(() => groupedWarningsBySeverity.value.CRITICAL.length)
@@ -599,8 +624,9 @@ const canSavePermission = computed(() =>
 // was told they had unsaved work with no way to save it (issue #262).
 // Design completeness is not this gate's job: WebAPI validation surfaces it
 // as warnings, and generation refuses an unsaved/invalid design on its own.
+const saving = ref(false)
 const canSave = computed(() => {
-  return cohortName.value.trim().length > 0 && canSavePermission.value
+  return !saving.value && cohortName.value.trim().length > 0 && canSavePermission.value
 })
 
 const saveDisabledReason = computed<string>(() =>
@@ -609,6 +635,7 @@ const saveDisabledReason = computed<string>(() =>
     isNew: cohortId.value === null,
     hasName: cohortName.value.trim().length > 0,
     hasPermission: canSavePermission.value,
+    isSaving: saving.value,
     isPreviewing: isPreviewingVersion.value,
     translate: tv,
   })
@@ -685,12 +712,7 @@ const versionsConfig = computed<VersionsConfig>(() => {
       }
 
       const dateStr = cohort.modifiedDate || cohort.createdDate
-      // Handle createdBy/modifiedBy which may be null or have different structure
-      const userInfo = cohort.modifiedBy || cohort.createdBy
-      const createdBy: User =
-        userInfo && typeof userInfo === 'object' && 'name' in userInfo
-          ? (userInfo as User)
-          : { id: 0, name: 'Unknown' }
+      const createdBy: User = entityAuthor(cohort)
 
       return {
         version: -1,
@@ -751,7 +773,12 @@ watch(
     const opts = cohortStore.saveOptions
     if (opts?.name) cohortName.value = opts.name
     if (opts?.description) cohortDescription.value = opts.description
-    let saved: { id?: number; name?: string } = {}
+    if (!cohortName.value.trim()) cohortName.value = defaultAgentCohortName(expression.value)
+    if (cohortName.value) {
+      const { availableCohortName } = await import('@/services/cohort-definition.service')
+      cohortName.value = await availableCohortName(cohortName.value, props.id ? Number(props.id) : 0)
+    }
+    let saved: { id?: number; name?: string; error?: string } = {}
     try {
       saved = (await handleSave()) ?? {}
     } finally {
@@ -987,6 +1014,7 @@ async function loadCohort(id: string) {
   const loadToken = ++latestLoadToken
   isLoadingCohort.value = true
   loadError.value = null
+  loadNotFound.value = false
   try {
     const numericId = parseInt(id, 10)
     const atlasCohortResult = await getCohortDefinition(numericId)
@@ -994,10 +1022,14 @@ async function loadCohort(id: string) {
 
     if (!atlasCohortResult.success) {
       logger.error('CohortBuilder', `Failed to load cohort ${id}`, atlasCohortResult.error)
+      const status = atlasCohortResult.error.status
+      loadNotFound.value = status === 404
       failLoad(
-        atlasCohortResult.error.status === 422
-          ? tv('components.cohortBuilder.parseError')
-          : tv('components.cohortBuilder.loadError')
+        status === 404
+          ? tv('components.cohortBuilder.notFound', { id })
+          : status === 422
+            ? tv('components.cohortBuilder.parseError')
+            : tv('components.cohortBuilder.loadError')
       )
       return
     }
@@ -1098,6 +1130,11 @@ function handleViewConceptSet(conceptSet: {
 }) {
   showConceptSetsDialog.value = false
   handleEditConceptSet(conceptSet)
+}
+
+function handleCreateConceptSetFromList() {
+  showConceptSetsDialog.value = false
+  handleCreateNewConceptSet()
 }
 
 function handleEditConceptSetFromTarget(target: ConceptSetSelectionTarget | undefined) {
@@ -1238,49 +1275,57 @@ function handleConceptSetApplied(set: { id?: number | string; name: string; item
   resolveSelection(finalId)
 }
 
-async function handleSave(): Promise<{ id?: number; name?: string }> {
-  if (!canSave.value) return {}
+const editorScope = getCurrentScope()
 
-  const { saveCohortDefinition } = await import(
-    '@/services/cohort-definition.service'
-  )
+async function handleSave(): Promise<{ id?: number; name?: string; error?: string }> {
+  if (!canSave.value) return { error: saveDisabledReason.value || 'The cohort cannot be saved yet.' }
 
-  // Deep copy plus the circe fields the sparse editor document leaves unset
-  // (group Type/Count, a range operator alongside a bound). Live state is not
-  // mutated, so the editor stays sparse and the cohort stays undirtied.
-  const expressionForSave = normalizeForCirce(toRaw(expression.value))
-
-  // Hydrate concept set items from API for any sets that lack them
-  if (expressionForSave.ConceptSets) {
-    expressionForSave.ConceptSets = await Promise.all(
-      expressionForSave.ConceptSets.map(async cs => {
-        if (cs.expression?.items) return cs
-        if (typeof cs.id === 'number') {
-          const fullCs = await getConceptSetById(cs.id)
-          if (fullCs?.items) {
-            return { ...cs, expression: { items: fullCs.items.map(convertAtlasItemToCirce) } }
-          }
-        }
-        return cs
-      })
-    )
-  }
-
-  const atlasDefinition = {
-    id: props.id ? Number(props.id) : undefined,
-    name: cohortName.value,
-    description: cohortDescription.value || undefined,
-    expressionType: 'SIMPLE_EXPRESSION',
-    expression: expressionForSave,
-  }
-
+  saving.value = true
+  const document = cohortStore.currentCohort
+  const token = latestLoadToken
+  const isCurrent = () =>
+    editorScope?.active !== false && token === latestLoadToken && cohortStore.currentCohort === document
+  const stale = { error: 'The cohort editor changed during the save.' }
   try {
-    const savedCohortResult = await saveCohortDefinition(atlasDefinition)
+    // Capture the sparse document before any await. Hydration and Circe
+    // normalization are wire-only changes and must not dirty the editor.
+    const submitted = createStateSnapshot()
+    const atlasDefinition = {
+      id: props.id ? Number(props.id) : document?.id,
+      name: cohortName.value,
+      description: cohortDescription.value || undefined,
+      expressionType: 'SIMPLE_EXPRESSION',
+      expression: normalizeForCirce(toRaw(expression.value)),
+    }
+    const { saveCohortDefinition, isCohortNameTaken } = await import(
+      '@/services/cohort-definition.service'
+    )
+    const sets = atlasDefinition.expression.ConceptSets
+    if (sets) {
+      atlasDefinition.expression.ConceptSets = await Promise.all(
+        sets.map(async cs => {
+          if (cs.expression?.items || typeof cs.id !== 'number') return cs
+          const fullCs = await getConceptSetById(cs.id, { rethrow: true })
+          return fullCs?.items
+            ? { ...cs, expression: { items: fullCs.items.map(convertAtlasItemToCirce) } }
+            : cs
+        })
+      )
+    }
 
+    if (!isCurrent()) return stale
+    const savedCohortResult = await saveCohortDefinition(atlasDefinition)
+    if (!isCurrent()) return stale
     if (!savedCohortResult.success) {
-      errorMessage.value = tv('components.cohortBuilder.saveToServerError')
+      const nameTaken =
+        savedCohortResult.error.status === 409 ||
+        (await isCohortNameTaken(atlasDefinition.name, atlasDefinition.id))
+      if (!isCurrent()) return stale
+      errorMessage.value = nameTaken
+        ? tv('cohortDefinitions.nameExists')
+        : tv('components.cohortBuilder.saveToServerError')
       showError.value = true
-      return {}
+      return { error: errorMessage.value }
     }
 
     const savedCohort = savedCohortResult.data
@@ -1289,7 +1334,7 @@ async function handleSave(): Promise<{ id?: number; name?: string }> {
     if (savedId === undefined) {
       errorMessage.value = tv('components.cohortBuilder.saveToServerError')
       showError.value = true
-      return {}
+      return { error: errorMessage.value }
     }
 
     // No expression: the store already references the live document, and
@@ -1301,10 +1346,15 @@ async function handleSave(): Promise<{ id?: number; name?: string }> {
       description: cohortDescription.value || '',
       tags: cohortTags.value,
     })
-    cohortStore.markClean()
-    cohortStore.clearDraft()
-    loadedSnapshot.value = createStateSnapshot()
+    loadedSnapshot.value = submitted
     markExpressionRevision()
+    if (hasUnsavedChanges.value) {
+      cohortStore.markDirty()
+      cohortStore.saveToDraft()
+    } else {
+      cohortStore.markClean()
+      cohortStore.clearDraft()
+    }
 
     successMessage.value = tv('components.cohortBuilder.saveSuccess')
     showSuccess.value = true
@@ -1314,7 +1364,9 @@ async function handleSave(): Promise<{ id?: number; name?: string }> {
     // Generation panel kept offering "Save cohort to generate", the versions
     // panel stayed disabled, and a second Save created a duplicate cohort.
     // Navigation must never fail the save — the cohort is already persisted.
-    if (!props.id) {
+    // A route change while dirty would trigger the discard guard. The
+    // assigned id is already in the store for the next update.
+    if (!props.id && !hasUnsavedChanges.value) {
       adoptedSavedId.value = String(savedId)
       try {
         await router.replace(`/cohorts/${savedId}`)
@@ -1323,15 +1375,18 @@ async function handleSave(): Promise<{ id?: number; name?: string }> {
         logger.warn('CohortBuilder', 'Saved, but could not open the saved cohort', navErr)
       }
     }
-    return { id: savedCohort.id, name: cohortName.value }
+    return { id: savedCohort.id, name: atlasDefinition.name }
   } catch (error) {
+    if (!isCurrent()) return stale
     logger.error('CohortBuilder', 'Failed to save cohort', error)
     errorMessage.value =
       error instanceof Error
         ? error.message
         : tv('components.cohortBuilder.saveError')
     showError.value = true
-    return {}
+    return { error: errorMessage.value }
+  } finally {
+    saving.value = false
   }
 }
 
@@ -1887,41 +1942,6 @@ defineExpose({
   background: rgb(var(--v-theme-surface-variant));
   color: rgb(var(--v-theme-on-surface-variant));
 }
-
-/* ============================================================
- * Lighter v-btn-toggle styling — drop the heavy outlined frame
- * and use a tonal pill treatment for the active state.
- * ============================================================ */
-.section-controls :deep(.v-btn-toggle) {
-  border-radius: 999px;
-  background: rgb(var(--v-theme-surface-variant));
-  padding: 2px;
-  height: 30px;
-  overflow: hidden;
-}
-
-.section-controls :deep(.v-btn-toggle .v-btn) {
-  border-radius: 999px !important;
-  border: 0 !important;
-  min-width: 0;
-  padding: 0 12px;
-  height: 26px !important;
-  background: transparent !important;
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-.section-controls :deep(.v-btn-toggle .v-btn:hover:not(.v-btn--active)) {
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.section-controls :deep(.v-btn-toggle .v-btn--active) {
-  background: rgb(var(--v-theme-surface)) !important;
-  color: rgb(var(--v-theme-primary)) !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-}
-
 .section-obs-period {
   flex: 1;
   display: flex;

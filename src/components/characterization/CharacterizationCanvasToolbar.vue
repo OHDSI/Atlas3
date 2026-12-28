@@ -1,6 +1,6 @@
 <template>
   <div class="char-toolbar">
-    <v-btn-toggle
+    <AtlasButtonToggle
       :model-value="mode"
       mandatory
       density="compact"
@@ -32,7 +32,7 @@
       >
         {{ t('cc.viewEdit.workbench.modeDashboard').value }}
       </AtlasButton>
-    </v-btn-toggle>
+    </AtlasButtonToggle>
 
     <AtlasChip
       v-if="activeRun"
@@ -43,10 +43,10 @@
       <strong>#{{ activeRun.id }}</strong>
       <span class="char-toolbar__muted">· {{ activeRun.sourceKey }}</span>
       <span
-        v-if="activeRun.personCount"
+        v-if="activeRun.resultCount"
         class="char-toolbar__muted"
       >
-        · {{ tv('components.characterizationWorkbench.personCount', { count: activeRun.personCount.toLocaleString() }) }}
+        · {{ tv('components.characterizationWorkbench.resultCount', { count: activeRun.resultCount.toLocaleString() }) }}
       </span>
     </AtlasChip>
 
@@ -99,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasChip, AtlasMenu, AtlasSpacer, AtlasTextField } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton, AtlasChip, AtlasMenu, AtlasSpacer, AtlasTextField } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 
 export type ViewMode = 'table1' | 'perAnalysis' | 'dashboard'
@@ -107,7 +107,7 @@ export type ViewMode = 'table1' | 'perAnalysis' | 'dashboard'
 interface ActiveRun {
   id: number
   sourceKey: string
-  personCount?: number
+  resultCount?: number
 }
 
 defineProps<{

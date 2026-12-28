@@ -1,7 +1,7 @@
 /**
  * ConceptSetEditor Component Tests (T131)
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
 // Some sandboxed jsdom builds don't expose a global `localStorage`, which the
@@ -50,6 +50,7 @@ vi.mock('@/services/concept-search.service', async (importOriginal) => {
     ...actual,
     getConceptsByIds: vi.fn(),
     getConceptsBySourceCodes: vi.fn(),
+    getStandardConceptMappings: vi.fn().mockResolvedValue([]),
   }
 })
 
@@ -140,14 +141,11 @@ function mountComponent(props = {}) {
         TagSelectionDialog: TagSelectionDialogStub,
         ConceptSearchInline: true,
         ConceptSetTable: true,
-        VNavigationDrawer: {
-          template: '<div class="v-navigation-drawer"><slot /></div>',
+        // AtlasSideSheet teleports into Vuetify's overlay container; render
+        // it inline so find / findComponent reach the editor content.
+        AtlasSideSheet: {
+          template: '<div class="atlas-side-sheet-stub"><slot /></div>',
         },
-        // Editor wraps the drawer in <Teleport to="body"> so the
-        // overlay scrim can cover the viewport. Stub Teleport in
-        // tests so its content stays inside the wrapper for
-        // findComponent / find calls.
-        Teleport: { template: '<div><slot /></div>' },
       },
     },
   })
@@ -204,13 +202,9 @@ describe('ConceptSetEditor', () => {
     expect((wrapper.vm as unknown as { hasUnsavedChanges: boolean }).hasUnsavedChanges).toBe(true)
   })
 
-  it('should render as navigation drawer', () => {
+  it('should render in a side sheet', () => {
     const wrapper = mountComponent()
-    // Drawer is teleported to body for the overlay scrim, but the
-    // test stubs Teleport so the drawer renders inline and we can
-    // assert against the stub's class.
-    const drawer = wrapper.find('.v-navigation-drawer')
-    expect(drawer.exists()).toBe(true)
+    expect(wrapper.find('.atlas-side-sheet-stub').exists()).toBe(true)
   })
 
   it('opens the tag dialog from the drawer action', async () => {
@@ -886,8 +880,132 @@ describe('ConceptSetEditor', () => {
       vm.applySourceCodeConcepts()
       expect(addSpy).toHaveBeenCalledTimes(1)
       expect(addSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ conceptId: drugConcept.conceptId })
+        expect.objectContaining({ conceptId: drugConcept.conceptId }),
+        expect.any(Object)
       )
+    })
+
+    describe('mapped standard concepts (#551)', () => {
+      const e119: Concept = {
+        ...mockConcept,
+        conceptId: 45542738,
+        conceptName: 'Type 2 diabetes mellitus without complications',
+        conceptCode: 'E11.9',
+        vocabularyId: 'ICD10CM',
+        standardConcept: null,
+      }
+      const icd9: Concept = {
+        ...e119,
+        conceptId: 44824073,
+        conceptCode: '250.00',
+        vocabularyId: 'ICD9CM',
+      }
+      const unmapped: Concept = { ...e119, conceptId: 45600000, conceptCode: 'Z99.9' }
+      const t2dm: Concept = {
+        ...mockConcept,
+        conceptId: 201826,
+        conceptName: 'Type 2 diabetes mellitus',
+        conceptCode: '44054006',
+        vocabularyId: 'SNOMED',
+      }
+
+      afterEach(() => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValue([])
+      })
+
+      interface SourceCodeVm {
+        sourceCodeInput: string
+        resolvePastedSourceCodes: () => Promise<void>
+        applySourceCodeConcepts: () => void
+        sourceCodeSelectedIds: number[]
+        sourceCodeImportTarget: 'source' | 'standard' | 'both'
+        sourceCodeStandardsBySource: Map<number, Concept[]>
+        sourceCodeMappingsFailed: boolean
+        sourceCodeConceptsToAdd: Concept[]
+      }
+
+      async function resolveCodes() {
+        const webapi = useWebAPIStore()
+        vi.spyOn(webapi, 'getValidVocabularySource').mockReturnValue('MY_VOCAB')
+        vi.mocked(conceptSearchService.getConceptsBySourceCodes).mockResolvedValue([
+          e119,
+          icd9,
+          unmapped,
+        ])
+        const wrapper = mountComponent({ conceptSet: { name: 'Set', items: [] } })
+        const store = useConceptSetsStore()
+        store.currentSet = { name: 'Set', items: [] }
+        const vm = wrapper.vm as unknown as SourceCodeVm
+        vm.sourceCodeInput = 'E11.9, 250.00, Z99.9'
+        await vm.resolvePastedSourceCodes()
+        return { vm, store }
+      }
+
+      it('looks up the standard concepts for the resolved source concepts', async () => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValue([
+          { concept: t2dm, mappedFromIds: [e119.conceptId, icd9.conceptId] },
+        ])
+
+        const { vm } = await resolveCodes()
+
+        expect(conceptSearchService.getStandardConceptMappings).toHaveBeenCalledWith('MY_VOCAB', [
+          e119.conceptId,
+          icd9.conceptId,
+          unmapped.conceptId,
+        ])
+        expect(vm.sourceCodeStandardsBySource.get(e119.conceptId)).toEqual([t2dm])
+        expect(vm.sourceCodeStandardsBySource.has(unmapped.conceptId)).toBe(false)
+        expect(vm.sourceCodeImportTarget).toBe('source')
+      })
+
+      it('adds each mapped standard concept once, with the chosen flags', async () => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValue([
+          { concept: t2dm, mappedFromIds: [e119.conceptId, icd9.conceptId] },
+        ])
+        const { vm, store } = await resolveCodes()
+        const addSpy = vi.spyOn(store, 'addConceptToSet')
+
+        vm.sourceCodeSelectedIds = [e119.conceptId, icd9.conceptId, unmapped.conceptId]
+        vm.sourceCodeImportTarget = 'standard'
+        expect(vm.sourceCodeConceptsToAdd).toEqual([t2dm])
+
+        vm.applySourceCodeConcepts()
+        expect(addSpy).toHaveBeenCalledTimes(1)
+        expect(addSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ conceptId: t2dm.conceptId }),
+          expect.any(Object)
+        )
+        expect(store.currentSet?.items.map(item => item.conceptId)).toEqual([t2dm.conceptId])
+      })
+
+      it('adds source and standard concepts together for the both target', async () => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockResolvedValue([
+          { concept: t2dm, mappedFromIds: [e119.conceptId, icd9.conceptId] },
+        ])
+        const { vm, store } = await resolveCodes()
+
+        vm.sourceCodeSelectedIds = [e119.conceptId, unmapped.conceptId]
+        vm.sourceCodeImportTarget = 'both'
+        vm.applySourceCodeConcepts()
+
+        expect(store.currentSet?.items.map(item => item.conceptId)).toEqual([
+          e119.conceptId,
+          unmapped.conceptId,
+          t2dm.conceptId,
+        ])
+      })
+
+      it('keeps the source concepts importable when the mapping lookup fails', async () => {
+        vi.mocked(conceptSearchService.getStandardConceptMappings).mockRejectedValue(
+          new Error('404')
+        )
+        const { vm, store } = await resolveCodes()
+
+        expect(vm.sourceCodeMappingsFailed).toBe(true)
+        vm.sourceCodeSelectedIds = [e119.conceptId]
+        vm.applySourceCodeConcepts()
+        expect(store.currentSet?.items.map(item => item.conceptId)).toEqual([e119.conceptId])
+      })
     })
 
     it('resets resolved/unresolved state when the input is edited after a failed resolve (issue #159)', async () => {
@@ -954,12 +1072,11 @@ describe('ConceptSetEditor', () => {
       const wrapper = mountComponent({ conceptSet: { name: 'Set', items: [] } })
       const store = useConceptSetsStore()
       store.currentSet = { name: 'Set', items: [] }
-      const addSpy = vi.spyOn(store, 'addConceptToSet')
 
       const vm = wrapper.vm as unknown as {
         jsonInput: string
         parseJsonImport: () => void
-        applyJsonItems: () => void
+        applyJsonItems: (mode: 'append' | 'overwrite') => void
         jsonItems: unknown[]
         jsonError: string
       }
@@ -987,13 +1104,7 @@ describe('ConceptSetEditor', () => {
       expect(vm.jsonError).toBe('')
       expect(vm.jsonItems).toHaveLength(1)
 
-      vm.applyJsonItems()
-      // The imported flags now go in with the add rather than being toggled on
-      // afterwards, so a concept absent from the set lands in one step (#226).
-      expect(addSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ conceptId: 201826 }),
-        expect.objectContaining({ includeDescendants: true })
-      )
+      vm.applyJsonItems('append')
       expect(store.currentSet?.items).toHaveLength(1)
       expect(store.currentSet?.items[0]).toMatchObject({
         conceptId: 201826,
@@ -1015,12 +1126,11 @@ describe('ConceptSetEditor', () => {
       const wrapper = mountComponent({ conceptSet: { name: 'Set', items: [existing] } })
       const store = useConceptSetsStore()
       store.currentSet = { name: 'Set', items: [{ ...existing }] }
-      const toggleSpy = vi.spyOn(store, 'toggleConceptFlag')
 
       const vm = wrapper.vm as unknown as {
         jsonInput: string
         parseJsonImport: () => void
-        applyJsonItems: () => void
+        applyJsonItems: (mode: 'append' | 'overwrite') => void
       }
 
       vm.jsonInput = JSON.stringify({
@@ -1043,10 +1153,9 @@ describe('ConceptSetEditor', () => {
         ],
       })
       vm.parseJsonImport()
-      vm.applyJsonItems()
+      vm.applyJsonItems('append')
 
-      // No toggle for a flag whose desired value already matches.
-      expect(toggleSpy).not.toHaveBeenCalledWith(201826, 'includeDescendants')
+      expect(store.currentSet?.items).toHaveLength(1)
       const item = store.currentSet?.items.find(i => i.conceptId === 201826)
       expect(item?.includeDescendants).toBe(true)
     })
@@ -1122,6 +1231,120 @@ describe('ConceptSetEditor', () => {
       await vm.onSave()
 
       expect(store.syncTags).toHaveBeenCalledWith(mockConceptSet.id, [], [newTag])
+      expect(vm.selectedTags).toEqual([newTag])
+    })
+  })
+
+  describe('source codes tab count (#509)', () => {
+    const countChip = (wrapper: ReturnType<typeof mountComponent>) =>
+      wrapper.find('[data-testid="cs-editor-source-codes-count"]')
+
+    it('shows no count until source codes are resolved, then the real count', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = { ...mockConceptSet, items: [...mockConceptSet.items] }
+      const wrapper = mountComponent({ conceptSet: store.currentSet })
+      await flushPromises()
+
+      expect(countChip(wrapper).exists()).toBe(false)
+
+      vi.spyOn(conceptSearchService, 'resolveConceptSetExpression').mockResolvedValue([
+        mockConceptSet.items[0],
+      ])
+      vi.spyOn(conceptSearchService, 'getMappedSourceCodes').mockResolvedValue([
+        { ...mockConceptSet.items[0], conceptId: 501 },
+        { ...mockConceptSet.items[0], conceptId: 502 },
+      ])
+      await store.resolveIncluded('K')
+      await store.resolveSourceCodes('K')
+      await wrapper.vm.$nextTick()
+
+      expect(countChip(wrapper).text()).toBe('2')
+
+      store.currentSet.items[0].includeMapped = !store.currentSet.items[0].includeMapped
+      await wrapper.vm.$nextTick()
+      expect(countChip(wrapper).exists()).toBe(false)
+    })
+  })
+
+  describe('version history button (#509)', () => {
+    const versionsButton = (wrapper: ReturnType<typeof mountComponent>) =>
+      wrapper.find('[data-testid="cs-editor-versions-btn"]')
+
+    it('says the badge number is the count of saved versions', async () => {
+      vi.mocked(mockedGetVersions).mockResolvedValueOnce([
+        { version: 1, assetId: 123, createdDate: '2024-01-01T00:00:00Z', archived: false },
+        { version: 2, assetId: 123, createdDate: '2024-01-02T00:00:00Z', archived: false },
+        { version: 3, assetId: 123, createdDate: '2024-01-03T00:00:00Z', archived: false },
+      ])
+      const wrapper = mountComponent({ conceptSet: mockConceptSet })
+      await flushPromises()
+
+      expect(versionsButton(wrapper).attributes('aria-label')).toBe('Version history (3 saved versions)')
+      const tooltip = wrapper
+        .findAllComponents({ name: 'VTooltip' })
+        .find(c => c.props('text') === 'Version history (3 saved versions)')
+      expect(tooltip).toBeDefined()
+    })
+
+    it('uses the singular for one saved version', async () => {
+      vi.mocked(mockedGetVersions).mockResolvedValueOnce([
+        { version: 1, assetId: 123, createdDate: '2024-01-01T00:00:00Z', archived: false },
+      ])
+      const wrapper = mountComponent({ conceptSet: mockConceptSet })
+      await flushPromises()
+
+      expect(versionsButton(wrapper).attributes('aria-label')).toBe('Version history (1 saved version)')
+    })
+
+    it('says when there are no saved versions yet', async () => {
+      const wrapper = mountComponent({ conceptSet: mockConceptSet })
+      await flushPromises()
+
+      expect(versionsButton(wrapper).attributes('aria-label')).toBe(
+        'Version history (no saved versions yet)'
+      )
+    })
+  })
+
+  describe('current version row (#509)', () => {
+    type CurrentRowVm = { versionsConfig: { currentVersion: () => { createdBy: { id: number; name: string } } } }
+    const currentRow = (wrapper: ReturnType<typeof mountComponent>) =>
+      (wrapper.vm as unknown as CurrentRowVm).versionsConfig.currentVersion()
+
+    it('names the author of a WebAPI user object instead of printing it', () => {
+      const withUserObject = {
+        ...mockConceptSet,
+        modifiedBy: { id: 7, login: 'ada', name: 'Ada Lovelace' },
+      } as unknown as ConceptSet
+      const wrapper = mountComponent({ conceptSet: withUserObject })
+
+      expect(currentRow(wrapper).createdBy).toEqual({ id: 7, name: 'Ada Lovelace' })
+    })
+
+    it('keeps the bare login string older records carry', () => {
+      const wrapper = mountComponent({ conceptSet: mockConceptSet })
+      expect(currentRow(wrapper).createdBy).toEqual({ id: 0, name: 'testuser' })
+    })
+
+    it('describes the latest saved set, not the previewed version, while previewing', () => {
+      const store = useConceptSetsStore()
+      const latest = {
+        ...mockConceptSet,
+        modifiedBy: 'latest-author',
+        modifiedDate: '2024-06-01T00:00:00Z',
+      }
+      const historic = {
+        ...mockConceptSet,
+        modifiedBy: { id: 9, login: 'old', name: 'Old Author' },
+        modifiedDate: '2024-01-20T00:00:00Z',
+      } as unknown as ConceptSet
+      store.latestSavedSet = latest
+      store.previewVersion = { version: 2, assetId: 123, createdDate: '2024-01-20T00:00:00Z', archived: false }
+      const wrapper = mountComponent({ conceptSet: historic })
+
+      const row = currentRow(wrapper) as unknown as { createdBy: { name: string }; createdDate: string }
+      expect(row.createdBy.name).toBe('latest-author')
+      expect(row.createdDate).toBe('2024-06-01T00:00:00Z')
     })
   })
 })

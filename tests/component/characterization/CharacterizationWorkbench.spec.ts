@@ -19,6 +19,9 @@ const mockResults = vi.mocked(getCharacterizationResults)
 const mockGenerationDesign = vi.mocked(getCharacterizationDesignSnapshot)
 const mockDataSources = {
   sources: [{ sourceId: 12, sourceKey: 'CCAE', sourceName: 'CCAE' }],
+  get generationSources() {
+    return this.sources
+  },
   isLoading: false,
   fetchDataSources: vi.fn().mockResolvedValue(undefined),
 }
@@ -124,6 +127,25 @@ describe('CharacterizationWorkbench', () => {
     const empty = w.findComponent({ name: 'CharacterizationEmptyState' })
     expect(empty.exists()).toBe(true)
     expect(empty.props('variant')).toBe('no-id')
+  })
+
+  it('shows a validation warning beside the design toggle while the design has errors', async () => {
+    const router = makeRouter()
+    const w = mount(CharacterizationWorkbench, {
+      global: { plugins: [router, vuetify], stubs },
+      props: { modelValue: baseDraft(), characterizationId: null,
+               availableCohorts: [], availableFeatureAnalyses: [] },
+    })
+    const toggle = w.find('[data-testid="char-validation-messages-toggle"]')
+    expect(toggle.exists()).toBe(true)
+
+    await toggle.trigger('click')
+    expect(w.emitted('show-validation')).toHaveLength(1)
+
+    await w.setProps({
+      modelValue: { ...baseDraft(), featureAnalyses: [{ id: 3, name: 'FA' }] },
+    })
+    expect(w.find('[data-testid="char-validation-messages-toggle"]').exists()).toBe(false)
   })
 
   it('switches to per-analysis view on toolbar mode change', async () => {
@@ -490,6 +512,8 @@ describe('CharacterizationWorkbench', () => {
     await w.findComponent({ name: 'CharacterizationDesignRail' }).vm.$emit('update:modelValue', baseDraft())
 
     const filtersPanel = w.findComponent({ name: 'ResultsFilterPanel' })
+    await filtersPanel.vm.$emit('update:search', 'Cov A')
+    expect(filtersPanel.props('search')).toBe('Cov A')
     await filtersPanel.vm.$emit('update:selected-analysis-ids', [1])
     await filtersPanel.vm.$emit('update:selected-domains', ['D1'])
     await filtersPanel.vm.$emit('update:selected-cohort-ids', [1])
@@ -512,7 +536,11 @@ describe('CharacterizationWorkbench', () => {
     })
 
     await w.findComponent({ name: 'DataSourceRunTable' }).vm.$emit('show-history', 'CCAE')
-    expect(w.findComponent({ name: 'PreviousRunsDialog' }).props('modelValue')).toBe(true)
+    const history = w.getComponent({ name: 'PreviousRunsDialog' })
+    expect(history.props('modelValue')).toBe(true)
+    history.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(history.props('modelValue')).toBe(false)
     expect(w.findComponent({ name: 'CharacterizationTable1View' }).exists()).toBe(true)
   })
 
@@ -745,5 +773,30 @@ describe('CharacterizationWorkbench', () => {
     await w.findComponent({ name: 'PreviousRunsDialog' }).vm.$emit('select', 'not-a-number')
 
     expect(pushSpy).not.toHaveBeenCalled()
+  })
+
+  it('forwards createDisabledReason to the rail and re-emits create-feature-analysis', async () => {
+    const router = makeRouter()
+    const w = mount(CharacterizationWorkbench, {
+      global: { plugins: [router, vuetify], stubs },
+      props: { modelValue: { name: '', description: '', cohorts: [], featureAnalyses: [], stratas: [] },
+               characterizationId: null, availableCohorts: [], availableFeatureAnalyses: [],
+               createDisabledReason: 'Name it first' },
+    })
+    const rail = w.findComponent({ name: 'CharacterizationDesignRail' })
+    expect(rail.props('createDisabledReason')).toBe('Name it first')
+
+    rail.vm.$emit('create-feature-analysis', { type: 'CUSTOM_FE' })
+    expect(w.emitted('create-feature-analysis')).toEqual([[{ type: 'CUSTOM_FE' }]])
+  })
+
+  it('re-emits edit-feature-analysis from the rail', () => {
+    const w = mount(CharacterizationWorkbench, {
+      global: { plugins: [makeRouter(), vuetify], stubs },
+      props: { modelValue: { name: '', description: '', cohorts: [], featureAnalyses: [], stratas: [] },
+               characterizationId: null, availableCohorts: [], availableFeatureAnalyses: [] },
+    })
+    w.findComponent({ name: 'CharacterizationDesignRail' }).vm.$emit('edit-feature-analysis', 11)
+    expect(w.emitted('edit-feature-analysis')).toEqual([[11]])
   })
 })

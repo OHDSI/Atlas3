@@ -45,6 +45,32 @@ describe('PrevalenceTable', () => {
     setActivePinia(createPinia())
   })
 
+  it('filters rows by covariate name or concept id and updates the count', async () => {
+    const rows = [
+      makeRow({ covariateId: 1, covariateName: 'Perifolliculitis capitis', conceptId: 111 }),
+      makeRow({ covariateId: 2, covariateName: 'Age group 5 - 9', conceptId: 222 }),
+    ]
+    const wrapper = mount(PrevalenceTable, {
+      props: { analysisId: 100, analysisName: 'Race', rows, cohorts: rows[0].cohorts },
+      global: { plugins: [vuetify] },
+      attachTo: document.body,
+    })
+    const input = wrapper.find('[data-testid="char-results-prevalence-filter-100"] input')
+
+    await input.setValue('PERIFOLL')
+    expect(wrapper.text()).toContain('Perifolliculitis capitis')
+    expect(wrapper.text()).not.toContain('Age group 5 - 9')
+    expect(wrapper.text()).toContain('(1 / 2)')
+
+    await input.setValue('222')
+    expect(wrapper.text()).toContain('Age group 5 - 9')
+    expect(wrapper.text()).not.toContain('Perifolliculitis capitis')
+
+    await input.setValue('')
+    expect(wrapper.text()).toContain('(2)')
+    wrapper.unmount()
+  })
+
   it('renders without a Std Diff column for a single cohort', () => {
     const row = makeRow()
     const wrapper = mount(PrevalenceTable, {
@@ -413,6 +439,24 @@ describe('PrevalenceTable sorting and paging', () => {
     await pctHeader().trigger('click')
     expect(pctHeader().attributes('aria-sort')).toBe('ascending')
     expect(pcts()[0]).toBe(0)
+    wrapper.unmount()
+  })
+
+  it('sorts by covariate name with numbers in numeric order, as age groups need', async () => {
+    const names = ['age group: 45 - 49', 'age group: 5 - 9', 'age group: 0 - 4', 'age group: 10 - 14']
+    const rows = names.map((covariateName, i) => makeRow({ covariateId: i + 1, covariateName }))
+    const wrapper = mount(PrevalenceTable, {
+      props: { analysisId: 100, analysisName: 'Demographics', rows, cohorts: rows[0]!.cohorts },
+      global: { plugins: [vuetify] },
+      attachTo: document.body,
+    })
+    const covariateHeader = () => wrapper.findAll('th')[0]!
+    const shown = () => wrapper.findAll('tbody .prevalence-table__covariate').map(cell => cell.text())
+
+    await covariateHeader().trigger('click')
+    await covariateHeader().trigger('click')
+    expect(covariateHeader().attributes('aria-sort')).toBe('ascending')
+    expect(shown()).toEqual(['age group: 0 - 4', 'age group: 5 - 9', 'age group: 10 - 14', 'age group: 45 - 49'])
     wrapper.unmount()
   })
 

@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import IncludedSourceCodesTable from '@/components/concepts/IncludedSourceCodesTable.vue'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getConceptRecordCounts } from '@/services/concept-search.service'
+import { fetchConceptRecordCounts } from '@/services/concept-search.service'
 import { tr } from '../../../helpers/i18n-mock'
 
 vi.mock('@/composables/useI18n', async () => {
@@ -13,7 +13,7 @@ vi.mock('@/composables/useI18n', async () => {
 })
 
 vi.mock('@/services/concept-search.service', () => ({
-  getConceptRecordCounts: vi.fn().mockResolvedValue(new Map()),
+  fetchConceptRecordCounts: vi.fn().mockResolvedValue(new Map()),
 }))
 
 const stubs = {
@@ -98,22 +98,32 @@ describe('IncludedSourceCodesTable', () => {
     expect(wrapper.text()).toContain(tr('cs.manager.sourceCodesEmptyNoIncluded'))
   })
 
+  it('distinguishes included concepts without source codes from an empty expression', () => {
+    const store = useConceptSetsStore()
+    store.includedItems = [{ conceptId: 42 }] as never
+    const wrapper = makeWrapper()
+    expect(wrapper.text()).toContain(tr('cs.manager.sourceCodesEmpty'))
+    expect(wrapper.text()).not.toContain(tr('cs.manager.sourceCodesEmptyNoIncluded'))
+  })
+
   it('triggers resolveSourceCodes when activated', async () => {
     const store = useConceptSetsStore()
     const spy = vi.spyOn(store, 'resolveSourceCodes').mockResolvedValue()
-    makeWrapper({ active: false })
+    const wrapper = makeWrapper({ active: false })
     expect(spy).not.toHaveBeenCalled()
 
-    const wrapper = makeWrapper({ active: true })
-    await wrapper.vm.$nextTick()
+    await wrapper.setProps({ active: true })
     expect(spy).toHaveBeenCalledWith('SYNPUF1K')
   })
 
-  it('renders an error alert with a retry button', () => {
+  it('retries a failed resolution using the current source', async () => {
     const store = useConceptSetsStore()
     store.sourceCodeError = 'Network error'
     const wrapper = makeWrapper()
-    expect(wrapper.find('.stub-alert').exists()).toBe(true)
+    expect(wrapper.get('.stub-alert').text()).toContain('Network error')
+    await wrapper.setProps({ sourceKey: 'OTHER' })
+    await wrapper.get('[data-testid="source-codes-retry-btn"]').trigger('click')
+    expect(vi.mocked(store.resolveSourceCodes).mock.calls).toEqual([['SYNPUF1K'], ['OTHER'], ['OTHER']])
   })
 })
 
@@ -164,6 +174,11 @@ describe('IncludedSourceCodesTable — filtering and pagination (issue #266)', (
 
     expect(wrapper.text()).toContain('Code 1')
     expect(wrapper.text()).not.toContain('Code 2')
+
+    facetBar(wrapper).vm.$emit('clear')
+    await wrapper.vm.$nextTick()
+    expect(facetBar(wrapper).props('activeFilterCount')).toBe(0)
+    expect(wrapper.text()).toContain('Code 2')
   })
 
   it('matches the free-text filter on a substring', async () => {
@@ -205,11 +220,16 @@ describe('IncludedSourceCodesTable — filtering and pagination (issue #266)', (
     expect(table.props('itemsPerPage')).toBe(25)
   })
 
-  it('enables multi-column sort', () => {
+  it('retains the chosen multi-column sort when the page size changes', async () => {
     seed([code(1)])
-    expect(
-      makeWrapper().findComponent({ name: 'AtlasDataTable' }).props('multiSort')
-    ).toBe(true)
+    const wrapper = makeWrapper()
+    const table = wrapper.getComponent({ name: 'AtlasDataTable' })
+    expect(table.props('multiSort')).toBe(true)
+    const sort = [{ key: 'domainId', order: 'asc' }, { key: 'conceptId', order: 'desc' }]
+    table.vm.$emit('update:sortBy', sort)
+    table.vm.$emit('update:itemsPerPage', 25)
+    await wrapper.vm.$nextTick()
+    expect(table.props('sortBy')).toEqual(sort)
   })
 
   it('offers a way back when the filters match nothing', async () => {
@@ -273,6 +293,9 @@ describe('IncludedSourceCodesTable multi-select (#224)', () => {
     await wrapper.get('[data-testid="included-source-codes-row-checkbox-3"] input').setValue(true)
     expect(addOptions(wrapper).props('selectedCount')).toBe(2)
 
+    const chosen = { isExcluded: false, includeDescendants: true, includeMapped: true }
+    addOptions(wrapper).vm.$emit('update:modelValue', chosen)
+    await wrapper.vm.$nextTick()
     addOptions(wrapper).vm.$emit('add')
     await wrapper.vm.$nextTick()
 
@@ -280,7 +303,18 @@ describe('IncludedSourceCodesTable multi-select (#224)', () => {
     expect(emitted).toHaveLength(1)
     const [concepts, flags] = emitted![0] as [Array<{ conceptId: number }>, Record<string, boolean>]
     expect(concepts.map(c => c.conceptId)).toEqual([1, 3])
-    expect(flags.isExcluded).toBe(true)
+    expect(flags).toEqual(chosen)
+  })
+
+  it('cannot select source-to-concept-map rows, which have no concept to add', async () => {
+    seed([code(1), code(0, { conceptName: 'LOCAL-123', vocabularyId: 'JNJ_LOCAL' })])
+    const wrapper = makeWrapper()
+
+    expect(wrapper.text()).toContain('LOCAL-123')
+    expect(wrapper.find('[data-testid="included-source-codes-row-checkbox-0"] input').exists()).toBe(false)
+
+    await wrapper.get('[data-testid="included-source-codes-select-all"] input').setValue(true)
+    expect(addOptions(wrapper).props('selectedCount')).toBe(1)
   })
 
   it('clears the selection after adding', async () => {
@@ -345,7 +379,7 @@ describe('IncludedSourceCodesTable record counts', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.spyOn(useConceptSetsStore(), 'resolveSourceCodes').mockResolvedValue()
-    vi.mocked(getConceptRecordCounts).mockReset().mockResolvedValue(new Map())
+    vi.mocked(fetchConceptRecordCounts).mockReset().mockResolvedValue(new Map())
   })
 
   const row = {
@@ -417,7 +451,7 @@ describe('IncludedSourceCodesTable record counts', () => {
     useWebAPIStore().sources = [
       { sourceKey: 'RES', sourceName: 'Results', daimons: [{ daimonType: 'Results' }] },
     ] as never
-    vi.mocked(getConceptRecordCounts).mockResolvedValue(
+    vi.mocked(fetchConceptRecordCounts).mockResolvedValue(
       new Map([[1, { recordCount: 1234, descendantRecordCount: 5678, personCount: 1, descendantPersonCount: 2 }]])
     )
     const wrapper = mountRich()
@@ -425,16 +459,52 @@ describe('IncludedSourceCodesTable record counts', () => {
 
     wrapper.findComponent({ name: 'AtlasSelect' }).vm.$emit('update:modelValue', 'RES')
     await flushPromises()
-    expect(getConceptRecordCounts).toHaveBeenLastCalledWith('RES', [1])
+    expect(fetchConceptRecordCounts).toHaveBeenLastCalledWith('RES', [1])
     expect(wrapper.find('.rc').text()).toMatch(/^1.?234$/)
     expect(wrapper.find('.drc').text()).toMatch(/^5.?678$/)
   })
 
   it('shows a spinner in the count cells while the counts load', async () => {
-    vi.mocked(getConceptRecordCounts).mockReturnValue(new Promise(() => {}))
+    vi.spyOn(useWebAPIStore(), 'getValidResultsSource').mockReturnValue('RES')
+    vi.mocked(fetchConceptRecordCounts).mockReturnValue(new Promise(() => {}))
     const wrapper = mountRich()
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.rc .stub-progress').exists()).toBe(true)
+  })
+  it('explains that counts cannot be shown when there is no results source', async () => {
+    vi.spyOn(useWebAPIStore(), 'getValidResultsSource').mockReturnValue(null)
+    const wrapper = mountRich()
+    await flushPromises()
+
+    const alert = wrapper.find('[data-testid="source-codes-record-counts-no-source"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain(tr('search.recordCountsNoSource'))
+    expect(fetchConceptRecordCounts).not.toHaveBeenCalled()
+  })
+
+  it('warns when the counts fail to load and retries on request', async () => {
+    useWebAPIStore().sources = [
+      { sourceKey: 'RES', sourceName: 'Results DB', daimons: [{ daimonType: 'Results' }] },
+    ] as never
+    vi.mocked(fetchConceptRecordCounts)
+      .mockRejectedValueOnce(new Error('Gateway Timeout'))
+      .mockResolvedValueOnce(
+        new Map([[1, { recordCount: 7, descendantRecordCount: 8, personCount: 1, descendantPersonCount: 2 }]])
+      )
+    const wrapper = mountRich()
+    await flushPromises()
+
+    const alert = wrapper.find('[data-testid="source-codes-record-counts-error"]')
+    expect(alert.exists()).toBe(true)
+    expect(alert.text()).toContain('Results DB')
+    expect(wrapper.find('.rc').text()).toBe('-')
+
+    await wrapper.get('[data-testid="source-codes-record-counts-retry-btn"]').trigger('click')
+    await flushPromises()
+
+    expect(fetchConceptRecordCounts).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="source-codes-record-counts-error"]').exists()).toBe(false)
+    expect(wrapper.find('.rc').text()).toBe('7')
   })
 })

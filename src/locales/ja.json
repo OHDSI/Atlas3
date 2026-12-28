@@ -157,6 +157,9 @@
     "dataSources": {
       "title": "データソース"
     },
+    "docs": {
+      "title": "ドキュメント"
+    },
     "roleManagement": {
       "title": "ロール管理"
     }
@@ -368,7 +371,13 @@
       "title": "イベントのタイムライン",
       "dayRange": "{start}日目 → {end}日目",
       "axisDay": "日（0 = コホート登録）",
-      "cohortEntry": "コホート登録"
+      "cohortEntry": "コホート登録",
+      "timeRange": "期間",
+      "allTime": "全期間",
+      "days30": "±30日",
+      "year1": "±1年",
+      "selectOnChart": "グラフで選択",
+      "selectOnChartHint": "グラフ上をドラッグして期間を選択してください。"
     },
     "profileEventsTable": {
       "eyebrow": "イベント"
@@ -397,7 +406,10 @@
       "newSample": "新規サンプル",
       "failedToLoadSamples": "サンプルの読み込みに失敗しました",
       "failedToLoadSampleDetail": "サンプル詳細の読み込みに失敗しました",
-      "failedToCreateSample": "サンプルの作成に失敗しました"
+      "failedToCreateSample": "サンプルの作成に失敗しました",
+      "creating": "サンプルを作成中…",
+      "sampleCreated": "サンプル「{name}」を作成しました",
+      "creationInProgress": "このソースのサンプルを作成中です。完了してから次を開始してください。"
     },
     "cohortSampleDetail": {
       "personsCreated": "{count}人 · 作成日 {date}",
@@ -614,7 +626,7 @@
       "permissions": {
         "editRole": "ロールを編集",
         "createNewRole": "新しいロールを作成",
-        "roleNameRequiredLabel": "ロール名 *",
+        "roleNameRequiredLabel": "ロール名",
         "roleNameRequired": "ロール名は必須です",
         "roleNameEmpty": "ロール名を空にすることはできません",
         "roleNameTooLong": "ロール名は 255 文字未満である必要があります",
@@ -632,16 +644,12 @@
         "deleteRoleError": "ロールの削除に失敗しました。もう一度お試しください。",
         "newRole": "新しいロール",
         "noRolesFound": "ロールが見つかりません。最初のロールを作成して開始してください。",
-        "noDescription": "説明なし",
         "backToRoles": "ロールに戻る",
         "editRoleAria": "ロールを編集",
         "deleteRoleAria": "ロールを削除",
         "roleName": "ロール名",
         "editRoleNameAria": "ロール名を編集",
-        "noDescriptionProvided": "説明が提供されていません",
-        "editDescriptionAria": "説明を編集",
         "updateRoleNameError": "ロール名の更新に失敗しました。もう一度お試しください。",
-        "updateDescriptionError": "説明の更新に失敗しました。もう一度お試しください。",
         "noRolesFoundTitle": "ロールが見つかりません",
         "createFirstRoleHint": "ロールベースのアクセス制御を開始するには、最初のロールを作成してください。",
         "createFirstRole": "最初のロールを作成",
@@ -696,7 +704,6 @@
         "readyToImport": "インポート準備完了",
         "importPreviewIntro": "次のロール構成がインポートされます:",
         "roleNameLabel": "ロール名:",
-        "descriptionLabel": "説明:",
         "permissionsLabel": "権限:",
         "usersLabel": "ユーザー:",
         "warningsLabel": "警告:",
@@ -905,7 +912,6 @@
         "placeholder": "層から導出されたコンセプトセットは、条件ビルダーが導入されるとここに表示されます。"
       },
       "saveSuccess": "特性化を保存しました",
-      "versionsTodo": "バージョン統合 TODO — 後続のリリースで characterization-versions.service に接続されます。",
       "executions": {
         "runDisabledNoId": "実行する前に特性化を保存してください。"
       },
@@ -1463,7 +1469,8 @@
         "title": "ジョブが見つかりません"
       },
       "lastUpdated": "最終更新",
-      "autoRefreshOn": "自動更新オン"
+      "autoRefreshOn": "自動更新オン",
+      "myJobs": "自分のジョブ"
     },
     "newSource": "新規ソース",
     "priorityOptions": {

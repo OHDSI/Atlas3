@@ -5,28 +5,56 @@
   >
     <div
       v-show="railOpen"
+      :id="railId"
       class="char-workbench__rail"
     >
       <CharacterizationDesignRail
         :model-value="modelValue"
         :available-cohorts="availableCohorts"
         :available-feature-analyses="availableFeatureAnalyses"
+        :create-disabled-reason="createDisabledReason"
         @update:model-value="(v) => $emit('update:modelValue', v)"
+        @create-feature-analysis="(kind) => emit('create-feature-analysis', kind)"
+        @edit-feature-analysis="(id) => emit('edit-feature-analysis', id)"
       />
     </div>
 
-    <main class="char-workbench__canvas">
-      <button
-        class="rail-toggle"
-        :title="railOpen
-          ? tv('components.workbench.hideDesignPanel')
-          : tv('components.workbench.showDesignPanel')"
-        @click="railOpen = !railOpen"
-      >
-        {{ railOpen
-          ? '◂ ' + tv('components.workbench.hideAnalysisDesign')
-          : '▸ ' + tv('components.workbench.showAnalysisDesign') }}
-      </button>
+    <div class="char-workbench__canvas">
+      <div class="char-workbench__canvas-controls">
+        <button
+          type="button"
+          class="rail-toggle"
+          :aria-expanded="railOpen"
+          :aria-controls="railId"
+          :title="railOpen
+            ? tv('components.workbench.hideDesignPanel')
+            : tv('components.workbench.showDesignPanel')"
+          @click="railOpen = !railOpen"
+        >
+          <span aria-hidden="true">{{ railOpen ? '◂' : '▸' }}</span>
+          {{ railOpen
+            ? tv('components.workbench.hideAnalysisDesign')
+            : tv('components.workbench.showAnalysisDesign') }}
+        </button>
+        <AtlasTooltip
+          v-if="hasDesignProblems"
+          :text="t('components.incidenceRate.viewValidationMessages').value"
+          location="bottom"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <AtlasIconButton
+              v-bind="{ ...tooltipProps, ariaLabel: t('components.incidenceRate.viewValidationMessages').value }"
+              icon="mdi-alert"
+              variant="text"
+              size="sm"
+              tone="danger"
+              class="char-workbench__validation-toggle"
+              data-testid="char-validation-messages-toggle"
+              @click="emit('show-validation')"
+            />
+          </template>
+        </AtlasTooltip>
+      </div>
       <AtlasCollapsibleSection
         :title="t('cohortDefinitions.generation.section.title').value"
         :default-expanded="true"
@@ -168,7 +196,7 @@
         v-else
         variant="no-id"
       />
-    </main>
+    </div>
 
     <PreviousRunsDialog
       v-model:model-value="historyOpen"
@@ -182,12 +210,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { AtlasAlert, AtlasProgressCircular } from '@/components/ui'
+import { AtlasAlert, AtlasIconButton, AtlasProgressCircular, AtlasTooltip } from '@/components/ui'
 import AtlasCollapsibleSection from '@/components/ui/AtlasCollapsibleSection.vue'
 import AtlasSwitch from '@/components/ui/AtlasSwitch.vue'
+import type { FeatureAnalysisCreateKind } from '@/utils/feature-analysis-create-kind'
 import CharacterizationDesignRail from './CharacterizationDesignRail.vue'
 import CharacterizationCanvasToolbar from './CharacterizationCanvasToolbar.vue'
 import CharacterizationRunMeta from './CharacterizationRunMeta.vue'
@@ -207,6 +236,7 @@ import ResultsFilterPanel from '@/components/characterization-results/ResultsFil
 
 import { useI18n } from '@/composables/useI18n'
 import { useCharacterizationStore } from '@/stores/characterization'
+import { validateCharacterization } from '@/utils/characterization-validators'
 import { useDataSourcesStore } from '@/stores/datasources'
 import { useCharacterizationResults } from '@/composables/useCharacterizationResults'
 import { isTerminalStatus } from '@/composables/useExecutionPolling'
@@ -244,12 +274,16 @@ const props = defineProps<{
   characterizationId: number | null
   availableCohorts: CohortDefinitionSummary[]
   availableFeatureAnalyses: FeatureAnalysisListItem[]
+  createDisabledReason?: string
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: CharacterizationDefinition]
+  'create-feature-analysis': [kind: FeatureAnalysisCreateKind]
+  'edit-feature-analysis': [id: number]
   'explore': [row: PrevalenceStat]
   'snackbar': [message: string, severity: 'success' | 'error' | 'info']
+  'show-validation': []
 }>()
 
 const route = useRoute()
@@ -261,6 +295,10 @@ const cohortSizes = ref<Record<string, number>>({})
 const { execution, prevalence, distribution, strataCounts, resultCount, error, loading: resultsLoading, load, reset } = useCharacterizationResults()
 
 const railOpen = ref(!route.params.id)
+const railId = useId()
+const hasDesignProblems = computed(() =>
+  validateCharacterization(props.modelValue).some(m => m.level !== 'info')
+)
 const viewMode = ref<ViewMode>('perAnalysis')
 const config = ref<Table1Config>({ ...DEFAULT_TABLE1_CONFIG })
 const filters = ref<Table1Filters>({ ...DEFAULT_TABLE1_FILTERS })
@@ -379,7 +417,7 @@ const emptyVariant = computed(() => resolveEmptyVariant({
 }))
 
 const runTableSources = computed<RunTableSource[]>(() =>
-  sourcesStore.sources.map((s) => ({
+  sourcesStore.generationSources.map((s) => ({
     sourceId: s.sourceId,
     sourceKey: s.sourceKey,
     sourceName: s.sourceName ?? s.sourceKey,
@@ -420,11 +458,14 @@ const historySourceName = computed<string>(() => resolveHistorySourceName({
 watch(
   () => props.characterizationId,
   async (id, prev) => {
-    if (prev !== undefined && prev !== id) {
+    // prev is null while the parent is still loading the definition; that first
+    // assignment is not a switch, so keep the run already in the URL.
+    const switched = prev != null && prev !== id
+    if (switched) {
       store.dispose()
     }
     if (id == null) return
-    if (prev !== undefined && prev !== id && route.query.run !== undefined) {
+    if (switched && route.query.run !== undefined) {
       const { run: _run, ...rest } = route.query
       void _run
       await router.replace({ query: rest })
@@ -642,11 +683,16 @@ function onExport(): void {
   font-weight: 600;
   color: var(--atlas-color-on-primary);
   cursor: pointer;
-  align-self: flex-start;
 }
 .rail-toggle:hover {
   opacity: 0.9;
 }
+.char-workbench__canvas-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.char-workbench__validation-toggle { color: rgb(var(--v-theme-warning)); }
 @media (max-width: 1024px) {
   .char-workbench { grid-template-columns: 1fr; }
   .char-workbench__rail { display: none; }

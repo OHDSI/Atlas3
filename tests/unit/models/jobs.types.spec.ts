@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseJobType, JOB_TYPE_LABELS, JOB_TYPE_ICONS } from '@/models/jobs.types'
+import { parseJobType, getJobEntityRoute, JOB_TYPE_LABELS, JOB_TYPE_ICONS, type Job } from '@/models/jobs.types'
 
 describe('parseJobType', () => {
   // The name comes from jobInstance.name, i.e. the Spring Batch job name.
@@ -28,5 +28,30 @@ describe('parseJobType', () => {
     expect(parseJobType('')).toBe('UNKNOWN')
     expect(parseJobType(null)).toBe('UNKNOWN')
     expect(parseJobType(undefined)).toBe('UNKNOWN')
+  })
+})
+
+describe('getJobEntityRoute', () => {
+  const job = (type: Job['type'], entityId: number | null): Job => ({
+    id: 1,
+    executionId: 1,
+    type,
+    name: type,
+    status: 'COMPLETED',
+    author: 'anonymous',
+    startTime: null,
+    endTime: null,
+    duration: null,
+    entityId,
+    sourceKey: null,
+    exitMessage: null,
+  })
+
+  it('links incidence rate jobs to the incidence rate editor', () => {
+    expect(getJobEntityRoute(job('irAnalysis', 42))).toBe('/incidence-rates/42')
+  })
+
+  it('returns null when the job has no entity', () => {
+    expect(getJobEntityRoute(job('irAnalysis', null))).toBeNull()
   })
 })

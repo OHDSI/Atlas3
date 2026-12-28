@@ -1,430 +1,441 @@
 <template>
-  <!-- Teleport to body so the drawer + scrim render outside the
-       page-shell layout. Inline rendering causes the scrim to be
-       constrained to the table region instead of covering the
-       whole viewport. -->
-  <Teleport
-    to="body"
-    :disabled="isPagePresentation"
+  <component
+    :is="isPagePresentation ? 'div' : AtlasSideSheet"
+    v-bind="drawerProps"
+    :class="{ 'cs-editor__page': isPagePresentation }"
+    @update:model-value="onDrawerModelValueChange"
   >
-    <component
-      :is="isPagePresentation ? 'div' : VNavigationDrawer"
-      v-bind="drawerProps"
-      :class="{ 'cs-editor__page': isPagePresentation }"
-      @update:model-value="onDrawerModelValueChange"
-    >
-      <div class="cs-editor__shell">
-        <aside
-          class="cs-editor__rail"
-          aria-hidden="true"
-        >
-          <div class="cs-editor__rail-text">
-            {{ drawerRailLabel }}
-          </div>
-        </aside>
+    <div class="cs-editor__shell">
+      <aside
+        class="cs-editor__rail"
+        aria-hidden="true"
+      >
+        <div class="cs-editor__rail-text">
+          {{ drawerRailLabel }}
+        </div>
+      </aside>
 
-        <div class="cs-editor h-100 d-flex flex-column cs-editor__content">
-          <!-- Modern editor header: eyebrow + accent rule + inline-edit
-             title (replaces the legacy v-card-title with grey border).
-             Actions are pushed to a single action row aligned with the
-             title block. -->
-          <header class="cs-editor__header">
-            <div class="cs-editor__title-block">
-              <div class="cs-editor__eyebrow-row">
-                <span class="text-eyebrow">{{ eyebrowText }}</span>
-                <span class="cs-editor__accent-rule" />
-              </div>
-              <v-form
-                v-model="formValid"
-                @submit.prevent
-              >
-                <input
-                  :value="form.name"
-                  type="text"
-                  class="cs-editor__title-input"
-                  :placeholder="
-                    t('cs.manager.untitledPlaceholder').value
-                  "
-                  :disabled="loading || isPreviewing"
-                  :aria-label="t('columns.name').value"
-                  @input="onTitleInput"
-                >
-                <p
-                  v-if="nameError"
-                  class="cs-editor__title-error"
-                >
-                  {{ nameError }}
-                </p>
-              </v-form>
-              <AssetAuthorship
-                v-if="authorship"
-                v-bind="authorship"
-                class="cs-editor__authorship"
-              />
+      <div class="cs-editor h-100 d-flex flex-column cs-editor__content">
+        <!-- Modern editor header: eyebrow + accent rule + inline-edit
+           title (replaces the legacy v-card-title with grey border).
+           Actions are pushed to a single action row aligned with the
+           title block. -->
+        <header class="cs-editor__header">
+          <div class="cs-editor__title-block">
+            <div class="cs-editor__eyebrow-row">
+              <span class="text-eyebrow">{{ eyebrowText }}</span>
+              <span class="cs-editor__accent-rule" />
             </div>
-
-            <div class="cs-editor__actions">
-              <AtlasTooltip
-                v-if="!embedded"
-                :text="t('common.tags').value"
-                location="bottom"
-              >
-                <template #activator="{ props: tooltipProps }">
-                  <AtlasBadge
-                    v-bind="tooltipProps"
-                    :content="selectedTags.length"
-                    :model-value="selectedTags.length > 0"
-                    color="primary"
-                    offset-x="6"
-                    offset-y="6"
-                  >
-                    <AtlasIconButton
-                      icon="mdi-tag-multiple"
-                      data-testid="cs-editor-tags-btn"
-                      v-bind="{ ariaLabel: t('common.tags').value }"
-                      variant="text"
-                      size="sm"
-                      :disabled="loading || !!store.previewVersion"
-                      @click="showTagsDialog = true"
-                    />
-                  </AtlasBadge>
-                </template>
-              </AtlasTooltip>
-
-              <AtlasTooltip
-                v-if="!embedded && isEditMode && props.conceptSet?.id"
-                :text="t('components.access.configureAccess').value"
-                location="bottom"
-              >
-                <template #activator="{ props: tooltipProps }">
-                  <EntityAccessLockButton
-                    v-bind="{ ...tooltipProps, ariaLabel: t('components.access.configureAccess').value }"
-                    size="sm"
-                    data-testid="cs-editor-access-btn"
-                    @click="showAccessDialog = true"
-                  />
-                </template>
-              </AtlasTooltip>
-
-              <AtlasTooltip
-                v-if="!embedded && isEditMode && props.conceptSet?.id"
-                :text="t('cohortDefinitions.cohortDefinitionManager.tabs.versions').value"
-                location="bottom"
-              >
-                <template #activator="{ props: tooltipProps }">
-                  <AtlasBadge
-                    v-bind="tooltipProps"
-                    :content="versionCount"
-                    :model-value="versionCount > 0"
-                    color="primary"
-                    offset-x="6"
-                    offset-y="6"
-                  >
-                    <AtlasIconButton
-                      icon="mdi-history"
-                      v-bind="{ ariaLabel: 'Version history' }"
-                      variant="text"
-                      size="sm"
-                      @click="showVersionsDialog = true"
-                    />
-                  </AtlasBadge>
-                </template>
-              </AtlasTooltip>
-
-              <AtlasIconButton
-                v-if="isPreviewing"
-                icon="mdi-undo"
-                v-bind="{ ariaLabel: t('common.backToCurrent').value }"
-                variant="text"
-                size="sm"
-                @click="emit('back-to-current')"
+            <AtlasForm
+              v-model="formValid"
+              @submit.prevent
+            >
+              <AtlasInlineField
+                kind="heading"
+                solid
+                :value="form.name"
+                class="cs-editor__title-input"
+                :placeholder="
+                  t('cs.manager.untitledPlaceholder').value
+                "
+                :disabled="loading || isPreviewing"
+                :aria-label="t('columns.name').value"
+                @input="onTitleInput"
               />
+              <p
+                v-if="nameError"
+                class="cs-editor__title-error"
+              >
+                {{ nameError }}
+              </p>
+            </AtlasForm>
+            <AssetAuthorship
+              v-if="authorship"
+              v-bind="authorship"
+              class="cs-editor__authorship"
+            />
+          </div>
 
-              <AtlasMenu>
-                <template #activator="{ props: menuProps }">
+          <div class="cs-editor__actions">
+            <AtlasTooltip
+              v-if="!embedded"
+              :text="t('common.tags').value"
+              location="bottom"
+            >
+              <template #activator="{ props: tooltipProps }">
+                <AtlasBadge
+                  v-bind="tooltipProps"
+                  :content="selectedTags.length"
+                  :model-value="selectedTags.length > 0"
+                  color="primary"
+                  offset-x="6"
+                  offset-y="6"
+                >
                   <AtlasIconButton
-                    v-bind="{ ...menuProps, ariaLabel: t('common.export').value }"
-                    icon="mdi-tools"
+                    icon="mdi-tag-multiple"
+                    data-testid="cs-editor-tags-btn"
+                    v-bind="{ ariaLabel: t('common.tags').value }"
                     variant="text"
                     size="sm"
-                    data-testid="cs-editor-actions-menu"
+                    :disabled="loading || !!store.previewVersion"
+                    @click="showTagsDialog = true"
+                  />
+                </AtlasBadge>
+              </template>
+            </AtlasTooltip>
+
+            <AtlasTooltip
+              v-if="!embedded && isEditMode && props.conceptSet?.id"
+              :text="t('components.access.configureAccess').value"
+              location="bottom"
+            >
+              <template #activator="{ props: tooltipProps }">
+                <EntityAccessLockButton
+                  v-bind="{ ...tooltipProps, ariaLabel: t('components.access.configureAccess').value }"
+                  size="sm"
+                  data-testid="cs-editor-access-btn"
+                  @click="showAccessDialog = true"
+                />
+              </template>
+            </AtlasTooltip>
+
+            <AtlasTooltip
+              v-if="!embedded && isEditMode && props.conceptSet?.id"
+              :text="versionHistoryLabel"
+              location="bottom"
+            >
+              <template #activator="{ props: tooltipProps }">
+                <AtlasBadge
+                  v-bind="tooltipProps"
+                  :content="versionCount"
+                  :model-value="versionCount > 0"
+                  color="primary"
+                  offset-x="6"
+                  offset-y="6"
+                >
+                  <AtlasIconButton
+                    icon="mdi-history"
+                    v-bind="{ ariaLabel: versionHistoryLabel }"
+                    variant="text"
+                    size="sm"
+                    data-testid="cs-editor-versions-btn"
+                    @click="showVersionsDialog = true"
+                  />
+                </AtlasBadge>
+              </template>
+            </AtlasTooltip>
+
+            <AtlasIconButton
+              v-if="isPreviewing"
+              icon="mdi-undo"
+              v-bind="{ ariaLabel: t('common.backToCurrent').value }"
+              variant="text"
+              size="sm"
+              @click="emit('back-to-current')"
+            />
+
+            <AtlasMenu>
+              <template #activator="{ props: menuProps }">
+                <AtlasIconButton
+                  v-bind="{ ...menuProps, ariaLabel: t('common.export').value }"
+                  icon="mdi-tools"
+                  variant="text"
+                  size="sm"
+                  data-testid="cs-editor-actions-menu"
+                />
+              </template>
+              <AtlasList
+                density="compact"
+                min-width="250"
+              >
+                <AtlasListItem
+                  data-testid="cs-editor-download-json"
+                  prepend-icon="mdi-download"
+                  :title="t('cohortDefinitions.cohortDefinitionManager.panels.json').value"
+                  :subtitle="t('common.downloadFile').value"
+                  @click="downloadExpressionJson"
+                />
+                <AtlasListItem
+                  data-testid="cs-editor-copy-json"
+                  prepend-icon="mdi-clipboard-text-outline"
+                  :title="t('common.copyToClipboard').value"
+                  :subtitle="t('cohortDefinitions.cohortDefinitionManager.panels.json').value"
+                  @click="copyExpressionJson"
+                />
+                <AtlasListItem
+                  data-testid="cs-editor-view-json"
+                  prepend-icon="mdi-code-json"
+                  :title="t('components.cohortBuilder.jsonViewEdit').value"
+                  :subtitle="t('cs.manager.importJson').value"
+                  @click="showExpressionJsonDialog = true"
+                />
+                <template v-if="!isPreviewing">
+                  <AtlasListItem
+                    data-testid="cs-editor-paste-ids"
+                    prepend-icon="mdi-clipboard-text-outline"
+                    :title="t('cs.manager.pasteIds').value"
+                    :subtitle="t('cs.manager.pasteIdsMenuSubtitle').value"
+                    @click="showPasteDialog = true"
+                  />
+                  <AtlasListItem
+                    data-testid="cs-editor-import-source-codes"
+                    prepend-icon="mdi-barcode-scan"
+                    :title="t('cs.manager.importSourceCodesButton').value"
+                    :subtitle="t('cs.manager.importSourceCodesMenuSubtitle').value"
+                    @click="showSourceCodeDialog = true"
+                  />
+                  <AtlasListItem
+                    data-testid="cs-editor-import-json"
+                    prepend-icon="mdi-code-json"
+                    :title="t('cs.manager.importJson').value"
+                    :subtitle="t('cs.manager.importJsonMenuSubtitle').value"
+                    @click="showJsonDialog = true"
+                  />
+                  <AtlasListItem
+                    v-if="embedded"
+                    data-testid="cs-editor-import-repository"
+                    prepend-icon="mdi-database-import-outline"
+                    :title="t('cs.manager.importFromRepository').value"
+                    :subtitle="t('cs.manager.importFromRepositoryMenuSubtitle').value"
+                    @click="showRepositoryPicker = true"
+                  />
+                  <AtlasListItem
+                    data-testid="cs-editor-optimize-menu-item"
+                    prepend-icon="mdi-auto-fix"
+                    :title="t('cs.manager.optimize').value"
+                    :disabled="optimizeDisabled"
+                    @click="showOptimizeDialog = true"
                   />
                 </template>
-                <AtlasList
-                  density="compact"
-                  min-width="250"
-                >
-                  <AtlasListItem
-                    data-testid="cs-editor-download-json"
-                    prepend-icon="mdi-download"
-                    :title="t('cohortDefinitions.cohortDefinitionManager.panels.json').value"
-                    :subtitle="t('common.downloadFile').value"
-                    @click="downloadExpressionJson"
-                  />
-                  <AtlasListItem
-                    data-testid="cs-editor-copy-json"
-                    prepend-icon="mdi-clipboard-text-outline"
-                    :title="t('common.copyToClipboard').value"
-                    :subtitle="t('cohortDefinitions.cohortDefinitionManager.panels.json').value"
-                    @click="copyExpressionJson"
-                  />
-                  <AtlasListItem
-                    data-testid="cs-editor-view-json"
-                    prepend-icon="mdi-code-json"
-                    :title="t('components.cohortBuilder.jsonViewEdit').value"
-                    :subtitle="t('cs.manager.importJson').value"
-                    @click="showExpressionJsonDialog = true"
-                  />
-                  <template v-if="!isPreviewing">
-                    <AtlasListItem
-                      data-testid="cs-editor-paste-ids"
-                      prepend-icon="mdi-clipboard-text-outline"
-                      :title="t('cs.manager.pasteIds').value"
-                      :subtitle="t('cs.manager.pasteIdsMenuSubtitle').value"
-                      @click="showPasteDialog = true"
-                    />
-                    <AtlasListItem
-                      data-testid="cs-editor-import-source-codes"
-                      prepend-icon="mdi-barcode-scan"
-                      :title="t('cs.manager.importSourceCodesButton').value"
-                      :subtitle="t('cs.manager.importSourceCodesMenuSubtitle').value"
-                      @click="showSourceCodeDialog = true"
-                    />
-                    <AtlasListItem
-                      data-testid="cs-editor-import-json"
-                      prepend-icon="mdi-code-json"
-                      :title="t('cs.manager.importJson').value"
-                      :subtitle="t('cs.manager.importJsonMenuSubtitle').value"
-                      @click="showJsonDialog = true"
-                    />
-                    <AtlasListItem
-                      data-testid="cs-editor-optimize-menu-item"
-                      prepend-icon="mdi-auto-fix"
-                      :title="t('cs.manager.optimize').value"
-                      :disabled="optimizeDisabled"
-                      @click="showOptimizeDialog = true"
-                    />
-                  </template>
-                </AtlasList>
-              </AtlasMenu>
+              </AtlasList>
+            </AtlasMenu>
 
+            <AtlasButton
+              variant="ghost"
+              data-testid="cs-editor-close-btn"
+              @click="onClose"
+            >
+              {{ t('common.close') }}
+            </AtlasButton>
+
+            <DisabledReasonTooltip :reason="isPreviewing && canWrite ? '' : saveDisabledReason">
               <AtlasButton
-                variant="ghost"
-                data-testid="cs-editor-close-btn"
-                @click="onClose"
+                :disabled="loading || (isPreviewing ? !canWrite : !formValid || !canSubmit)"
+                :loading="loading"
+                data-testid="cs-editor-primary-btn"
+                @click="embedded ? onApply() : isPreviewing ? requestSavePreviewAsCurrent() : onSave()"
               >
-                {{ t('common.close') }}
+                {{
+                  embedded
+                    ? t('common.apply')
+                    : isPreviewing
+                      ? t('common.saveAsCurrentVersion')
+                      : isEditMode
+                        ? t('common.save')
+                        : t('common.create')
+                }}
               </AtlasButton>
+            </DisabledReasonTooltip>
+          </div>
+        </header>
 
-              <DisabledReasonTooltip :reason="isPreviewing ? '' : saveDisabledReason">
-                <AtlasButton
-                  :disabled="isPreviewing ? loading : !formValid || loading || !canSubmit"
-                  :loading="loading"
-                  data-testid="cs-editor-primary-btn"
-                  @click="embedded ? onApply() : isPreviewing ? requestSavePreviewAsCurrent() : onSave()"
+        <div class="cs-editor__main">
+          <!-- Tabs rail: same shared treatment as the outer page tabs.
+           Hidden (not unmounted) while a concept detail is open so the
+           active tab's state, e.g. search results, survives going back. -->
+          <nav
+            v-show="!viewingConcept"
+            class="page-tabs-rail cs-editor__tabs-rail"
+          >
+            <AtlasTabs
+              v-model="activeTab"
+              align-tabs="start"
+              density="comfortable"
+              color="primary"
+              slider-color="primary"
+              bg-color="transparent"
+              class="page-tabs"
+            >
+              <AtlasTab value="selected">
+                <AtlasIcon
+                  start
+                  icon="mdi-checkbox-marked-circle-outline"
+                />
+                {{ t('cs.manager.tabs.selected') }}
+                <AtlasChip
+                  size="sm"
+                  tone="primary"
+                  class="cs-editor__tab-count"
+                >
+                  {{ itemCount }}
+                </AtlasChip>
+              </AtlasTab>
+              <AtlasTab value="included">
+                <AtlasIcon
+                  start
+                  icon="mdi-family-tree"
+                />
+                {{ t('cs.manager.tabs.included') }}
+                <AtlasChip
+                  size="sm"
+                  tone="primary"
+                  class="cs-editor__tab-count"
+                >
+                  {{ store.includedLoading ? '…' : store.includedItems.length }}
+                </AtlasChip>
+              </AtlasTab>
+              <AtlasTab value="source-codes">
+                <AtlasIcon
+                  start
+                  icon="mdi-barcode-scan"
+                />
+                {{ t('cs.manager.tabs.sourceCodes') }}
+                <AtlasChip
+                  v-if="store.sourceCodeLoading || store.sourceCodesResolved"
+                  size="sm"
+                  tone="primary"
+                  class="cs-editor__tab-count"
+                  data-testid="cs-editor-source-codes-count"
+                >
+                  {{ store.sourceCodeLoading ? '…' : store.sourceCodeItems.length }}
+                </AtlasChip>
+              </AtlasTab>
+              <AtlasTab value="search">
+                <AtlasIcon
+                  start
+                  icon="mdi-magnify"
+                />
+                {{ t('search.tabs.search') }}
+              </AtlasTab>
+              <AtlasTab value="recommend">
+                <AtlasIcon
+                  start
+                  icon="mdi-lightbulb-on-outline"
+                />
+                {{ t('cs.manager.tabs.recommend') }}
+              </AtlasTab>
+              <AtlasTab value="compare">
+                <AtlasIcon
+                  start
+                  icon="mdi-compare"
+                />
+                {{ t('cs.browser.compare.compare') }}
+              </AtlasTab>
+            </AtlasTabs>
+          </nav>
+
+          <div
+            v-show="!viewingConcept"
+            class="cs-editor__body"
+          >
+            <v-window v-model="activeTab">
+              <!-- Selected Concepts Tab -->
+              <v-window-item value="selected">
+                <AtlasAlert
+                  v-if="missingConceptIds.length > 0"
+                  severity="warning"
+                  :title="t('cs.manager.missingConceptsTitle').value"
+                  class="mb-3"
+                  data-testid="cs-editor-missing-concepts"
                 >
                   {{
-                    embedded
-                      ? t('common.apply')
-                      : isPreviewing
-                        ? t('common.saveAsCurrentVersion')
-                        : isEditMode
-                          ? t('common.save')
-                          : t('common.create')
+                    t('cs.manager.missingConceptsMessage', { sourceKey, count: missingConceptIds.length, ids: missingConceptIds.join(', ') }).value
                   }}
-                </AtlasButton>
-              </DisabledReasonTooltip>
-            </div>
-          </header>
+                </AtlasAlert>
+                <ConceptSetTable
+                  :items="store.currentSet?.items || []"
+                  :loading="false"
+                  :source-key="sourceKey"
+                  @toggle:descendants="onToggleDescendants"
+                  @toggle:mapped="onToggleMapped"
+                  @toggle:exclude="onToggleExclude"
+                  @remove="onRemoveFromSet"
+                  @view-concept="onViewConcept"
+                />
+              </v-window-item>
 
-          <div class="cs-editor__main">
-            <!-- Tabs rail: same shared treatment as the outer page tabs. -->
-            <nav class="page-tabs-rail cs-editor__tabs-rail">
-              <AtlasTabs
-                v-model="activeTab"
-                align-tabs="start"
-                density="comfortable"
-                color="primary"
-                slider-color="primary"
-                bg-color="transparent"
-                class="page-tabs"
-              >
-                <AtlasTab value="selected">
-                  <AtlasIcon
-                    start
-                    icon="mdi-checkbox-marked-circle-outline"
-                  />
-                  {{ t('cs.manager.tabs.selected') }}
-                  <AtlasChip
-                    size="sm"
-                    tone="primary"
-                    class="cs-editor__tab-count"
-                  >
-                    {{ itemCount }}
-                  </AtlasChip>
-                </AtlasTab>
-                <AtlasTab value="included">
-                  <AtlasIcon
-                    start
-                    icon="mdi-family-tree"
-                  />
-                  {{ t('cs.manager.tabs.included') }}
-                  <AtlasChip
-                    size="sm"
-                    tone="primary"
-                    class="cs-editor__tab-count"
-                  >
-                    {{ store.includedLoading ? '…' : store.includedItems.length }}
-                  </AtlasChip>
-                </AtlasTab>
-                <AtlasTab value="source-codes">
-                  <AtlasIcon
-                    start
-                    icon="mdi-barcode-scan"
-                  />
-                  {{ t('cs.manager.tabs.sourceCodes') }}
-                  <AtlasChip
-                    size="sm"
-                    tone="primary"
-                    class="cs-editor__tab-count"
-                  >
-                    {{ store.sourceCodeLoading ? '…' : store.sourceCodeItems.length }}
-                  </AtlasChip>
-                </AtlasTab>
-                <AtlasTab value="search">
-                  <AtlasIcon
-                    start
-                    icon="mdi-magnify"
-                  />
-                  {{ t('search.tabs.search') }}
-                </AtlasTab>
-                <AtlasTab value="recommend">
-                  <AtlasIcon
-                    start
-                    icon="mdi-lightbulb-on-outline"
-                  />
-                  {{ t('cs.manager.tabs.recommend') }}
-                </AtlasTab>
-                <AtlasTab value="compare">
-                  <AtlasIcon
-                    start
-                    icon="mdi-compare"
-                  />
-                  {{ t('cs.browser.compare.compare') }}
-                </AtlasTab>
-              </AtlasTabs>
-            </nav>
+              <!-- Included Concepts Tab -->
+              <v-window-item value="included">
+                <IncludedConceptsTable
+                  :items="store.includedItems"
+                  :loading="store.includedLoading"
+                  :error="store.includedError"
+                  :manual-count="store.currentSet?.items?.length ?? 0"
+                  :source-key="sourceKey"
+                  @view-concept="onViewConcept"
+                  @add-concepts="onAddFromResolved"
+                  @retry="store.resolveIncluded(sourceKey)"
+                />
+              </v-window-item>
 
-            <div class="cs-editor__body">
-              <v-window v-model="activeTab">
-                <!-- Selected Concepts Tab -->
-                <v-window-item value="selected">
-                  <AtlasAlert
-                    v-if="missingConceptIds.length > 0"
-                    severity="warning"
-                    :title="t('cs.manager.missingConceptsTitle').value"
-                    class="mb-3"
-                    data-testid="cs-editor-missing-concepts"
-                  >
-                    {{
-                      t('cs.manager.missingConceptsMessage', { sourceKey, count: missingConceptIds.length, ids: missingConceptIds.join(', ') }).value
-                    }}
-                  </AtlasAlert>
-                  <ConceptSetTable
-                    :items="store.currentSet?.items || []"
-                    :loading="false"
-                    :source-key="sourceKey"
-                    @toggle:descendants="onToggleDescendants"
-                    @toggle:mapped="onToggleMapped"
-                    @toggle:exclude="onToggleExclude"
-                    @remove="onRemoveFromSet"
-                    @view-concept="onViewConcept"
-                  />
-                </v-window-item>
+              <!-- Source Codes Tab -->
+              <v-window-item value="source-codes">
+                <IncludedSourceCodesTable
+                  :active="activeTab === 'source-codes'"
+                  :source-key="sourceKey"
+                  @view-concept="onViewConcept"
+                  @add-concepts="onAddFromResolved"
+                />
+              </v-window-item>
 
-                <!-- Included Concepts Tab -->
-                <v-window-item value="included">
-                  <IncludedConceptsTable
-                    :items="store.includedItems"
-                    :loading="store.includedLoading"
-                    :error="store.includedError"
-                    :manual-count="store.currentSet?.items?.length ?? 0"
-                    :source-key="sourceKey"
-                    @view-concept="onViewConcept"
-                    @add-concepts="onAddFromResolved"
-                    @retry="store.resolveIncluded(sourceKey)"
-                  />
-                </v-window-item>
+              <!-- Search Tab -->
+              <v-window-item value="search">
+                <ConceptSearchEmbed
+                  @add-concept="onAddConcept"
+                  @add-concepts="onAddConcepts"
+                  @remove-concept="onRemoveConcept"
+                  @view-concept="onViewConcept"
+                />
+              </v-window-item>
 
-                <!-- Source Codes Tab -->
-                <v-window-item value="source-codes">
-                  <IncludedSourceCodesTable
-                    :active="activeTab === 'source-codes'"
-                    :source-key="sourceKey"
-                    @view-concept="onViewConcept"
-                    @add-concepts="onAddFromResolved"
-                  />
-                </v-window-item>
+              <!-- Recommend Tab -->
+              <v-window-item value="recommend">
+                <RecommendTab
+                  :active="activeTab === 'recommend'"
+                  @concepts-added="onRecommendedConceptsAdded"
+                />
+              </v-window-item>
 
-                <!-- Search Tab -->
-                <v-window-item value="search">
-                  <ConceptSearchEmbed
-                    @add-concept="onAddConcept"
-                    @add-concepts="onAddConcepts"
-                    @remove-concept="onRemoveConcept"
-                    @view-concept="onViewConcept"
-                  />
-                </v-window-item>
+              <v-window-item value="compare">
+                <CompareTab :active="activeTab === 'compare'" />
+              </v-window-item>
+            </v-window>
+          </div>
 
-                <!-- Recommend Tab -->
-                <v-window-item value="recommend">
-                  <RecommendTab
-                    :active="activeTab === 'recommend'"
-                    @concepts-added="onRecommendedConceptsAdded"
-                  />
-                </v-window-item>
-
-                <v-window-item value="compare">
-                  <CompareTab :active="activeTab === 'compare'" />
-                </v-window-item>
-              </v-window>
-            </div>
-
-            <!-- Concept detail overlays the tabs menu + body (header stays
-             visible) when a concept is opened from any table. The back
-             arrow inside the detail clears it. -->
-            <div
-              v-if="viewingConcept"
-              class="cs-editor__detail-overlay"
-              data-testid="concept-set-editor-inline-detail"
-            >
-              <ConceptDetailContent
-                :source-key="viewingConcept.sourceKey"
-                :concept-id="viewingConcept.conceptId"
-                :on-back="() => (viewingConcept = null)"
-                @navigate="onInlineConceptNavigate"
-              />
-            </div>
+          <!-- Concept detail replaces the tabs menu + body in normal flow
+           (header stays visible) when a concept is opened from any table.
+           The back arrow inside the detail clears it. -->
+          <div
+            v-if="viewingConcept"
+            class="cs-editor__detail"
+            data-testid="concept-set-editor-inline-detail"
+          >
+            <ConceptDetailContent
+              :source-key="viewingConcept.sourceKey"
+              :concept-id="viewingConcept.conceptId"
+              :on-back="() => (viewingConcept = null)"
+              @navigate="onInlineConceptNavigate"
+            />
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- Versions Dialog -->
-      <AtlasDialog
-        v-model="showVersionsDialog"
-        :eyebrow="t('common.history').value"
-        :title="t('cohortDefinitions.cohortDefinitionManager.tabs.versions').value"
-        :close-label="t('common.close').value"
-        max-width="1200"
-        @close="showVersionsDialog = false"
-      >
-        <VersionsTabContent
-          v-if="showVersionsDialog && props.conceptSet?.id"
-          :config="versionsConfig"
-        />
-      </AtlasDialog>
-    </component>
-  </Teleport>
+    <!-- Versions Dialog -->
+    <AtlasDialog
+      v-model="showVersionsDialog"
+      :eyebrow="t('common.history').value"
+      :title="t('cohortDefinitions.cohortDefinitionManager.tabs.versions').value"
+      :close-label="t('common.close').value"
+      max-width="1200"
+      @close="showVersionsDialog = false"
+    >
+      <VersionsTabContent
+        v-if="showVersionsDialog && props.conceptSet?.id"
+        :config="versionsConfig"
+      />
+    </AtlasDialog>
+  </component>
 
   <!-- Tag selection dialog. -->
   <TagSelectionDialog
@@ -450,15 +461,14 @@
     @apply="applyExpressionJson"
   />
 
-  <!-- Confirmation dialogs — kept outside the drawer Teleport so they
-       remain in the component's normal render tree but are themselves
-       v-dialogs (which Vuetify already teleports to body). -->
+  <!-- Confirmation dialogs — v-dialogs join the overlay stack, so they
+       render above the side sheet regardless of where they're declared. -->
   <AtlasDialog
-    v-model="showCloseConfirm"
+    v-model="showDiscardConfirm"
     :eyebrow="t('common.confirm').value"
     :title="t('common.unsavedChanges').value"
     max-width="440"
-    @close="showCloseConfirm = false"
+    @close="cancelDiscard"
   >
     {{
       t('common.unsavedChangesMessage').value
@@ -466,13 +476,14 @@
     <template #actions>
       <AtlasButton
         variant="ghost"
-        @click="showCloseConfirm = false"
+        @click="cancelDiscard"
       >
         {{ t('common.cancel').value }}
       </AtlasButton>
       <AtlasButton
         variant="danger"
-        @click="confirmClose"
+        data-testid="cs-editor-discard-changes"
+        @click="confirmDiscard"
       >
         {{ t('common.discard').value }}
       </AtlasButton>
@@ -496,6 +507,7 @@
       </AtlasButton>
       <AtlasButton
         :loading="loading"
+        :disabled="!canWrite || loading"
         @click="onSavePreviewAsCurrent"
       >
         {{ t('common.save').value }}
@@ -510,7 +522,7 @@
     v-model="showPasteDialog"
     :eyebrow="t('cs.manager.pasteIds').value"
     :title="t('cs.manager.pasteIdsTitle').value"
-    max-width="640"
+    max-width="1200"
     @close="closePasteDialog"
   >
     <p class="cs-paste__hint">
@@ -557,14 +569,27 @@
       </div>
     </div>
 
+    <ConceptTable
+      v-if="pasteResolved.length"
+      :concepts="pasteResolved"
+      :loading="pasteResolving"
+      :total-items="pasteResolved.length"
+      :items-per-page="25"
+      :visible-column-keys="conceptTablePreferencesStore.visibleColumnKeys"
+      :source-key="sourceKey"
+      :linkable="false"
+      class="mt-4"
+      data-testid="paste-ids-resolved-table"
+    />
+
     <template #actions>
-      <AtlasButton
-        variant="ghost"
+      <ConceptAddOptions
+        v-model="pasteAddFlags"
+        :selected-count="pasteResolved.length"
         :disabled="pasteResolving"
-        @click="closePasteDialog"
-      >
-        {{ t('common.cancel').value }}
-      </AtlasButton>
+        data-testid="paste-ids-add-options"
+        @add="applyPastedConcepts"
+      />
       <AtlasButton
         v-if="!pasteResolved.length && !pasteUnresolved.length"
         :loading="pasteResolving"
@@ -574,11 +599,11 @@
         {{ t('cs.manager.pasteIdsResolveBtn').value }}
       </AtlasButton>
       <AtlasButton
-        v-else
-        :disabled="!pasteResolved.length"
-        @click="applyPastedConcepts"
+        variant="ghost"
+        :disabled="pasteResolving"
+        @click="closePasteDialog"
       >
-        {{ t('cs.manager.pasteIdsAddBtn').value }} {{ pasteResolved.length || '' }}
+        {{ t('common.cancel').value }}
       </AtlasButton>
     </template>
   </AtlasDialog>
@@ -660,16 +685,25 @@
         selectable
         class="mt-4"
       />
+
+      <SourceCodeStandardMappings
+        v-model:target="sourceCodeImportTarget"
+        :sources="filteredSourceCodeConcepts"
+        :standards-by-source="sourceCodeStandardsBySource"
+        :loading="sourceCodeMappingsLoading"
+        :failed="sourceCodeMappingsFailed"
+      />
     </template>
 
     <template #actions>
-      <AtlasButton
-        variant="ghost"
+      <ConceptAddOptions
+        v-if="sourceCodeResolved.length"
+        v-model="sourceCodeAddFlags"
+        :selected-count="sourceCodeConceptsToAdd.length"
         :disabled="sourceCodeResolving"
-        @click="closeSourceCodeDialog"
-      >
-        {{ t('common.cancel').value }}
-      </AtlasButton>
+        data-testid="source-code-add-options"
+        @add="applySourceCodeConcepts"
+      />
       <AtlasButton
         v-if="!sourceCodeResolved.length && !sourceCodeUnresolved.length"
         :loading="sourceCodeResolving"
@@ -679,11 +713,11 @@
         {{ t('cs.manager.pasteIdsResolveBtn').value }}
       </AtlasButton>
       <AtlasButton
-        v-else
-        :disabled="!sourceCodeSelectedIds.length"
-        @click="applySourceCodeConcepts"
+        variant="ghost"
+        :disabled="sourceCodeResolving"
+        @click="closeSourceCodeDialog"
       >
-        {{ t('cs.manager.pasteIdsAddBtn').value }} {{ sourceCodeSelectedIds.length || '' }}
+        {{ t('common.cancel').value }}
       </AtlasButton>
     </template>
   </AtlasDialog>
@@ -694,7 +728,7 @@
     v-model="showJsonDialog"
     :eyebrow="t('cs.manager.importJson').value"
     :title="t('cs.manager.importJsonTitle').value"
-    max-width="640"
+    max-width="1200"
     @close="closeJsonDialog"
   >
     <p class="cs-paste__hint">
@@ -725,6 +759,14 @@
           {{ jsonItems.length }}</span>
       </div>
     </div>
+    <ConceptSetTable
+      v-if="jsonParsed && jsonItems.length"
+      :items="jsonItems"
+      :source-key="sourceKey"
+      readonly
+      class="mt-4"
+      data-testid="json-import-items-table"
+    />
     <div
       v-if="jsonError"
       class="cs-paste__summary"
@@ -754,10 +796,70 @@
       </AtlasButton>
       <AtlasButton
         v-else
-        :disabled="!jsonItems.length"
-        @click="applyJsonItems"
+        variant="secondary"
+        data-testid="cs-editor-json-append"
+        @click="applyJsonItems('append')"
       >
-        {{ t('cs.manager.pasteIdsAddBtn').value }} {{ jsonItems.length || '' }}
+        {{ t('cs.manager.importFromRepositoryAppend').value }}
+      </AtlasButton>
+      <AtlasButton
+        v-if="jsonParsed && jsonItems.length"
+        variant="danger"
+        data-testid="cs-editor-json-overwrite"
+        @click="applyJsonItems('overwrite')"
+      >
+        {{ t('cs.manager.importFromRepositoryOverwrite').value }}
+      </AtlasButton>
+    </template>
+  </AtlasDialog>
+
+  <ConceptSetSelectionDialog
+    v-if="embedded && showRepositoryPicker"
+    v-model="showRepositoryPicker"
+    repository-only
+    @concept-set-selected="onRepositoryConceptSetSelected"
+  />
+
+  <!-- Repository import confirmation: the user chooses append or overwrite. -->
+  <AtlasDialog
+    v-model="showRepositoryImportConfirm"
+    :eyebrow="t('cs.manager.importFromRepository').value"
+    :title="t('cs.manager.importFromRepositoryConfirmTitle').value"
+    max-width="520"
+    data-testid="cs-editor-repository-import-confirm"
+    @close="cancelRepositoryImport"
+  >
+    <p v-if="pendingRepositoryImport">
+      {{
+        tv('cs.manager.importFromRepositoryConfirmMessage', {
+          source: pendingRepositoryImport.name,
+          sourceCount: pendingRepositoryImport.items.length,
+          target: form.name || drawerRailLabel,
+          targetCount: store.currentSet?.items.length ?? 0,
+        })
+      }}
+    </p>
+    <template #actions>
+      <AtlasButton
+        variant="ghost"
+        data-testid="cs-editor-repository-import-cancel"
+        @click="cancelRepositoryImport"
+      >
+        {{ t('common.cancel').value }}
+      </AtlasButton>
+      <AtlasButton
+        variant="secondary"
+        data-testid="cs-editor-repository-import-append"
+        @click="applyRepositoryImport('append')"
+      >
+        {{ t('cs.manager.importFromRepositoryAppend').value }}
+      </AtlasButton>
+      <AtlasButton
+        variant="danger"
+        data-testid="cs-editor-repository-import-overwrite"
+        @click="applyRepositoryImport('overwrite')"
+      >
+        {{ t('cs.manager.importFromRepositoryOverwrite').value }}
       </AtlasButton>
     </template>
   </AtlasDialog>
@@ -780,9 +882,9 @@ import { logger } from '@/utils/logger'
 import { assignedTags } from '@/utils/asset-tags'
 import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
 import AssetAuthorship from '@/components/shared/AssetAuthorship.vue'
-import { ref, computed, inject, watch, toRef, onBeforeUnmount, onMounted } from 'vue'
-import { VNavigationDrawer } from 'vuetify/components'
+import { ref, computed, getCurrentScope, inject, watch, toRef } from 'vue'
 import { useI18n } from '@/composables/useI18n'
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { useConceptTablePreferencesStore } from '@/stores/concept-table-preferences'
 import { useNotifications } from '@/stores/notifications'
@@ -790,8 +892,9 @@ import { usePermissions } from '@/composables/usePermissions'
 import { useEntityAccess } from '@/composables/useEntityAccess'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
-import { isConceptMissing, type ConceptSet, type Concept, type ConceptSetItem, type ConceptAddFlags } from '@/models/concept-set.types'
+import { isConceptMissing, type ConceptSet, type ConceptSetListItem, type Concept, type ConceptSetItem, type ConceptAddFlags } from '@/models/concept-set.types'
 import type { VersionsConfig, VersionsTableItem, User } from '@/components/versions/types'
+import { entityAuthor } from '@/utils/user-display'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
 import type { Tag } from '@/models/cohort.types'
 import ConceptSearchEmbed from './ConceptSearchEmbed.vue'
@@ -804,20 +907,27 @@ import RecommendTab from './RecommendTab.vue'
 import CompareTab from './CompareTab.vue'
 import ConceptSetOptimizeDialog from './ConceptSetOptimizeDialog.vue'
 import ConceptDetailContent from './detail/ConceptDetailContent.vue'
-import { AtlasAlert, AtlasButton, AtlasBadge, AtlasChip, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasTab, AtlasTabs, AtlasTextField, AtlasTooltip } from '@/components/ui'
+import ConceptAddOptions from './ConceptAddOptions.vue'
+import SourceCodeStandardMappings from './SourceCodeStandardMappings.vue'
+import { AtlasForm, AtlasInlineField, AtlasAlert, AtlasButton, AtlasBadge, AtlasChip, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSideSheet, AtlasTab, AtlasTabs, AtlasTextField, AtlasTooltip } from '@/components/ui'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import { getVersions as getConceptSetVersions } from '@/services/concept-set-versions.service'
-import { getConceptsByIds, getConceptsBySourceCodes } from '@/services/concept-search.service'
+import { getConceptsByIds, getConceptsBySourceCodes, getStandardConceptMappings } from '@/services/concept-search.service'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import {
   parsePastedIds,
   parsePastedSourceCodes,
+  indexStandardConceptsBySource,
+  conceptsForImportTarget,
+  type SourceCodeImportTarget,
   parseConceptSetJson,
 } from './concept-set-import'
 import { conceptSetItemToExpressionItem } from '@/utils/api-mappers'
 import { useConceptFacets, type FacetDefinition } from '@/composables/useConceptFacets'
 import ConceptSetJsonDialog from './ConceptSetJsonDialog.vue'
+import ConceptSetSelectionDialog from '@/components/cohort/ConceptSetSelectionDialog.vue'
+import { getConceptSetById } from '@/services/concept-set.service'
 
 const { t, tv } = useI18n()
 const conceptTablePreferencesStore = useConceptTablePreferencesStore()
@@ -856,10 +966,8 @@ const drawerProps = computed(() =>
     ? {}
     : {
         modelValue: props.modelValue,
-        location: 'right',
-        temporary: true,
-        width: drawerWidth.value,
-        style: props.embedded ? { zIndex: 2100 } : undefined,
+        ariaLabel: drawerRailLabel.value,
+        'data-testid': 'concept-set-editor-sheet',
       }
 )
 
@@ -884,6 +992,15 @@ const notify = useNotifications()
 const formValid = ref(false)
 const loading = ref(false)
 const hasUnsavedChanges = ref(false)
+const editorScope = getCurrentScope()
+const editorClosed = () => editorScope?.active === false
+let editRevision = 0
+
+function markEdited() {
+  editRevision++
+  hasUnsavedChanges.value = true
+}
+
 const activeTab = ref<string>('selected') // Tab state for concept building - default to selected
 
 // Inline concept detail view state. When set, the editor body swaps from the
@@ -902,18 +1019,12 @@ function onInlineConceptNavigate(conceptId: number) {
 
 // Reset the inline detail view when the editor closes so reopening starts on
 // the tabs again, not on a stale concept page.
-//
-// Also lock body scroll while the drawer is open. The drawer is teleported to
-// <body>, which means Vuetify's built-in overlay scroll-lock isn't engaged for
-// it consistently across browsers — without this manual lock, wheel/touch
-// scroll inside the panel falls through to the cohort builder page behind it.
 watch(
   () => props.modelValue,
   (open) => {
     if (!open) {
       viewingConcept.value = null
       store.resetIncluded()
-      document.body.style.overflow = ''
     } else {
       // New concept sets open on the Search tab so the user can start adding
       // concepts immediately; existing sets, and new ones already seeded with
@@ -924,19 +1035,10 @@ watch(
       const isExisting = props.conceptSet?.id !== undefined && props.conceptSet?.id !== null
       const hasItems = (props.conceptSet?.items?.length ?? 0) > 0
       activeTab.value = isExisting || hasItems ? 'selected' : 'search'
-      if (!isPagePresentation.value) {
-        document.body.style.overflow = 'hidden'
-      }
     }
   },
   { immediate: true },
 )
-
-// Failsafe: never leak the body-overflow lock if the editor is unmounted
-// while still open (e.g., route change with the drawer visible).
-onBeforeUnmount(() => {
-  document.body.style.overflow = ''
-})
 
 interface FormData {
   name: string
@@ -949,10 +1051,28 @@ const form = ref<FormData>({
 // Version management state
 const showVersionsDialog = ref(false)
 const versionCount = ref(0)
+const versionHistoryLabel = computed(() => {
+  if (versionCount.value === 0) return t('cs.manager.versionHistoryNone').value
+  if (versionCount.value === 1) return t('cs.manager.versionHistoryOne').value
+  return t('cs.manager.versionHistoryMany', { count: versionCount.value }).value
+})
 
 // Confirmation dialog state — replaces native window.confirm calls
 // so close + delete confirmations match the rest of the app.
 const showCloseConfirm = ref(false)
+
+// Only the full-page editor owns the route. As a drawer inside another editor
+// (cohort, incidence rate, characterization), that editor guards the leave.
+const leaveGuard = useUnsavedChangesGuard(
+  () => isPagePresentation.value && hasUnsavedChanges.value,
+  { onDiscard: () => store.closeEditor() }
+)
+const showDiscardConfirm = computed({
+  get: () => showCloseConfirm.value || leaveGuard.showDialog.value,
+  set: (value: boolean) => {
+    if (!value) cancelDiscard()
+  },
+})
 const showSavePreviewConfirm = ref(false)
 
 // Tag selection dialog state.
@@ -966,6 +1086,11 @@ const pasteInput = ref('')
 const pasteResolving = ref(false)
 const pasteResolved = ref<Concept[]>([])
 const pasteUnresolved = ref<number[]>([])
+const pasteAddFlags = ref<Required<ConceptAddFlags>>({
+  isExcluded: false,
+  includeDescendants: false,
+  includeMapped: false,
+})
 
 // Import by source code dialog state.
 const showSourceCodeDialog = ref(false)
@@ -974,6 +1099,11 @@ const sourceCodeResolving = ref(false)
 const sourceCodeResolved = ref<Concept[]>([])
 const sourceCodeUnresolved = ref<string[]>([])
 const sourceCodeSelectedIds = ref<number[]>([])
+const sourceCodeAddFlags = ref<Required<ConceptAddFlags>>({
+  isExcluded: false,
+  includeDescendants: false,
+  includeMapped: false,
+})
 const sourceCodeFilterFacets: FacetDefinition[] = [
   { key: 'vocabularyId', label: 'Vocabulary', display: concept => concept.vocabularyId || '' },
   { key: 'domainId', label: 'Domain', display: concept => concept.domainId || '' },
@@ -988,6 +1118,19 @@ const {
   setTextFilter: setSourceCodeTextFilter,
   clearFilters: clearSourceCodeFilters,
 } = useConceptFacets(sourceCodeResolved, sourceCodeFilterFacets)
+const sourceCodeStandardsBySource = ref<Map<number, Concept[]>>(new Map())
+const sourceCodeMappingsLoading = ref(false)
+const sourceCodeMappingsFailed = ref(false)
+const sourceCodeImportTarget = ref<SourceCodeImportTarget>('source')
+let sourceCodeMappingsRequest = 0
+const sourceCodeConceptsToAdd = computed(() => {
+  const selectedIds = new Set(sourceCodeSelectedIds.value)
+  return conceptsForImportTarget(
+    sourceCodeResolved.value.filter(concept => selectedIds.has(concept.conceptId)),
+    sourceCodeStandardsBySource.value,
+    sourceCodeImportTarget.value
+  )
+})
 
 // Import by JSON dialog state.
 const showJsonDialog = ref(false)
@@ -1020,15 +1163,16 @@ const expressionFilename = computed(() => {
 const injectedSourceKey = inject<{ value: string }>('sourceKey', { value: '' })
 
 const sourceKey = computed<string>(
-  () =>
-    injectedSourceKey.value ||
-    webapiStore.getValidVocabularySource() ||
-    getDefaultSourceKey() ||
-    '',
+  () => injectedSourceKey.value || conceptVocabularyKey(webapiStore),
 )
 
 const showOptimizeDialog = ref(false)
 const optimizeSaving = ref(false)
+
+// Import from repository (embedded editors only).
+const showRepositoryPicker = ref(false)
+const showRepositoryImportConfirm = ref(false)
+const pendingRepositoryImport = ref<{ name: string; items: ConceptSetItem[] } | null>(null)
 
 const optimizeDisabledReason = computed<string>(() => {
   if ((store.currentSet?.items.length ?? 0) < 2) {
@@ -1125,21 +1269,6 @@ watch(
   { immediate: true }
 )
 
-const drawerWidth = ref<number>(0)
-
-function updateDrawerWidth() {
-  drawerWidth.value = Math.max(500, Math.floor(window.innerWidth * 0.95))
-}
-
-onMounted(() => {
-  updateDrawerWidth()
-  window.addEventListener('resize', updateDrawerWidth)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateDrawerWidth)
-})
-
 // Versions configuration
 const versionsConfig = computed<VersionsConfig>(() => {
   const conceptSetId = props.conceptSet?.id
@@ -1158,7 +1287,8 @@ const versionsConfig = computed<VersionsConfig>(() => {
 
 // Get current version row for versions table
 function getCurrentVersionRow(): VersionsTableItem {
-  const conceptSet = props.conceptSet
+  const conceptSet =
+    store.previewVersion && store.latestSavedSet ? store.latestSavedSet : props.conceptSet
   if (!conceptSet) {
     return {
       version: 0,
@@ -1174,9 +1304,7 @@ function getCurrentVersionRow(): VersionsTableItem {
     }
   }
 
-  // ConceptSet has createdBy/modifiedBy as strings (username), not User objects
-  const username = conceptSet.modifiedBy || conceptSet.createdBy || 'Unknown'
-  const createdBy: User = { id: 0, name: username }
+  const createdBy: User = entityAuthor(conceptSet)
 
   // Handle createdDate/modifiedDate which can be string or number
   const dateValue = conceptSet.modifiedDate || conceptSet.createdDate
@@ -1277,7 +1405,9 @@ watch(
 // ============================================================================
 
 async function onSave() {
-  if (!formValid.value) return
+  if (loading.value || !formValid.value || !canSubmit.value) return
+  const submittedRevision = editRevision
+  const original = store.currentSet
 
   loading.value = true
 
@@ -1291,7 +1421,8 @@ async function onSave() {
     const tagsBeforeSave = [...loadedTags.value]
     const tagsToPersist = [...selectedTags.value]
 
-    if (isEditMode.value && props.conceptSet?.id) {
+    const updating = isEditMode.value && !!props.conceptSet?.id
+    if (updating) {
       result = await store.update({
         ...props.conceptSet,
         name: form.value.name,
@@ -1304,22 +1435,44 @@ async function onSave() {
       })
     }
 
+    if (editorClosed() || (!result && original !== store.currentSet)) return
     if (result) {
       const savedId = result?.id
       if (savedId !== undefined && savedId !== null) {
+        const savedEditor = store.currentSet
         const tagResult = await store.syncTags(savedId, tagsBeforeSave, tagsToPersist)
+        if (editorClosed() || savedEditor !== store.currentSet) return
+        selectedTags.value = [...tagsToPersist]
         if (!tagResult.success) {
+          // Some assignments may have succeeded. Retry against the confirmed
+          // subset while keeping the user's requested tags in the editor.
+          loadedTags.value = assignedTags(store.currentSet?.tags)
+          hasUnsavedChanges.value = true
           notify.danger(tv('conceptSets.tagUpdateFailed'), {
             message: tagResult.error,
           })
+          return
         }
         loadedTags.value = [...tagsToPersist]
+      }
+      // The parent reloads or closes on save. Keep newer edits in place
+      // even if the persisted-set watcher reset the dirty flag meanwhile.
+      if (editRevision !== submittedRevision) {
+        hasUnsavedChanges.value = true
+        return
       }
       hasUnsavedChanges.value = false
       emit('save', result)
       if (!isPagePresentation.value) {
         emit('update:modelValue', false)
       }
+    } else {
+      const partiallyCreated = !updating && original?.id != null
+      if (partiallyCreated) hasUnsavedChanges.value = true
+      notify.danger(
+        tv(updating || partiallyCreated ? 'conceptSets.updateFailed' : 'conceptSets.createFailed'),
+        { message: store.error ?? undefined }
+      )
     }
   } finally {
     loading.value = false
@@ -1327,10 +1480,12 @@ async function onSave() {
 }
 
 function requestSavePreviewAsCurrent() {
+  if (!canWrite.value) return
   showSavePreviewConfirm.value = true
 }
 
 async function onSavePreviewAsCurrent() {
+  if (loading.value || !canWrite.value || !isPreviewing.value) return
   loading.value = true
   try {
     const saved = await store.savePreviewAsCurrent()
@@ -1358,7 +1513,7 @@ function onApply() {
 function onTitleInput(event: Event) {
   const target = event.target as HTMLInputElement
   form.value.name = target.value
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onClose() {
@@ -1378,6 +1533,19 @@ function onDrawerModelValueChange(value: boolean) {
   }
 
   onClose()
+}
+
+function cancelDiscard() {
+  showCloseConfirm.value = false
+  leaveGuard.cancelLeave()
+}
+
+function confirmDiscard() {
+  if (leaveGuard.showDialog.value) {
+    void leaveGuard.confirmLeave()
+    return
+  }
+  confirmClose()
 }
 
 function confirmClose() {
@@ -1405,7 +1573,7 @@ function onAddConcept(concept: Concept, flags?: ConceptAddFlags) {
   if (isPreviewing.value) return
   const wasEmpty = (store.currentSet?.items.length ?? 0) === 0
   store.addConceptToSet(concept, flags)
-  hasUnsavedChanges.value = true
+  markEdited()
   showResultAfterFirstAdd(wasEmpty)
 }
 
@@ -1415,7 +1583,7 @@ function onAddConcepts(concepts: Concept[], flags?: ConceptAddFlags) {
   for (const concept of concepts) {
     store.addConceptToSet(concept, flags)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   showResultAfterFirstAdd(wasEmpty)
 }
 
@@ -1436,7 +1604,7 @@ function onAddFromResolved(concepts: Concept[], flags?: ConceptAddFlags) {
 function onRemoveConcept(concept: Concept) {
   if (isPreviewing.value) return
   store.removeConceptFromSet(concept.conceptId)
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 // These address one row rather than a concept id: the same concept can hold
@@ -1445,29 +1613,29 @@ function onRemoveConcept(concept: Concept) {
 function onRemoveFromSet(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.removeConceptItem(item)
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleDescendants(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'includeDescendants')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleMapped(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'includeMapped')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleExclude(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'isExcluded')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onRecommendedConceptsAdded(count: number) {
-  hasUnsavedChanges.value = true
+  markEdited()
   // Same rule as onAddConcept: only jump to Selected when this batch is
   // what populated a previously-empty set, not on every recommend-add (#210).
   if (count > 0 && store.currentSet?.items.length === count) {
@@ -1499,7 +1667,7 @@ function applyExpressionJson(items: ConceptSetItem[]) {
   if (isPreviewing.value || !store.currentSet) return
 
   store.currentSet.items = items.map(item => ({ ...item }))
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   showExpressionJsonDialog.value = false
 }
@@ -1510,11 +1678,11 @@ function applyExpressionJson(items: ConceptSetItem[]) {
 
 // Add resolved Concept[] to the set and surface them on the Selected tab.
 // `addConceptToSet` skips concepts already in the set, so re-pasting is safe.
-function applyConceptsToSet(concepts: Concept[]) {
+function applyConceptsToSet(concepts: Concept[], flags?: ConceptAddFlags) {
   for (const concept of concepts) {
-    store.addConceptToSet(concept)
+    store.addConceptToSet(concept, flags)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
 }
 
@@ -1546,6 +1714,7 @@ async function resolvePastedIds() {
     // endpoint rather than N individual GETs. The endpoint only returns rows
     // for IDs it can resolve, so anything missing from the response is
     // reported as unresolved.
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
     const concepts = await getConceptsByIds(sourceKey.value, ids)
     const found = new Set(concepts.map(c => c.conceptId))
     pasteResolved.value = concepts
@@ -1560,7 +1729,7 @@ async function resolvePastedIds() {
 }
 
 function applyPastedConcepts() {
-  applyConceptsToSet(pasteResolved.value)
+  applyConceptsToSet(pasteResolved.value, pasteAddFlags.value)
   closePasteDialog()
 }
 
@@ -1570,6 +1739,11 @@ function closePasteDialog() {
   pasteResolved.value = []
   pasteUnresolved.value = []
   pasteResolving.value = false
+  pasteAddFlags.value = {
+    isExcluded: false,
+    includeDescendants: false,
+    includeMapped: false,
+  }
 }
 
 // ============================================================================
@@ -1582,9 +1756,49 @@ watch(sourceCodeInput, () => {
     sourceCodeResolved.value = []
     sourceCodeUnresolved.value = []
     sourceCodeSelectedIds.value = []
+    sourceCodeAddFlags.value = {
+      isExcluded: false,
+      includeDescendants: false,
+      includeMapped: false,
+    }
     clearSourceCodeFilters()
+    resetSourceCodeMappings()
   }
 })
+
+function resetSourceCodeMappings() {
+  sourceCodeMappingsRequest++
+  sourceCodeStandardsBySource.value = new Map()
+  sourceCodeMappingsLoading.value = false
+  sourceCodeMappingsFailed.value = false
+  sourceCodeImportTarget.value = 'source'
+}
+
+// A failed mapping lookup must not block the import: the source concepts stay
+// addable and the dialog reports that the mappings are unavailable.
+async function loadSourceCodeMappings(concepts: Concept[]) {
+  resetSourceCodeMappings()
+  if (concepts.length === 0) return
+  const request = sourceCodeMappingsRequest
+  sourceCodeMappingsLoading.value = true
+  try {
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
+    const mappings = await getStandardConceptMappings(
+      sourceKey.value,
+      concepts.map(concept => concept.conceptId)
+    )
+    if (request !== sourceCodeMappingsRequest) return
+    sourceCodeStandardsBySource.value = indexStandardConceptsBySource(mappings)
+  } catch (err) {
+    if (request !== sourceCodeMappingsRequest) return
+    logger.error('ConceptSetEditor', 'Failed to resolve standard concept mappings', err)
+    sourceCodeMappingsFailed.value = true
+  } finally {
+    if (request === sourceCodeMappingsRequest) {
+      sourceCodeMappingsLoading.value = false
+    }
+  }
+}
 
 async function resolvePastedSourceCodes() {
   const codes = parsePastedSourceCodes(sourceCodeInput.value)
@@ -1596,6 +1810,7 @@ async function resolvePastedSourceCodes() {
 
   sourceCodeResolving.value = true
   try {
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
     const concepts = await getConceptsBySourceCodes(sourceKey.value, codes)
     // The vocabulary stores a canonical code that can differ from the typed one
     // only in case/whitespace (matching is commonly case-insensitive), so compare
@@ -1616,11 +1831,11 @@ async function resolvePastedSourceCodes() {
   } finally {
     sourceCodeResolving.value = false
   }
+  await loadSourceCodeMappings(sourceCodeResolved.value)
 }
 
 function applySourceCodeConcepts() {
-  const selectedIds = new Set(sourceCodeSelectedIds.value)
-  applyConceptsToSet(sourceCodeResolved.value.filter(concept => selectedIds.has(concept.conceptId)))
+  applyConceptsToSet(sourceCodeConceptsToAdd.value, sourceCodeAddFlags.value)
   closeSourceCodeDialog()
 }
 
@@ -1632,6 +1847,7 @@ function closeSourceCodeDialog() {
   sourceCodeSelectedIds.value = []
   clearSourceCodeFilters()
   sourceCodeResolving.value = false
+  resetSourceCodeMappings()
 }
 
 // ============================================================================
@@ -1661,27 +1877,35 @@ function parseJsonImport() {
   }
 }
 
-function applyJsonItems() {
-  // Import stays a merge of one row per concept: align an existing row's flags
-  // to the imported values, and only add when the concept is absent. Adding
-  // unconditionally would now append a second row whenever the imported flags
-  // differ from the ones already stored (#226).
-  for (const item of jsonItems.value) {
-    const current = store.currentSet?.items.find(i => i.conceptId === item.conceptId)
-    if (current) {
-      store.setConceptItemFlags(current, item)
-    } else {
-      store.addConceptToSet(item, item)
-    }
+function applyJsonItems(mode: 'append' | 'overwrite') {
+  if (!store.currentSet) return
+
+  const imported = jsonItems.value.map(item => ({ ...item }))
+  if (mode === 'overwrite') {
+    store.applyProposal({ items: imported })
+  } else {
+    const additions = imported.filter(item =>
+      !store.currentSet!.items.some(existing => sameConceptSetItem(existing, item))
+    )
+    store.currentSet.items.push(...additions)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   closeJsonDialog()
 }
 
+function sameConceptSetItem(a: ConceptSetItem, b: ConceptSetItem) {
+  return (
+    a.conceptId === b.conceptId &&
+    !!a.isExcluded === !!b.isExcluded &&
+    !!a.includeDescendants === !!b.includeDescendants &&
+    !!a.includeMapped === !!b.includeMapped
+  )
+}
+
 function onOptimizeOverwrite(items: ConceptSetItem[]) {
   store.applyProposal({ items })
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   showOptimizeDialog.value = false
 }
@@ -1713,6 +1937,63 @@ function closeJsonDialog() {
   jsonItems.value = []
   jsonError.value = ''
   jsonParsed.value = false
+}
+
+// Loads through the service rather than store.fetchOne: fetchOne replaces
+// store.currentSet, which is the set this editor is editing.
+async function onRepositoryConceptSetSelected(selected: ConceptSetListItem) {
+  showRepositoryPicker.value = false
+  loading.value = true
+  let fetched: ConceptSet | null
+  try {
+    fetched = await getConceptSetById(selected.id)
+  } finally {
+    loading.value = false
+  }
+  if (!fetched) {
+    notify.danger(tv('cs.manager.importFromRepositoryFailed', { name: selected.name }))
+    return
+  }
+
+  pendingRepositoryImport.value = { name: fetched.name || selected.name, items: fetched.items ?? [] }
+  if ((store.currentSet?.items.length ?? 0) === 0) {
+    applyRepositoryImport('overwrite')
+    return
+  }
+  showRepositoryImportConfirm.value = true
+}
+
+function cancelRepositoryImport() {
+  showRepositoryImportConfirm.value = false
+  pendingRepositoryImport.value = null
+}
+
+function applyRepositoryImport(mode: 'append' | 'overwrite') {
+  const pending = pendingRepositoryImport.value
+  if (!pending || !store.currentSet) return cancelRepositoryImport()
+
+  const imported = pending.items.map(item => ({ ...item }))
+  if (mode === 'overwrite') {
+    store.applyProposal({ items: imported })
+  } else {
+    // A concept can legitimately appear in several rows with different flags,
+    // so only exact concept-and-flags repeats are skipped.
+    const additions = imported.filter(item =>
+      !store.currentSet!.items.some(existing => sameConceptSetItem(existing, item))
+    )
+    store.currentSet.items.push(...additions)
+  }
+
+  const missingIds = imported.filter(isConceptMissing).map(item => item.conceptId)
+  if (missingIds.length > 0) {
+    notify.warning(tv('components.cohortBuilder.conceptSetMissingConcepts', { name: pending.name }), {
+      message: tv('components.cohortBuilder.conceptSetMissingConceptsDetail', { ids: missingIds.join(', ') }),
+    })
+  }
+
+  markEdited()
+  activeTab.value = 'selected'
+  cancelRepositoryImport()
 }
 </script>
 
@@ -1796,39 +2077,6 @@ function closeJsonDialog() {
   border-radius: 2px;
 }
 
-/* Inline-edit title: looks like an h2 but is editable. Border lights
- * up on hover/focus so the affordance is discoverable without
- * shouting. */
-.cs-editor__title-input {
-  width: 100%;
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.3;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  padding: 2px 0 4px;
-  transition: border-color 120ms ease;
-}
-.cs-editor__title-input::placeholder {
-  color: rgb(var(--v-theme-on-surface-variant));
-  opacity: 0.7;
-  font-weight: 400;
-}
-.cs-editor__title-input:hover {
-  border-bottom-color: var(--atlas-color-outline);
-}
-.cs-editor__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-primary));
-}
-.cs-editor__title-input:disabled {
-  color: rgb(var(--v-theme-on-surface-variant));
-  cursor: not-allowed;
-}
-
 .cs-editor__authorship {
   margin-top: 4px;
 }
@@ -1878,23 +2126,37 @@ function closeJsonDialog() {
   padding: 16px 28px 28px;
 }
 
-/* Concept detail overlays the tabs menu + body within cs-editor__main,
- * leaving the editor header (title / save / close) visible above it.
+/* Concept detail takes the place of the tabs menu + body within
+ * cs-editor__main, leaving the editor header (title / save / close) visible
+ * above it. It is in normal flow, not overlaid on the hidden tabs, so its
+ * height follows its own content rather than whatever the active tab happened
+ * to render (e.g. a one-row search result).
+ *
+ * In the drawer the editor has a bounded height, so this is the scroll
+ * container. On the full page it must not be: the page itself scrolls, and an
+ * inner scroller would produce a second, nested scrollbar.
  *
  * No top padding here: ConceptDetailHeader inside is position: sticky:
  * top: 0, and a sticky element's offset is measured from the padding
  * edge of its nearest scrolling ancestor. Top padding on this element
  * would leave a permanent gap above the stuck header, exposing this
  * container's own background as you scroll (#253). */
-.cs-editor__detail-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
+.cs-editor__detail {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
   background: rgb(var(--v-theme-surface));
   padding: 0 28px 28px;
+}
+.cs-editor__page .cs-editor__detail {
+  overflow-y: visible;
+}
+/* On the full page the header sticks to the window, so it must sit below
+ * the sticky app nav bar rather than slide underneath it. */
+.cs-editor__page .cs-editor__detail :deep(.concept-detail-header) {
+  top: var(--atlas-nav-height, 60px);
 }
 .cs-editor__inline-detail-toolbar {
   padding: 4px 0 12px;

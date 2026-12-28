@@ -44,6 +44,8 @@ const {
 // Webapi mocks: most calls are unused in these tests, but a few flows
 // (load existing cohort, save) need predictable return values.
 vi.mock('@/services/cohort-definition.service', () => ({
+  availableCohortName: vi.fn(async (name: string) => name),
+  isCohortNameTaken: vi.fn().mockResolvedValue(false),
   fetchCDMSources: vi.fn().mockResolvedValue({ success: true, data: [] }),
   getAllConceptSets: vi.fn().mockResolvedValue({ success: true, data: [] }),
   getCohortDefinition: vi.fn().mockResolvedValue({
@@ -269,6 +271,33 @@ describe('CohortBuilder', () => {
     }
   })
 
+  it('validates with the tags assigned to the cohort, not the group roots WebAPI adds', async () => {
+    const { validateCohortDefinition } = await import('@/services/cohort-definition.service')
+    const store = useCohortStore()
+    store.createNewCohort()
+
+    vi.useFakeTimers()
+    try {
+      const wrapper = createWrapper()
+      await wrapper.vm.$nextTick()
+      await vi.advanceTimersByTimeAsync(3000)
+      vi.mocked(validateCohortDefinition).mockClear()
+
+      store.currentCohort!.tags = [
+        { id: 100, name: 'Study phase', groups: [] },
+        { id: 5, name: 'Phase 1', groups: [{ id: 100, name: 'Study phase' }] },
+      ]
+      await wrapper.vm.$nextTick()
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(validateCohortDefinition).toHaveBeenCalled()
+      const postedTags = vi.mocked(validateCohortDefinition).mock.calls.at(-1)![2]
+      expect(postedTags?.map(tag => tag.id)).toEqual([5])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('loadCohort populates internal state when id prop is provided', async () => {
     const wrapper = createWrapper({ id: '42' })
     // Wait for onMounted's loadCohort() to resolve.
@@ -403,7 +432,7 @@ describe('CohortBuilder', () => {
 
     const loadError = wrapper.find('.cohort-builder__load-error')
     expect(loadError.exists()).toBe(true)
-    expect(loadError.text()).toContain('Failed to load cohort')
+    expect(loadError.text()).toContain('There is no cohort definition with ID 7')
     // Cohort 42's criteria must not stay on screen under cohort 7's header.
     expect(wrapper.findComponent({ name: 'CohortExpressionEditor' }).exists()).toBe(false)
 
@@ -873,8 +902,8 @@ describe('CohortBuilder', () => {
     await flushPromises()
 
     expect(setup.expression.ConceptSets).toHaveLength(1)
-    expect(setup.expression.ConceptSets?.[0]).toMatchObject({ id: 27, name: 'Repository Set' })
-    expect(targetRef.value).toBe(27)
+    expect(setup.expression.ConceptSets?.[0]).toMatchObject({ id: 1, name: 'Repository Set' })
+    expect(targetRef.value).toBe(1)
     expect(conceptSetSelectionDialog(wrapper).props('modelValue')).toBe(false)
   })
 
@@ -984,7 +1013,7 @@ describe('CohortBuilder', () => {
       expressionType: 'SIMPLE_EXPRESSION',
     })
     expect(payload.expression.PrimaryCriteria.CriteriaList).toEqual([{ ConditionOccurrence: {} }])
-    expect(conceptSetService.getConceptSetById).toHaveBeenCalledWith(7)
+    expect(conceptSetService.getConceptSetById).toHaveBeenCalledWith(7, { rethrow: true })
     expect(payload.expression.ConceptSets[0].expression.items).toHaveLength(1)
   })
 
@@ -1027,7 +1056,7 @@ describe('CohortBuilder', () => {
     const conceptSetService = await import('@/services/concept-set.service')
     await setup.handleSave()
 
-    expect(conceptSetService.getConceptSetById).not.toHaveBeenCalledWith(7)
+    expect(conceptSetService.getConceptSetById).not.toHaveBeenCalled()
     const payload = vi.mocked(webapi.saveCohortDefinition).mock.calls[0][0] as any
     expect(payload.expression.ConceptSets[0].expression.items).toEqual([])
   })
@@ -2035,12 +2064,12 @@ describe('CohortBuilder', () => {
     expect(setup.cohortName).toBe('')
   })
 
-  it('handleSave returns an empty object when canSave is false (so the bridge resolves)', async () => {
+  it('handleSave explains why when canSave is false (so the bridge resolves)', async () => {
     const wrapper = createWrapper()
     await wrapper.vm.$nextTick()
     const setup = getSetup(wrapper)
     const result = await setup.handleSave()
-    expect(result).toEqual({})
+    expect(result).toEqual({ error: expect.stringMatching(/\S/) })
   })
 
   // ---------------------------------------------------------------------------
@@ -2061,7 +2090,7 @@ describe('CohortBuilder', () => {
     })
 
     const result = await setup.handleSave()
-    expect(result).toEqual({})
+    expect(result).toEqual({ error: setup.errorMessage })
     expect(setup.errorMessage).toBe('Failed to save cohort to server')
     expect(setup.showError).toBe(true)
   })
@@ -2081,11 +2110,56 @@ describe('CohortBuilder', () => {
 
     const result = await setup.handleSave()
 
-    expect(result).toEqual({})
+    expect(result).toEqual({ error: setup.errorMessage })
     // Raw transport text must not leak into the banner.
     expect(setup.errorMessage).toBe('Failed to save cohort to server')
     expect(setup.errorMessage).not.toContain('HTTP 500')
     expect(setup.showError).toBe(true)
+  })
+
+  it('handleSave says the name is taken when the server rejects it as a duplicate', async () => {
+    const wrapper = createWrapper()
+    await wrapper.vm.$nextTick()
+    const setup = getSetup(wrapper)
+    setup.cohortName = 'Taken'
+    Object.assign(setup.expression, { PrimaryCriteria: { CriteriaList: [{ ConditionOccurrence: {} }] } })
+
+    const webapi = await import('@/services/cohort-definition.service')
+    vi.mocked(webapi.saveCohortDefinition).mockResolvedValueOnce({
+      success: false,
+      error: new ApiError('HTTP 409: Key (name)=(Taken) already exists.', 409, null),
+    })
+
+    const result = await setup.handleSave()
+
+    expect(result).toEqual({ error: setup.errorMessage })
+    expect(setup.errorMessage).toBe(
+      'A cohort definition with this name already exists. Choose a different name.'
+    )
+    expect(setup.showError).toBe(true)
+  })
+
+  it('handleSave says the name is taken when the server fails without a 409 on a taken name', async () => {
+    const wrapper = createWrapper()
+    await wrapper.vm.$nextTick()
+    const setup = getSetup(wrapper)
+    setup.cohortName = 'Taken'
+    Object.assign(setup.expression, { PrimaryCriteria: { CriteriaList: [{ ConditionOccurrence: {} }] } })
+
+    const webapi = await import('@/services/cohort-definition.service')
+    vi.mocked(webapi.saveCohortDefinition).mockResolvedValueOnce({
+      success: false,
+      error: new ApiError('HTTP 500: ConstraintViolationException', 500, null),
+    })
+    vi.mocked(webapi.isCohortNameTaken).mockResolvedValueOnce(true)
+
+    const result = await setup.handleSave()
+
+    expect(webapi.isCohortNameTaken).toHaveBeenCalledWith('Taken', undefined)
+    expect(result).toEqual({ error: setup.errorMessage })
+    expect(setup.errorMessage).toBe(
+      'A cohort definition with this name already exists. Choose a different name.'
+    )
   })
 
   it('handleSave surfaces the thrown Error message when saving rejects', async () => {
@@ -2099,7 +2173,7 @@ describe('CohortBuilder', () => {
     vi.mocked(webapi.saveCohortDefinition).mockRejectedValueOnce(new Error('server boom'))
 
     const result = await setup.handleSave()
-    expect(result).toEqual({})
+    expect(result).toEqual({ error: setup.errorMessage })
     expect(setup.errorMessage).toBe('server boom')
     expect(setup.showError).toBe(true)
   })
@@ -2115,7 +2189,7 @@ describe('CohortBuilder', () => {
     vi.mocked(webapi.saveCohortDefinition).mockRejectedValueOnce('plain string failure')
 
     const result = await setup.handleSave()
-    expect(result).toEqual({})
+    expect(result).toEqual({ error: setup.errorMessage })
     expect(setup.errorMessage).toBe('Failed to save cohort')
     expect(setup.showError).toBe(true)
   })

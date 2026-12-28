@@ -60,6 +60,10 @@ describe('pathway workbench state', () => {
     expect(buildRunTableExecutions({ executions: [], liveExecution: { id: 3, sourceKey: 'A', status: 'FAILED' } })).toEqual([])
     expect(resolveActiveRunSummary(null)).toBeNull()
     expect(resolveActiveRunSummary(7)).toEqual({ id: 7, sourceKey: '—', age: undefined })
+    expect(resolveActiveRunSummary(7, [
+      { id: 6, sourceKey: 'A', status: 'COMPLETED' },
+      { id: 7, sourceKey: 'B', status: 'COMPLETED' },
+    ])).toEqual({ id: 7, sourceKey: 'B', age: undefined })
     expect(resolveHistorySourceName({ sourceKey: 'A', sources: [{ sourceKey: 'A', sourceName: 'Alpha' }] })).toBe('Alpha')
     expect(resolveHistorySourceName({ sourceKey: 'missing', sources: [] })).toBe('missing')
   })

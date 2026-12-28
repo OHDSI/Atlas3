@@ -107,6 +107,12 @@ interface RetryState {
   isRetrying: boolean
 }
 
+// A save under load waits on WebAPI's connection pool, so a short timeout
+// reports failure for saves that then succeed and invites a duplicate save. It
+// must stay below HostMessageBus's 30 s request timeout, or the plugin gives up
+// before this answers.
+export const SAVE_REQUEST_TIMEOUT_MS = 25_000
+
 export const useCohortStore = defineStore('cohort', () => {
   const { tv } = useI18n()
   // State
@@ -310,9 +316,7 @@ export const useCohortStore = defineStore('cohort', () => {
           expression.ConceptSets = []
         }
 
-        if (translated.conceptSet) {
-          registerConceptSets(expression.ConceptSets, [translated.conceptSet])
-        }
+        registerConceptSets(expression.ConceptSets, translated.conceptSets)
 
         // `replace` is what distinguishes "set the entry event" from "add
         // another one". It was never read, so set_entry_event left the previous
@@ -361,6 +365,18 @@ export const useCohortStore = defineStore('cohort', () => {
             if (drugSet) {
               registerConceptSets(expression.ConceptSets, [drugSet])
             }
+            // A drug-era exit without a named drug means "the drug they entered
+            // on"; CIRCE refuses to generate a CustomEra with no codeset at all.
+            const drugCodesetId =
+              drugSet?.id ??
+              expression.PrimaryCriteria?.CriteriaList?.map(
+                c => (c.DrugExposure as { CodesetId?: number } | undefined)?.CodesetId
+              ).find(
+                id => id != null
+              )
+            if (drugCodesetId == null) {
+              return { applied: false, reason: 'untranslatable-criteria' }
+            }
 
             // Atlas 2.15 binds Persistence to GapDays and Surveillance to
             // Offset (CustomEraStrategyTemplate.html). GapDays was being fed
@@ -368,9 +384,10 @@ export const useCohortStore = defineStore('cohort', () => {
             // read at all, so the era was built with the wrong tolerance.
             expression.EndStrategy = {
               CustomEra: {
-                DrugCodesetId: drugSet?.id,
+                DrugCodesetId: drugCodesetId,
                 GapDays: ec.persistenceWindow ?? 0,
                 Offset: ec.surveillanceWindow ?? ec.offset ?? 0,
+                ...(typeof ec.daysSupplyOverride === 'number' ? { DaysSupplyOverride: ec.daysSupplyOverride } : {}),
               },
             }
             break
@@ -409,9 +426,7 @@ export const useCohortStore = defineStore('cohort', () => {
           expression.ConceptSets = []
         }
 
-        if (translated.conceptSet) {
-          registerConceptSets(expression.ConceptSets, [translated.conceptSet])
-        }
+        registerConceptSets(expression.ConceptSets, translated.conceptSets)
         expression.CensoringCriteria.push(translated.criteria)
         break
       }
@@ -502,9 +517,7 @@ export const useCohortStore = defineStore('cohort', () => {
           expression.AdditionalCriteria.CriteriaList = []
         }
 
-        if (translated.conceptSet) {
-          registerConceptSets(expression.ConceptSets, [translated.conceptSet])
-        }
+        registerConceptSets(expression.ConceptSets, translated.conceptSets)
         expression.AdditionalCriteria.CriteriaList.push({
           Criteria: translated.criteria,
           StartWindow: defaultQualifyingWindow(),
@@ -529,6 +542,19 @@ export const useCohortStore = defineStore('cohort', () => {
           return { applied: false, reason: 'no-match' }
         }
         expression.InclusionRules = kept
+        break
+      }
+      case 'setCohortExpression': {
+        const incoming = proposal.expression
+        if (!incoming?.PrimaryCriteria?.CriteriaList?.length) {
+          return { applied: false, reason: 'untranslatable-criteria' }
+        }
+        // Replace the contents, not the object: the mounted editor holds this
+        // instance, which is how every other proposal reaches the screen.
+        const copy = JSON.parse(JSON.stringify(incoming)) as Record<string, unknown>
+        const target = expression as unknown as Record<string, unknown>
+        for (const key of Object.keys(target)) delete target[key]
+        Object.assign(target, copy)
         break
       }
       case 'removeEntryEvent': {
@@ -577,7 +603,7 @@ export const useCohortStore = defineStore('cohort', () => {
   // The mounted editor reads this when it answers a save request — a cohort
   // built programmatically otherwise has no name and the editor refuses to save.
   const saveOptions = ref<{ name?: string; description?: string }>({})
-  type SaveRequestResult = { id?: number; name?: string; timedOut?: boolean }
+  type SaveRequestResult = { id?: number; name?: string; timedOut?: boolean; error?: string }
   type PendingSaveRequest = {
     resolve: (r: SaveRequestResult) => void
     timeoutId: ReturnType<typeof setTimeout>
@@ -595,7 +621,7 @@ export const useCohortStore = defineStore('cohort', () => {
           if (index === -1) return
           pendingSaveRequests.splice(index, 1)
           resolve({ timedOut: true })
-        }, 8000),
+        }, SAVE_REQUEST_TIMEOUT_MS),
       }
       pendingSaveRequests.push(pendingRequest)
     })
@@ -646,14 +672,20 @@ export const useCohortStore = defineStore('cohort', () => {
       }
     } catch (error) {
       logger.error('CohortStore', 'Failed to restore draft:', error)
-      sessionStorage.removeItem(STORAGE_KEY)
+      // A blocked read says nothing about whether the stored draft is valid.
+      if (error instanceof SyntaxError) clearDraft()
     }
     return false
   }
 
   function clearDraft() {
-    sessionStorage.removeItem(STORAGE_KEY)
-    lastAutoSave.value = null
+    try {
+      sessionStorage.removeItem(STORAGE_KEY)
+      lastAutoSave.value = null
+    } catch (error) {
+      // Local cleanup can fail after WebAPI has already committed the save.
+      logger.error('CohortStore', 'Failed to clear draft:', error)
+    }
   }
 
   function startAutoSave() {
@@ -876,9 +908,14 @@ export const useCohortStore = defineStore('cohort', () => {
 
     try {
       // Ask the mounted editor to persist the current view of the cohort.
+      const preview = previewVersion.value
+      const id = currentCohort.value.id
       const result = await requestSave()
 
-      if (result.timedOut) {
+      if (
+        result.timedOut || result.error || result.id == null || result.id !== id ||
+        currentCohort.value?.id !== id || previewVersion.value !== preview
+      ) {
         return false
       }
 

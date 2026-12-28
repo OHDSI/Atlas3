@@ -1,6 +1,6 @@
 <template>
   <aside
-    class="ir-rail"
+    class="ir-rail atlas-form-rail"
     data-testid="ir-design-rail"
   >
     <section
@@ -157,23 +157,6 @@ const strataCount = computed(() => store.currentIR?.expression.strata.length ?? 
   justify-content: space-between;
   min-height: 28px;
   gap: 6px;
-}
-.ir-rail :deep(.v-field__input),
-.ir-rail :deep(.v-select__selection-text) {
-  font-size: 13px;
-  min-height: 32px;
-}
-.ir-rail :deep(.v-field--variant-outlined .v-field__input) {
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-.ir-rail :deep(.v-label) {
-  font-size: 12px;
-  font-weight: 500;
-}
-.ir-rail :deep(.v-list-item-title) {
-  font-size: 13px;
-  font-weight: 500;
 }
 .ir-rail__count {
   margin-left: 6px;

@@ -5,6 +5,74 @@ const DOMAIN_ENUM = ['Condition', 'Drug', 'Procedure', 'Measurement',
   'Observation', 'Visit', 'Device', 'Specimen']
 const OPERATOR_ENUM = ['gt', 'gte', 'lt', 'lte', 'eq', 'between']
 
+const relatedEventsProperties: Record<string, JsonSchema> = {
+  relatedEvents: {
+    type: 'array',
+    description: "Events evaluated relative to THIS event rather than to the cohort entry (the editor's nested criteria), e.g. an inpatient visit WITH a sepsis diagnosis during it, or a drug exposure WITHOUT a prior diagnosis. Use occurrence exactly 0 for 'without'.",
+    items: {
+      type: 'object',
+      properties: {
+        conceptId: { type: 'number', description: 'OMOP concept ID' },
+        conceptName: { type: 'string', description: 'Human-readable concept name' },
+        domain: { type: 'string', enum: DOMAIN_ENUM, description: 'OMOP domain' },
+        includeDescendants: { type: 'boolean' },
+        temporalWindow: {
+          type: 'object',
+          description: 'Window relative to the START of the parent event, not the cohort entry. Omitted: all time before through the parent event date.',
+          properties: {
+            startDays: { type: ['number', 'null'], description: 'Days vs parent event start: negative = before, null = all time prior.' },
+            endDays: { type: ['number', 'null'], description: 'Days vs parent event start: positive = after, null = all time after. Default 0.' },
+          },
+        },
+        occurrence: {
+          type: 'object',
+          description: "How often the related event must occur in the window. Omitted: at least 1. Use exactly 0 for 'without'.",
+          properties: {
+            type: { type: 'string', enum: ['at_least', 'at_most', 'exactly'] },
+            count: { type: 'number' },
+          },
+          required: ['type', 'count'],
+        },
+      },
+      required: ['conceptId', 'conceptName', 'domain'],
+    },
+  },
+  relatedLogic: {
+    type: 'string',
+    enum: ['ALL', 'ANY'],
+    description: 'Whether all related events must hold (default) or any one of them.',
+  },
+}
+
+const conceptListProperties: Record<string, JsonSchema> = {
+  concepts: {
+    type: 'array',
+    description: 'Several concepts for this one criterion, kept as one concept set: every ingredient of a drug class, or a general diagnosis plus the site-specific codes its descendants miss. Use instead of conceptId/conceptName. Mark a concept isExcluded to cut it (and, with includeDescendants, its descendants) out of the set.',
+    items: {
+      type: 'object',
+      properties: {
+        conceptId: { type: 'number', description: 'OMOP concept ID' },
+        conceptName: { type: 'string', description: 'Human-readable concept name' },
+        includeDescendants: { type: 'boolean', description: 'Default true.' },
+        isExcluded: { type: 'boolean', description: 'Remove this concept from the set. Default false.' },
+      },
+      required: ['conceptId', 'conceptName'],
+    },
+  },
+  conceptSetName: { type: 'string', description: 'Name for the concept set built from `concepts`, e.g. "Opioid analgesics".' },
+}
+
+// Restrictions on this event only; add_demographic_criterion restricts the
+// whole cohort instead.
+const eventAttributeProperties: Record<string, JsonSchema> = {
+  minAge: { type: 'number', description: 'Lowest age in years at THIS event, inclusive. Only this event is restricted; other entry events keep their own ages.' },
+  maxAge: { type: 'number', description: 'Highest age in years at this event, inclusive.' },
+  sex: { type: 'string', enum: ['male', 'female'], description: 'Only events of persons of this sex.' },
+  firstOccurrence: { type: 'boolean', description: "Only the first time this event appears in the person's history." },
+  startDateAfter: { type: 'string', description: 'Only events starting on or after this date, YYYY-MM-DD.' },
+  startDateBefore: { type: 'string', description: 'Only events starting on or before this date, YYYY-MM-DD.' },
+}
+
 const criterionSchema: JsonSchema = {
   type: 'object',
   properties: {
@@ -19,8 +87,11 @@ const criterionSchema: JsonSchema = {
     },
     value: { type: 'number', description: 'Threshold value (only for Measurement domain)' },
     value2: { type: 'number', description: 'Upper bound for between operator' },
+    ...conceptListProperties,
+    ...eventAttributeProperties,
+    ...relatedEventsProperties,
   },
-  required: ['conceptId', 'conceptName', 'domain', 'group', 'includeDescendants'],
+  required: ['domain', 'group'],
 }
 
 const conceptRefSchema: JsonSchema = {
@@ -33,6 +104,13 @@ const conceptRefSchema: JsonSchema = {
     isExcluded: { type: 'boolean', description: 'Optional exclusion flag for concept-set items' },
   },
   required: ['conceptId', 'conceptName', 'domain'],
+}
+
+// The concept reference a single-event capability takes: one concept or a list.
+const eventConceptProperties: Record<string, JsonSchema> = {
+  ...(conceptRefSchema.properties as Record<string, JsonSchema>),
+  ...conceptListProperties,
+  ...eventAttributeProperties,
 }
 
 const temporalWindowSchema: JsonSchema = {
@@ -80,7 +158,14 @@ export const CAPABILITIES: Capability[] = [
   {
     name: 'add_qualifying_criterion',
     description: "Restrict the ENTRY EVENT itself rather than the person — the editor's \"Restrict initial events\". Use when the qualifying event must coincide with something, e.g. an inpatient visit, a diagnosis recorded on the same admission. Distinct from add_criterion, which qualifies the person over a window.",
-    schema: conceptRefSchema,
+    schema: {
+      type: 'object',
+      properties: {
+        ...eventConceptProperties,
+        ...relatedEventsProperties,
+      },
+      required: ['domain'],
+    },
     requiresApproval: true,
   },
   {
@@ -110,7 +195,7 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     name: 'set_event_limits',
-    description: "Choose which qualifying events count, per person. 'first' is the new-user / first-diagnosis design — one row per person at their earliest qualifying event; 'all' (the default) puts a person in the cohort once per qualifying event, so counts mean episodes rather than people. Set this deliberately whenever the design is about new users or incident disease; phenotype_patterns reports what accepted definitions of the condition use.",
+    description: "Choose which qualifying events count, per person. 'first' (the default for a new cohort, on all three) is the new-user / first-diagnosis design — one row per person at their earliest qualifying event; 'all' puts a person in the cohort once per qualifying event, so counts mean episodes rather than people. Set this deliberately whenever the design is about new users or incident disease; phenotype_patterns reports what accepted definitions of the condition use.",
     schema: {
       type: 'object',
       properties: {
@@ -178,9 +263,73 @@ export const CAPABILITIES: Capability[] = [
     requiresApproval: true,
   },
   {
+    name: 'set_cohort_expression',
+    description: "Replace the whole cohort definition with a complete Circe CohortExpression (ConceptSets, PrimaryCriteria, InclusionRules, EndStrategy, limits). Use it when the design needs what the per-part tools cannot express: entry on any of several events (a diagnosis OR a drug OR a procedure), an age limit on one entry event only, a continuous-drug exit over a set of ingredients, or importing a phenotype definition exactly. Check the expression with validate_circe first, and take every concept id from a vocabulary or library lookup. Everything currently in the editor is replaced; save_cohort and generate_analysis follow as usual.",
+    schema: {
+      type: 'object',
+      properties: {
+        expression: {
+          type: 'object',
+          description: 'The Circe CohortExpression JSON, as validate_circe accepts it. Concept sets carry their concepts in expression.items[].concept with CONCEPT_ID, CONCEPT_NAME, DOMAIN_ID, VOCABULARY_ID and STANDARD_CONCEPT.',
+        },
+        summary: {
+          type: 'string',
+          description: 'One or two sentences the user sees on the approval card: entry, rules and exit in plain words.',
+        },
+      },
+      required: ['expression'],
+    },
+    requiresApproval: true,
+  },
+  {
+    name: 'edit_cohort_expression',
+    description: "Change part of the cohort open in the editor with JSON Patch (RFC 6902) operations on its Circe CohortExpression, without restating the rest: add a concept to a concept set, add or drop an entry event or inclusion rule, change an age limit, a window, the exit or the event limit. Paths are JSON Pointers into the expression, e.g. /ConceptSets/0/expression/items/- (append), /PrimaryCriteria/CriteriaList/1/DrugExposure/Age, /InclusionRules/2, /EndStrategy. Read the current definition first (get_artifact for a saved cohort, or the expression you last set), and guard edits by position with a test operation. The operations apply all or nothing; if one fails, or the result is not a valid definition, nothing changes and the reason comes back.",
+    schema: {
+      type: 'object',
+      properties: {
+        operations: {
+          type: 'array',
+          description: 'JSON Patch operations, applied in order.',
+          items: {
+            type: 'object',
+            properties: {
+              op: { type: 'string', enum: ['add', 'remove', 'replace', 'move', 'copy', 'test'] },
+              path: { type: 'string', description: 'JSON Pointer into the CohortExpression; "-" appends to an array.' },
+              value: { description: 'The value for add, replace and test.' },
+              from: { type: 'string', description: 'Source pointer for move and copy.' },
+            },
+            required: ['op', 'path'],
+          },
+        },
+        summary: {
+          type: 'string',
+          description: 'One sentence the user sees on the approval card: what changes, in plain words.',
+        },
+      },
+      required: ['operations', 'summary'],
+    },
+    requiresApproval: true,
+  },
+  {
     name: 'set_entry_event',
-    description: "Set the cohort's primary qualifying entry event. Replaces any existing entry event.",
-    schema: conceptRefSchema,
+    description: "Set the cohort's primary qualifying entry event. Replaces any existing entry event unless mode is 'add', which adds it as another way in: a person enters on any of the entry events (a diagnosis OR a drug OR a procedure). Pass `concepts` for several concepts in one event, and age or date limits that apply to this event only.",
+    schema: {
+      type: 'object',
+      required: ['domain'],
+      properties: {
+        ...eventConceptProperties,
+        mode: {
+          type: 'string',
+          enum: ['replace', 'add'],
+          description: "'replace' (default) makes this the only entry event; 'add' keeps the existing ones, so a person enters on any of them.",
+        },
+        firstOccurrence: {
+          type: 'boolean',
+          description: "Only the first time this event appears in the person's whole history (the editor's 'for the first time in the person's history'). Set it for new-user and first-diagnosis designs: without it, a person who started the drug years ago can enter at a later exposure once they have enough prior observation.",
+        },
+        ...relatedEventsProperties,
+      },
+    },
     requiresApproval: true,
   },
 
@@ -210,6 +359,12 @@ export const CAPABILITIES: Capability[] = [
         persistenceWindow: { type: 'number', description: 'Gap days between exposures for continuous_drug' },
         surveillanceWindow: { type: 'number', description: 'Trailing days after final exposure for continuous_drug' },
         concept: { ...conceptRefSchema, description: 'Drug concept whose exposure eras define the exit (for continuous_drug)' },
+        concepts: {
+          ...conceptListProperties.concepts,
+          description: 'For continuous_drug: several drugs whose combined exposure defines the exit, e.g. every ingredient the cohort entered on. Use instead of concept.',
+        },
+        conceptSetName: conceptListProperties.conceptSetName,
+        daysSupplyOverride: { type: 'number', description: 'For continuous_drug: treat every exposure as lasting this many days, for data without reliable days supply.' },
       },
       required: ['strategy'],
     },
@@ -219,7 +374,11 @@ export const CAPABILITIES: Capability[] = [
   {
     name: 'set_censor_event',
     description: "Add a censoring criterion that ends a patient's time-at-risk when the event occurs.",
-    schema: conceptRefSchema,
+    schema: {
+      type: 'object',
+      properties: eventConceptProperties,
+      required: ['domain'],
+    },
     requiresApproval: true,
   },
 
@@ -252,7 +411,6 @@ export const CAPABILITIES: Capability[] = [
         id: { type: 'number' },
         sourceKey: { type: 'string' },
         conceptId: { type: 'number' },
-        personId: { type: 'number' },
         executionId: { type: 'number' },
         reason: { type: 'string', description: 'One short sentence; surfaced in the undo toast.' },
       },
@@ -346,16 +504,16 @@ export const CAPABILITIES: Capability[] = [
 
   {
     name: 'generate_analysis',
-    description: 'Run a SAVED analysis against a data source, the same as clicking Generate in the editor. Use after the analysis exists (create_pathway / create_characterization / create_incidence_rate returned an id). Results appear in the editor when the job finishes. Omit sourceKey to use the source the user is currently working against.',
+    description: 'Run a SAVED analysis or a SAVED cohort (save_cohort returned an id) against a data source, the same as clicking Generate in the editor. Use after it exists (create_pathway / create_characterization / create_incidence_rate returned an id). Results appear in the editor when the job finishes. Omit sourceKey to use the source the user is currently working against.',
     schema: {
       type: 'object',
       properties: {
         analysisType: {
           type: 'string',
-          enum: ['pathway', 'characterization', 'incidenceRate'],
+          enum: ['cohort', 'pathway', 'characterization', 'incidenceRate'],
           description: 'Which kind of analysis to run. REQUIRED.',
         },
-        analysisId: { type: 'number', description: 'Saved analysis id. REQUIRED.' },
+        analysisId: { type: 'number', description: 'Saved analysis or cohort id. REQUIRED.' },
         sourceKey: { type: 'string', description: 'CDM source key, e.g. EUNOMIA. Defaults to the current source.' },
       },
       required: ['analysisType', 'analysisId'],

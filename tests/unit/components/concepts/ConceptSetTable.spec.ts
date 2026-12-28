@@ -255,6 +255,17 @@ describe('ConceptSetTable', () => {
     expect(chips.length).toBeGreaterThan(0)
   })
 
+  it('treats the "V" invalid reason that cohort expressions carry as valid', async () => {
+    const valid = mountComponent({ items: [{ ...mockItems[0]!, invalidReason: 'V' }] })
+    const invalid = mountComponent({ items: [mockItems[2]!] })
+    await valid.vm.$nextTick()
+
+    const invalidLabel = (wrapper: ReturnType<typeof mountComponent>) =>
+      wrapper.findAll('.concept-set-table__chip').filter(chip => /invalid/i.test(chip.text()))
+    expect(invalidLabel(valid)).toHaveLength(0)
+    expect(invalidLabel(invalid)).toHaveLength(1)
+  })
+
   it('should use primary color for Standard concepts', async () => {
     const wrapper = mountComponent({ items: [mockItems[0]] })
     await wrapper.vm.$nextTick()
@@ -393,5 +404,22 @@ describe('ConceptSetTable', () => {
     // Mapped is the second checkbox in each row
     const mappedCheckbox = checkboxes[1]
     expect(mappedCheckbox.props('modelValue')).toBe(true)
+  })
+
+  it('explains the Descendants, Mapped and Exclude columns (#509)', () => {
+    const wrapper = mountComponent({ items: mockItems })
+    const tooltips = wrapper.findAllComponents({ name: 'VTooltip' }).map(c => c.props('text') as string)
+    const tooltipText = (flag: string) => {
+      const label = wrapper.find(`[data-testid="flag-header-${flag}"]`).attributes('aria-label') ?? ''
+      return tooltips.find(text => label.endsWith(text))
+    }
+
+    const mapped = tooltipText('includeMapped')
+    expect(mapped).toContain('non-standard source concepts that map to this concept')
+    expect(mapped).toContain('does not convert source codes into standard concepts')
+    expect(mapped).toContain('Import by source code')
+    expect(tooltipText('includeDescendants')).toContain('descendant')
+    expect(tooltipText('isExcluded')).toContain('Remove this concept')
+    expect(wrapper.find('[data-testid="flag-header-includeMapped"]').text()).toContain('Mapped')
   })
 })

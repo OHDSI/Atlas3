@@ -66,7 +66,30 @@ module.exports = {
     // Existing raw-Vuetify callsites surface as warnings; CI does not fail on warnings —
     // migration is opportunistic.
     'vue/no-restricted-html-elements': ['warn',
+      { element: 'v-form', message: 'Use AtlasForm from @/components/ui' },
+      { element: 'VForm', message: 'Use AtlasForm from @/components/ui' },
+      { element: 'v-checkbox-btn', message: 'Use AtlasCheckbox standalone from @/components/ui' },
+      { element: 'VCheckboxBtn', message: 'Use AtlasCheckbox standalone from @/components/ui' },
+      { element: 'v-btn-toggle', message: 'Use AtlasButtonToggle from @/components/ui' },
+      { element: 'VBtnToggle', message: 'Use AtlasButtonToggle from @/components/ui' },
+      { element: 'v-btn-group', message: 'Use AtlasButtonGroup from @/components/ui' },
+      { element: 'VBtnGroup', message: 'Use AtlasButtonGroup from @/components/ui' },
+      { element: 'v-chip-group', message: 'Use AtlasChipGroup from @/components/ui' },
+      { element: 'VChipGroup', message: 'Use AtlasChipGroup from @/components/ui' },
+      { element: 'v-slider', message: 'Use AtlasSlider from @/components/ui' },
+      { element: 'VSlider', message: 'Use AtlasSlider from @/components/ui' },
+      { element: 'v-color-picker', message: 'Use AtlasColorPicker from @/components/ui' },
+      { element: 'VColorPicker', message: 'Use AtlasColorPicker from @/components/ui' },
+      { element: 'v-combobox', message: 'Use AtlasCombobox from @/components/ui' },
+      { element: 'VCombobox', message: 'Use AtlasCombobox from @/components/ui' },
+      { element: 'v-file-input', message: 'Use AtlasFileInput from @/components/ui' },
+      { element: 'VFileInput', message: 'Use AtlasFileInput from @/components/ui' },
+      { element: 'v-date-picker', message: 'Use AtlasDatePicker from @/components/ui' },
+      { element: 'VDatePicker', message: 'Use AtlasDatePicker from @/components/ui' },
+      { element: 'input', message: 'Use AtlasTextField, AtlasInlineField, AtlasRadio or AtlasFileInput from @/components/ui' },
+      { element: 'textarea', message: 'Use AtlasTextField multiline or AtlasInlineField multiline from @/components/ui' },
       { element: 'v-btn',          message: 'Use <AtlasButton> from @/components/ui' },
+      { element: 'v-textarea', message: 'Use AtlasTextField multiline from @/components/ui' },
       { element: 'v-text-field',   message: 'Use <AtlasTextField> from @/components/ui' },
       { element: 'v-select',       message: 'Use <AtlasSelect> from @/components/ui' },
       { element: 'v-autocomplete', message: 'Use <AtlasAutocomplete> from @/components/ui' },
@@ -119,9 +142,9 @@ module.exports = {
       },
     },
     {
-      // Allow console in tests, scripts, dev plugins, and the Stryker config (which
-      // logs its computed mutate scope on load)
-      files: ['tests/**/*', 'scripts/**/*', 'plugins-dev/**/*', 'stryker.conf.mjs'],
+      // Allow console in tests, scripts, the npx CLI, dev plugins, and the Stryker
+      // config (which logs its computed mutate scope on load)
+      files: ['tests/**/*', 'scripts/**/*', 'bin/**/*', 'plugins-dev/**/*', 'stryker.conf.mjs'],
       rules: {
         'no-console': 'off',
         // Allow any in tests for mocking purposes

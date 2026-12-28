@@ -9,14 +9,16 @@
       :page="page"
       must-sort
       hide-default-footer
-      class="elevation-1"
+      :row-props="rowProps"
+      class="elevation-1 concept-table__table"
     >
       <template
         v-if="selectable"
         #header.select
       >
         <div :data-testid="'concept-table-select-all'">
-          <v-checkbox-btn
+          <AtlasCheckbox
+            standalone
             :model-value="allVisibleSelected"
             :indeterminate="someVisibleSelected && !allVisibleSelected"
             :aria-label="t('components.conceptTable.selectAllConcepts').value"
@@ -32,7 +34,8 @@
         #item.select="{ item }"
       >
         <div :data-testid="`concept-table-row-checkbox-${item.conceptId}`">
-          <v-checkbox-btn
+          <AtlasCheckbox
+            standalone
             :model-value="isSelected(item.conceptId)"
             :aria-label="tv('components.conceptTable.selectConcept', { name: item.conceptName })"
             density="compact"
@@ -58,31 +61,62 @@
       <!-- Validity Badge -->
       <template #item.invalidReason="{ item }">
         <AtlasChip
-          :color="item.invalidReason ? 'error' : 'success'"
+          :color="isInvalidConcept(item.invalidReason) ? 'error' : 'success'"
           size="sm"
           label
         >
           {{
-            item.invalidReason
+            isInvalidConcept(item.invalidReason)
               ? t('commonErrors.invalid').value
               : t('commonErrors.valid').value
           }}
         </AtlasChip>
       </template>
 
-      <!-- Concept Name Link (opens the side-panel detail drawer) -->
       <template
-        v-if="linkable && resolvedSourceKey"
-        #item.conceptName="{ item }"
+        v-if="showRelationships"
+        #item.relationships="{ item }"
       >
-        <a
-          :href="conceptDetailHref(item)"
-          :data-testid="`concept-name-link-${item.conceptId}`"
-          class="concept-name-link"
-          @click="onConceptNameClick($event, item)"
+        <div
+          class="concept-table__relationships"
+          :data-testid="`concept-relationships-${item.conceptId}`"
         >
-          {{ item.conceptName }}
-        </a>
+          <AtlasChip
+            v-for="rel in uniqueRelationships(item)"
+            :key="rel"
+            size="sm"
+            variant="tonal"
+          >
+            {{ rel }}
+          </AtlasChip>
+        </div>
+      </template>
+
+      <!-- Concept Name Link (opens the side-panel detail drawer) -->
+      <template #item.conceptName="{ item }">
+        <span class="concept-name">
+          <a
+            v-if="linkable && resolvedSourceKey"
+            :href="conceptDetailHref(item)"
+            :data-testid="`concept-name-link-${item.conceptId}`"
+            class="concept-name-link"
+            @click="onConceptNameClick($event, item)"
+          >
+            {{ item.conceptName }}
+          </a>
+          <template v-else>{{ item.conceptName }}</template>
+          <AtlasChip
+            v-if="conceptsInSet.has(item.conceptId)"
+            color="success"
+            size="sm"
+            label
+            prepend-icon="mdi-check"
+            class="concept-name__in-set"
+            :data-testid="`concept-in-set-${item.conceptId}`"
+          >
+            {{ t('components.conceptTable.inConceptSet').value }}
+          </AtlasChip>
+        </span>
       </template>
 
       <!-- Record Count Columns - Format with commas or dash if undefined, show spinner while loading -->
@@ -233,12 +267,14 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasChip, AtlasDataTable, AtlasIcon, AtlasPagination, AtlasProgressCircular, AtlasSelect, AtlasSkeleton } from '@/components/ui'
+import { AtlasCheckbox, AtlasButton, AtlasChip, AtlasDataTable, AtlasIcon, AtlasPagination, AtlasProgressCircular, AtlasSelect, AtlasSkeleton } from '@/components/ui'
 import { computed, ref, getCurrentInstance } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import type { Concept } from '@/models/concept-set.types'
+import { isInvalidConcept } from '@/utils/api-mappers'
+import { withoutDisabledPersonCounts } from '@/utils/person-counts'
 
 const { t, tv } = useI18n()
 const webapiStore = useWebAPIStore()
@@ -268,6 +304,7 @@ interface Props {
   linkable?: boolean
   sourceKey?: string
   visibleColumnKeys?: string[]
+  showRelationships?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -282,6 +319,7 @@ const props = withDefaults(defineProps<Props>(), {
   linkable: true,
   sourceKey: undefined,
   visibleColumnKeys: undefined,
+  showRelationships: false,
 })
 
 // Resolve a usable source key for detail-view links: explicit prop wins,
@@ -289,7 +327,7 @@ const props = withDefaults(defineProps<Props>(), {
 // configured default. Without this fallback the row link silently
 // disappears when a parent forgets to pass `:source-key`.
 const resolvedSourceKey = computed(
-  () => props.sourceKey || webapiStore.getValidVocabularySource() || getDefaultSourceKey() || '',
+  () => props.sourceKey || conceptVocabularyKey(webapiStore),
 )
 
 const emit = defineEmits<{
@@ -410,10 +448,21 @@ const headers = computed(() => {
     },
   ]
 
-  const requiredColumnKeys = new Set(['conceptId', 'conceptName'])
+  if (props.showRelationships) {
+    const nameIndex = baseHeaders.findIndex(h => h.key === 'conceptName')
+    baseHeaders.splice(nameIndex + 1, 0, {
+      title: t('cs.conceptSet.recommend.relationship').value,
+      key: 'relationships',
+      sortable: false,
+      width: '200px',
+    })
+  }
+
+  const requiredColumnKeys = new Set(['conceptId', 'conceptName', 'relationships'])
+  const availableHeaders = withoutDisabledPersonCounts(baseHeaders)
   let result = props.visibleColumnKeys === undefined
-    ? baseHeaders
-    : baseHeaders.filter(header =>
+    ? availableHeaders
+    : availableHeaders.filter(header =>
       requiredColumnKeys.has(header.key) || props.visibleColumnKeys!.includes(header.key)
     )
 
@@ -427,6 +476,10 @@ const headers = computed(() => {
 
   return result
 })
+
+function uniqueRelationships(concept: Concept): string[] {
+  return [...new Set(concept.relationships ?? [])].sort()
+}
 
 // ============================================================================
 // Computed
@@ -458,6 +511,15 @@ const allVisibleSelected = computed(() => {
 const someVisibleSelected = computed(() => {
   return visibleIds.value.some(id => selectedSet.value.has(id))
 })
+
+function rowProps({ item }: { item: Concept }): { class: Record<string, boolean> } {
+  return {
+    class: {
+      'concept-table__row--in-set': props.conceptsInSet.has(item.conceptId),
+      'concept-table__row--selected': selectedSet.value.has(item.conceptId),
+    },
+  }
+}
 
 function isSelected(conceptId: number): boolean {
   return selectedSet.value.has(conceptId)
@@ -545,6 +607,45 @@ function formatCount(count: number | undefined): string {
 
 .gap-2 {
   gap: 8px;
+}
+
+.concept-table__table :deep(tbody > tr > td) {
+  transition: background-color 80ms ease-out;
+}
+
+/* Hover is a gradient layer so it stacks on top of the in-set/selected tint
+   instead of replacing it; all three states stay distinguishable at once. */
+.concept-table__table :deep(tbody > tr:hover > td) {
+  background-image: linear-gradient(
+    rgba(var(--v-theme-on-surface), 0.07),
+    rgba(var(--v-theme-on-surface), 0.07)
+  );
+}
+
+.concept-table__table :deep(tbody > tr.concept-table__row--in-set > td) {
+  background-color: rgba(var(--v-theme-success), 0.1);
+}
+
+.concept-table__table :deep(tbody > tr.concept-table__row--in-set > td:first-child) {
+  box-shadow: inset 3px 0 0 rgb(var(--v-theme-success));
+}
+
+.concept-table__table :deep(tbody > tr.concept-table__row--selected > td) {
+  background-color: rgba(var(--v-theme-primary), 0.1);
+}
+
+.concept-table__relationships {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.concept-name {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .concept-name-link {

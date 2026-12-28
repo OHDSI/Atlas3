@@ -760,5 +760,42 @@ describe('useCohortValidation', () => {
 
       expect(cohortDefService.validateCohortDefinition).toHaveBeenCalled()
     })
+
+    it('sends the assigned tags so WebAPI can warn about mandatory tag groups', async () => {
+      vi.mocked(cohortDefService.validateCohortDefinition).mockResolvedValue({ success: true, data: { warnings: [] } })
+
+      const tags = ref([{ id: 7 }])
+      const options = createTestOptions({ tags })
+      const { triggerValidation } = useCohortValidation(options)
+
+      triggerValidation()
+      await vi.runAllTimersAsync()
+
+      expect(cohortDefService.validateCohortDefinition).toHaveBeenLastCalledWith(
+        'Test Cohort',
+        expect.anything(),
+        [{ id: 7 }]
+      )
+    })
+
+    it('re-validates when the assigned tags change', async () => {
+      vi.mocked(cohortDefService.validateCohortDefinition).mockResolvedValue({ success: true, data: { warnings: [] } })
+
+      const tags = ref<{ id?: number }[]>([])
+      useCohortValidation(createTestOptions({ tags }))
+      await vi.runAllTimersAsync()
+      vi.mocked(cohortDefService.validateCohortDefinition).mockClear()
+
+      tags.value = [{ id: 7 }]
+      await nextTick()
+      await vi.runAllTimersAsync()
+
+      expect(cohortDefService.validateCohortDefinition).toHaveBeenCalledTimes(1)
+      expect(cohortDefService.validateCohortDefinition).toHaveBeenLastCalledWith(
+        'Test Cohort',
+        expect.anything(),
+        [{ id: 7 }]
+      )
+    })
   })
 })

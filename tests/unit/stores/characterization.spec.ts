@@ -29,6 +29,10 @@ vi.mock('@/services/characterization.service', () => ({
   cancelCharacterizationGeneration: vi.fn(),
 }))
 
+vi.mock('@/services/characterization-versions.service', () => ({
+  getVersion: vi.fn(),
+}))
+
 vi.mock('@/utils/logger', () => ({
   logger: {
     debug: vi.fn(),
@@ -50,7 +54,9 @@ import {
   generateCharacterization,
   cancelCharacterizationGeneration,
 } from '@/services/characterization.service'
+import { getVersion as getCharacterizationVersion } from '@/services/characterization-versions.service'
 import type { CharacterizationExecution } from '@/models/characterization.types'
+import type { Version } from '@/components/versions/types'
 
 function apiErr(message: string, status = 0) {
   return failure(new ApiError(message, status, null))
@@ -333,6 +339,104 @@ describe('Characterization Store', () => {
     })
   })
 
+  describe('version preview', () => {
+    const versionDTO: Version = {
+      version: 2,
+      assetId: 1,
+      createdBy: { id: 7, name: 'Jane Analyst' },
+      createdDate: 1737000000000,
+      archived: false,
+    }
+    const previewCC: CharacterizationDefinition = { ...mockCC, name: 'Older design' }
+
+    it('loads the version as the current design and enters preview mode', async () => {
+      const store = useCharacterizationStore()
+      vi.mocked(getCharacterizationVersion).mockResolvedValue({ versionDTO, entityDTO: previewCC })
+
+      const loaded = await store.loadVersionPreview(1, 2)
+
+      expect(loaded).toBe(true)
+      expect(getCharacterizationVersion).toHaveBeenCalledWith(1, 2)
+      expect(store.currentCharacterization).toEqual(previewCC)
+      expect(store.previewVersion).toEqual(versionDTO)
+      expect(store.isPreviewMode).toBe(true)
+      expect(store.loading).toBe(false)
+    })
+
+    it('reports a version that cannot be loaded and leaves preview mode', async () => {
+      const store = useCharacterizationStore()
+      store.previewVersion = versionDTO
+      vi.mocked(getCharacterizationVersion).mockRejectedValue(
+        new Error('Could not load version because it contains deleted cohorts')
+      )
+
+      const loaded = await store.loadVersionPreview(1, 2)
+
+      expect(loaded).toBe(false)
+      expect(store.error).toBe('Could not load version because it contains deleted cohorts')
+      expect(store.currentCharacterization).toBeNull()
+      expect(store.isPreviewMode).toBe(false)
+    })
+
+    it('saves the previewed design over the current one and leaves preview mode', async () => {
+      const store = useCharacterizationStore()
+      vi.mocked(getCharacterizationVersion).mockResolvedValue({ versionDTO, entityDTO: previewCC })
+      vi.mocked(updateCharacterization).mockResolvedValue(success(previewCC))
+      vi.mocked(listCharacterizations).mockResolvedValue(success(mockList))
+      await store.loadVersionPreview(1, 2)
+
+      const saved = await store.savePreviewAsCurrent()
+
+      expect(saved).toBe(true)
+      expect(updateCharacterization).toHaveBeenCalledWith(previewCC)
+      expect(store.isPreviewMode).toBe(false)
+      expect(store.currentCharacterization).toEqual(previewCC)
+    })
+
+    it('saves the editor copy of the preview when one is passed', async () => {
+      const store = useCharacterizationStore()
+      store.previewVersion = versionDTO
+      store.currentCharacterization = previewCC
+      const edited = { ...previewCC, description: 'Edited while previewing' }
+      vi.mocked(updateCharacterization).mockResolvedValue(success(edited))
+      vi.mocked(listCharacterizations).mockResolvedValue(success(mockList))
+
+      expect(await store.savePreviewAsCurrent(edited)).toBe(true)
+      expect(updateCharacterization).toHaveBeenCalledWith(edited)
+    })
+
+    it('stays in preview mode when the save fails', async () => {
+      const store = useCharacterizationStore()
+      store.previewVersion = versionDTO
+      store.currentCharacterization = previewCC
+      vi.mocked(updateCharacterization).mockResolvedValue(apiErr('Forbidden', 403))
+
+      expect(await store.savePreviewAsCurrent()).toBe(false)
+      expect(store.isPreviewMode).toBe(true)
+    })
+
+    it('refuses to save when no version is being previewed', async () => {
+      const store = useCharacterizationStore()
+      store.currentCharacterization = previewCC
+
+      expect(await store.savePreviewAsCurrent()).toBe(false)
+      expect(updateCharacterization).not.toHaveBeenCalled()
+    })
+
+    it('leaves preview mode when the saved definition is loaded or cleared', async () => {
+      const store = useCharacterizationStore()
+      vi.mocked(getCharacterization).mockResolvedValue(success(mockCC))
+
+      store.previewVersion = versionDTO
+      await store.fetchOne(1)
+      expect(store.isPreviewMode).toBe(false)
+
+      store.previewVersion = versionDTO
+      store.clearCurrent()
+      expect(store.isPreviewMode).toBe(false)
+    })
+  })
+
   describe('clearError / clearCurrent / dirty helpers', () => {
     it('clearError resets error', () => {
       const store = useCharacterizationStore()
@@ -346,6 +450,16 @@ describe('Characterization Store', () => {
       store.currentCharacterization = { ...mockCC }
       store.clearCurrent()
       expect(store.currentCharacterization).toBeNull()
+    })
+
+    it('clearCurrent drops the previous characterization executions', () => {
+      const store = useCharacterizationStore()
+      store.currentCharacterization = { ...mockCC }
+      store.executions = [{ id: 1, status: 'COMPLETED', sourceKey: 'CDM_V5', startTime: 1000 }]
+      store.executionsError = 'Boom'
+      store.clearCurrent()
+      expect(store.executions).toEqual([])
+      expect(store.executionsError).toBeNull()
     })
 
     it('markDirty / markClean toggle isDirty', () => {
@@ -572,6 +686,23 @@ describe('Characterization Store', () => {
         const callsBefore = vi.mocked(getCharacterizationExecution).mock.calls.length
         await vi.advanceTimersByTimeAsync(10000)
         expect(vi.mocked(getCharacterizationExecution).mock.calls.length).toBe(callsBefore)
+      })
+
+      it('lets the same execution be polled again after a failed fetch', async () => {
+        const store = useCharacterizationStore()
+        store.executions = [{ ...baseExec, id: 600, status: 'RUNNING' }]
+        vi.mocked(getCharacterizationExecution)
+          .mockResolvedValueOnce(apiErr('network down'))
+          .mockResolvedValueOnce(success({ ...baseExec, id: 600, status: 'COMPLETED' }))
+
+        store.pollExecution(600)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(store.pollingHandles.has(600)).toBe(false)
+
+        store.pollExecution(600)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(getCharacterizationExecution).toHaveBeenCalledTimes(2)
+        expect(store.executions[0]?.status).toBe('COMPLETED')
       })
     })
   })

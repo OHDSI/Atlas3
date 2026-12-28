@@ -25,7 +25,7 @@
           <DataSourceSelector
             :model-value="store.selectedSourceId"
             data-testid="datasource-selector"
-            :data-sources="store.sources"
+            :data-sources="store.resultsSources"
             :loading="store.loading.sources"
             class="datasources-view__source-picker"
             @update:model-value="handleSourceChange"
@@ -75,6 +75,20 @@
           type="card"
           class="datasources-view__skeleton"
         />
+
+        <div
+          v-else-if="sourceNotFound"
+          class="datasources-view__empty"
+        >
+          <AtlasIcon
+            icon="mdi-database-alert-outline"
+            size="36"
+            class="datasources-view__empty-icon"
+          />
+          <p class="datasources-view__empty-text">
+            {{ t('views.dataSources.sourceNotFound', { sourceKey: props.sourceKey ?? '' }).value }}
+          </p>
+        </div>
 
         <!-- Report Content -->
         <AtlasCard
@@ -145,7 +159,7 @@
 
         <!-- Empty State: no sources -->
         <div
-          v-else-if="!store.loading.sources && store.sources.length === 0 && !store.error.sources"
+          v-else-if="!store.loading.sources && store.resultsSources.length === 0 && !store.error.sources"
           class="datasources-view__empty"
         >
           <AtlasIcon
@@ -160,7 +174,7 @@
 
         <!-- Idle hint when sources are loaded but nothing selected -->
         <div
-          v-else-if="!store.loading.sources && store.sources.length > 0 && !store.selectedSource"
+          v-else-if="!store.loading.sources && store.resultsSources.length > 0 && !store.selectedSource"
           class="datasources-view__empty"
         >
           <AtlasIcon
@@ -209,6 +223,13 @@ interface Props {
 const props = defineProps<Props>()
 
 const selectedSource = computed(() => store.selectedSource)
+
+const sourceNotFound = computed(
+  () =>
+    !!props.sourceKey &&
+    store.resultsSources.length > 0 &&
+    !store.resultsSources.some(s => s.sourceKey === props.sourceKey)
+)
 
 const reportTypeLabel = computed(() => {
   if (!store.selectedReportType) return ''
@@ -315,7 +336,7 @@ function handleSourceChange(sourceId: number | null) {
 
   // Don't call store.selectDataSource here since it will be called by initializeFromRoute
   // Just update the URL and let the watcher handle it
-  const source = store.sources.find(s => s.sourceId === sourceId)
+  const source = store.resultsSources.find(s => s.sourceId === sourceId)
   if (source && store.selectedReportType) {
     router.push({
       name: 'datasources',
@@ -355,8 +376,10 @@ async function initializeFromRoute() {
       // re-call this function once they arrive.
       return
     }
-    const source = store.sources.find(s => s.sourceKey === props.sourceKey)
-    if (source && source.sourceId !== store.selectedSourceId) {
+    const source = store.resultsSources.find(s => s.sourceKey === props.sourceKey)
+    if (!source) {
+      store.selectedSourceId = null
+    } else if (source.sourceId !== store.selectedSourceId) {
       await store.selectDataSource(source.sourceId)
     }
   }

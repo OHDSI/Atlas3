@@ -4,15 +4,18 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
+import { tr } from '../../helpers/i18n-mock'
 import { useVersions } from '@/composables/useVersions'
 import type { VersionsConfig, Version } from '@/components/versions/types'
 import * as cohortVersionsService from '@/services/cohort-definition-versions.service'
 import * as conceptSetVersionsService from '@/services/concept-set-versions.service'
+import * as characterizationVersionsService from '@/services/characterization-versions.service'
 
 // Mock the services
 vi.mock('@/composables/useI18n', async () => (await import('../../helpers/i18n-mock')).mockUseI18n)
 vi.mock('@/services/cohort-definition-versions.service')
 vi.mock('@/services/concept-set-versions.service')
+vi.mock('@/services/characterization-versions.service')
 
 describe('useVersions', () => {
   const mockVersions: Version[] = [
@@ -74,6 +77,46 @@ describe('useVersions', () => {
       expect(versions.value[2].version).toBe(1)
     })
 
+    it('normalizes timestamps and missing metadata for the active preview', async () => {
+      const snapshot: Version = {
+        version: 3,
+        assetId: 123,
+        createdDate: Date.UTC(2025, 0, 15),
+        archived: false,
+      }
+      vi.mocked(cohortVersionsService.getVersions).mockResolvedValueOnce([snapshot])
+      const history = useVersions({ ...mockConfig, previewVersion: ref(snapshot) })
+      await history.loadVersions()
+
+      expect(history.versions.value[1]).toMatchObject({
+        version: 3,
+        createdDate: '2025-01-15T00:00:00.000Z',
+        createdBy: { id: 0, name: 'Unknown' },
+        comment: null,
+        isPreviewing: true,
+      })
+      expect(history.availableAuthors.value).toEqual(['Unknown'])
+    })
+
+    it('clears stale rows on a non-Error rejection and recovers on retry', async () => {
+      vi.mocked(cohortVersionsService.getVersions)
+        .mockResolvedValueOnce(mockVersions)
+        .mockRejectedValueOnce('offline')
+        .mockResolvedValueOnce([mockVersions[0]])
+      const history = useVersions(mockConfig)
+      await history.loadVersions()
+      expect(history.versions.value).toHaveLength(3)
+
+      await history.loadVersions()
+      expect(history.error.value).toBe(tr('versions.loadError'))
+      expect(history.versions.value).toEqual([])
+      expect(history.loading.value).toBe(false)
+
+      await history.loadVersions()
+      expect(history.error.value).toBeNull()
+      expect(history.versions.value.map(row => row.version)).toEqual([-1, 2])
+    })
+
     it('should use concept set service for concept sets', async () => {
       vi.spyOn(conceptSetVersionsService, 'getVersions').mockResolvedValue(mockVersions)
 
@@ -87,6 +130,18 @@ describe('useVersions', () => {
       await loadVersions()
 
       expect(conceptSetVersionsService.getVersions).toHaveBeenCalledWith(123)
+    })
+
+    it('should use characterization service for characterizations', async () => {
+      vi.spyOn(characterizationVersionsService, 'getVersions').mockResolvedValue(mockVersions)
+
+      const { loadVersions, versions } = useVersions({ ...mockConfig, assetType: 'characterization' })
+
+      await loadVersions()
+
+      expect(characterizationVersionsService.getVersions).toHaveBeenCalledWith(123)
+      expect(conceptSetVersionsService.getVersions).not.toHaveBeenCalled()
+      expect(versions.value).toHaveLength(3)
     })
 
     it('should handle loading errors gracefully', async () => {
@@ -181,6 +236,24 @@ describe('useVersions', () => {
 
       clearFilters()
       expect(filteredVersions.value).toHaveLength(3) // All versions shown
+    })
+
+    it('marks the previewed version, following the preview as it changes', async () => {
+      const previewVersion = ref<Version | null>(null)
+      const { loadVersions, filteredVersions } = useVersions({ ...mockConfig, previewVersion })
+      await loadVersions()
+
+      const previewing = () =>
+        filteredVersions.value.filter(v => v.isPreviewing).map(v => v.displayVersion)
+      expect(previewing()).toEqual([])
+
+      previewVersion.value = mockVersions[1]
+      expect(previewing()).toEqual([1])
+
+      previewVersion.value = mockVersions[0]
+      expect(previewing()).toEqual([2])
+      expect(filteredVersions.value[0].isCurrent).toBe(true)
+      expect(filteredVersions.value[0].isPreviewing).toBe(false)
     })
   })
 

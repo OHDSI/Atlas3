@@ -5,6 +5,8 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useCohortStore } from '@/stores/cohort'
+import { useNotifications } from '@/stores/notifications'
 import { useSourceAccessFor } from '@/composables/useEntityAccess'
 import type { CDMSource, GenerationJob, CohortGenerationInfoList } from '@/models/webapi.types'
 import { isGenerationActive } from '@/models/webapi.types'
@@ -25,8 +27,12 @@ export const useWebAPIStore = defineStore('webapi', () => {
   // State
   const sources = ref<CDMSource[]>([])
   const selectedSource = ref<string | null>(null)
+  // The user's Results choice for this session, shared by the Configuration
+  // radios and every record-count source picker. Mirrored to localStorage.
+  const selectedResultsKey = ref<string | null>(localStorage.getItem('selectedResults'))
   const generationJobs = ref<Map<number, GenerationJob>>(new Map())
   const isLoadingSources = ref(false)
+  const sourcesLoaded = ref(false)
 
   const authStore = useAuthStore()
   const sourceAccess = useSourceAccessFor()
@@ -55,9 +61,12 @@ export const useWebAPIStore = defineStore('webapi', () => {
     )
   }
 
+  // A CDM daimon implies vocabulary tables (WebAPI falls back to the CDM schema).
   const vocabularySources = computed(() => {
     return sources.value.filter(
-      s => isReadable(s) && s.daimons?.some(d => d.daimonType === 'Vocabulary')
+      s =>
+        isReadable(s) &&
+        s.daimons?.some(d => d.daimonType === 'Vocabulary' || d.daimonType === 'CDM')
     )
   })
 
@@ -69,6 +78,16 @@ export const useWebAPIStore = defineStore('webapi', () => {
   const resultsSources = computed(() => {
     return sources.value.filter(
       s => isReadable(s) && s.daimons?.some(d => d.daimonType === 'Results')
+    )
+  })
+
+  /** Sources an analysis can be generated against: readable, with CDM and Results daimons. */
+  const generationSources = computed(() => {
+    return sources.value.filter(
+      s =>
+        isReadable(s) &&
+        s.daimons?.some(d => d.daimonType === 'CDM') &&
+        s.daimons?.some(d => d.daimonType === 'Results')
     )
   })
 
@@ -88,7 +107,7 @@ export const useWebAPIStore = defineStore('webapi', () => {
       logger.warn('WebAPIStore', 'Stored vocabulary source not found', { stored: storedVocab })
     }
 
-    const firstVocabSource = priorityDefault('Vocabulary')
+    const firstVocabSource = priorityDefault('Vocabulary') ?? vocabularySources.value[0]
     if (firstVocabSource) {
       localStorage.setItem('selectedVocabulary', firstVocabSource.sourceKey)
       return firstVocabSource.sourceKey
@@ -99,11 +118,21 @@ export const useWebAPIStore = defineStore('webapi', () => {
 
   /** Results source chosen in Configuration, else the highest-priority readable one. */
   function getValidResultsSource(): string | null {
-    const stored = localStorage.getItem('selectedResults')
+    const stored = selectedResultsKey.value
     if (stored && resultsSources.value.some(s => s.sourceKey === stored)) {
       return stored
     }
     return priorityDefault('Results')?.sourceKey ?? null
+  }
+
+  /**
+   * Change the session's Results selection. Used both by the Configuration
+   * radios and by the record-count source pickers on concept tables.
+   */
+  function setResultsSource(sourceKey: string | null): void {
+    selectedResultsKey.value = sourceKey || null
+    if (sourceKey) localStorage.setItem('selectedResults', sourceKey)
+    else localStorage.removeItem('selectedResults')
   }
 
   /** Highest daimon priority of the given type wins; list order breaks ties. */
@@ -140,6 +169,7 @@ export const useWebAPIStore = defineStore('webapi', () => {
           value,
         })
         localStorage.removeItem(storageKey)
+        if (storageKey === 'selectedResults') selectedResultsKey.value = null
       }
     }
   }
@@ -147,6 +177,7 @@ export const useWebAPIStore = defineStore('webapi', () => {
   // Actions
   function setSources(sourcesList: CDMSource[]) {
     sources.value = sourcesList
+    sourcesLoaded.value = true
     // An empty list is usually a failed fetch; keep the user's choices.
     if (sourcesList.length === 0) return
     reconcileStoredSelections()
@@ -325,7 +356,11 @@ export const useWebAPIStore = defineStore('webapi', () => {
   const pollingStops = new Map<number, () => void>()
   const cancellationRequests = new Set<number>()
 
-  function applyGenerationInfo(cohortId: number, infoList: CohortGenerationInfoList): void {
+  function applyGenerationInfo(
+    cohortId: number,
+    infoList: CohortGenerationInfoList,
+    cohortName: string
+  ): void {
     for (const info of infoList) {
       // Jobs are keyed by sourceId (matches /info entries directly).
       const existing = generationJobs.value.get(info.id.sourceId)
@@ -366,6 +401,17 @@ export const useWebAPIStore = defineStore('webapi', () => {
       if (!isGenerationActive(isCanceled ? 'CANCELED' : info.status)) {
         cancellationRequests.delete(info.id.sourceId)
       }
+
+      if (isGenerationActive(existing.status) && !isCanceled) {
+        const params = { name: cohortName, source: source?.sourceName ?? sourceKey }
+        if (info.status === 'COMPLETE') {
+          useNotifications().success(tv('cohortDefinitions.generation.completedNotification', params))
+        } else if (info.status === 'FAILED') {
+          useNotifications().danger(tv('cohortDefinitions.generation.failedNotification', params), {
+            message: info.failMessage ?? undefined,
+          })
+        }
+      }
     }
   }
 
@@ -373,6 +419,10 @@ export const useWebAPIStore = defineStore('webapi', () => {
     stopPolling(cohortId)
 
     const startTime = Date.now()
+    // Captured now: the user may leave the cohort page before the run ends.
+    const currentCohort = useCohortStore().currentCohort
+    const cohortName =
+      currentCohort?.id === cohortId && currentCohort.name ? currentCohort.name : `#${cohortId}`
 
     const polling = useExecutionPolling<{ done: boolean }>({
       intervalMs: POLL_INTERVAL_MS,
@@ -383,7 +433,7 @@ export const useWebAPIStore = defineStore('webapi', () => {
         // off generation may not be indexed yet. Keep polling and rely on the
         // per-cohort terminal-state check to stop.
         if (result.success) {
-          applyGenerationInfo(cohortId, result.data)
+          applyGenerationInfo(cohortId, result.data, cohortName)
         }
 
         const stillActive = getJobsByCohortId(cohortId).some(j => isGenerationActive(j.status))
@@ -490,9 +540,11 @@ export const useWebAPIStore = defineStore('webapi', () => {
     selectedSource,
     generationJobs,
     isLoadingSources,
+    sourcesLoaded,
     // Getters
     sourcesList,
     resultsSources,
+    generationSources,
     currentSource,
     activeJobs,
     vocabularySources,
@@ -500,7 +552,9 @@ export const useWebAPIStore = defineStore('webapi', () => {
     getJobsByCohortId,
     getValidVocabularySource,
     getValidResultsSource,
+    selectedResultsKey,
     // Actions
+    setResultsSource,
     setSources,
     setSelectedSource,
     setLoadingSources,

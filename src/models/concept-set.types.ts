@@ -50,12 +50,40 @@ export type ConceptSearchResponseItem = z.infer<typeof ConceptSearchResponseItem
 
 export const ConceptSearchResponseSchema = z.array(ConceptSearchResponseItemSchema)
 
+// lookup/mapped also returns SOURCE_TO_CONCEPT_MAP rows: CONCEPT_ID 0, no
+// domain or class, and a name only when the site filled in a description.
+export const MappedSourceCodeResponseSchema = z.array(
+  ConceptSearchResponseItemSchema.extend({
+    CONCEPT_NAME: z.string().nullish(),
+    DOMAIN_ID: z.string().nullish(),
+    VALID_START_DATE: z.number().nullish(),
+    VALID_END_DATE: z.number().nullish(),
+  })
+)
+
 export type ConceptSearchResponse = z.infer<typeof ConceptSearchResponseSchema>
 
-// WebAPI RecommendedConcept extends the circe Concept, which has no validity dates.
+// related-standard returns each standard concept once, with the ids of the
+// requested concepts that map to it. Some WebAPI builds serialise those ids as
+// strings (the SQL casts them to VARCHAR), hence the coercion.
+export const RelatedStandardResponseSchema = z.array(
+  CirceConceptSchema.extend({
+    mapped_from: z.array(z.coerce.number()).nullish(),
+  })
+)
+
+export interface StandardConceptMapping {
+  concept: Concept
+  mappedFromIds: number[]
+}
+
+// WebAPI RecommendedConcept extends the circe Concept, which has no validity
+// dates. RELATIONSHIPS holds the concept_recommended.relationship_id of every
+// seed concept that led to it, e.g. "Lexical via standard" or "Patient context".
 export const RecommendedConceptSchema = ConceptSearchResponseItemSchema.extend({
   VALID_START_DATE: z.number().optional(),
   VALID_END_DATE: z.number().optional(),
+  RELATIONSHIPS: z.array(z.string()).default([]),
 })
 export type RecommendedConcept = z.infer<typeof RecommendedConceptSchema>
 
@@ -119,9 +147,9 @@ export interface ConceptSet {
   name: string
   description?: string // Optional description
   createdDate?: string | number // ISO 8601 datetime or Unix timestamp
-  createdBy?: string // Username
+  createdBy?: string // Display name, else login
   modifiedDate?: string | number // ISO 8601 datetime or Unix timestamp
-  modifiedBy?: string // Username
+  modifiedBy?: string // Display name, else login
   shared?: boolean // Visible to other users
   tags?: Tag[] // Assigned tags (read from WebAPI; synced via separate endpoints)
   items: ConceptSetItem[] // Concepts in this set

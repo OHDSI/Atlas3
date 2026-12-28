@@ -99,16 +99,6 @@
         </div>
       </template>
 
-      <!-- Description Column -->
-      <template #item.description="{ item }">
-        <div
-          class="text-truncate"
-          style="max-width: 400px"
-        >
-          {{ item.description || '—' }}
-        </div>
-      </template>
-
       <!-- Created Date Column -->
       <template #item.createdDate="{ item }">
         {{ formatDate(item.createdDate) }}
@@ -233,13 +223,12 @@ const filteredRoles = computed(() => {
   }
 
   const query = debouncedSearchQuery.value
-  return roles.value.filter(role => matchesTerms([role.name, role.description], query))
+  return roles.value.filter(role => matchesTerms([role.name], query))
 })
 
 // Table configuration
 const headers = [
   { title: tv('components.config.permissions.roleName'), key: 'name', sortable: true },
-  { title: tv('common.description'), key: 'description', sortable: false },
   { title: tv('columns.created'), key: 'createdDate', sortable: true },
   { title: tv('columns.modified'), key: 'modifiedDate', sortable: true },
   { title: tv('columns.actions'), key: 'actions', sortable: false, align: 'end' as const },

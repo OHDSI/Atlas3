@@ -62,14 +62,14 @@ export const routes: RouteRecordRaw[] = [
     name: 'profile-view',
     component: () => import('@/views/ProfileView.vue'),
     props: true,
-    meta: { requiresAuth: true, titleKey: 'route.profiles.title', agentVisible: true, agentLabel: 'Patient profile' },
+    meta: { requiresAuth: true, titleKey: 'route.profiles.title', agentLabel: 'Patient profile' },
   },
   {
     path: '/profiles/:sourceKey/:personId(\\d+)/:cohortId(\\d+)',
     name: 'profile-view-cohort',
     component: () => import('@/views/ProfileView.vue'),
     props: true,
-    meta: { requiresAuth: true, titleKey: 'route.profiles.title', agentVisible: true, agentLabel: 'Patient profile (cohort)' },
+    meta: { requiresAuth: true, titleKey: 'route.profiles.title', agentLabel: 'Patient profile (cohort)' },
   },
   {
     path: '/profile/api-keys',
@@ -95,6 +95,10 @@ export const routes: RouteRecordRaw[] = [
       },
       {
         path: 'feature-analyses',
+        redirect: { name: 'feature-analyses' },
+      },
+      {
+        path: 'characterizations/feature-analyses',
         name: 'feature-analyses',
         component: () => import('@/views/FeatureAnalysesView.vue'),
         meta: { requiresAuth: true, titleKey: 'route.featureAnalyses.title', agentVisible: true, agentLabel: 'Feature analyses' },
@@ -255,8 +259,6 @@ export const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, agentVisible: true, agentLabel: 'Characterization results' },
   },
   {
-    // NOTE: beforeEnter version-preview hook is intentionally deferred to
-    // Phase 3B when the store gains loadVersionPreview / clearPreviewVersion.
     path: '/characterization/:id/version/:version',
     name: 'characterization-version-preview',
     component: () => import('@/views/CharacterizationBuilderView.vue'),
@@ -488,7 +490,7 @@ export const routes: RouteRecordRaw[] = [
     // Lazy-imported so neither the viewer chunk nor the bundled
     // PDF (~2 MB) is fetched until a user navigates here.
     component: () => import('@/views/DocsView.vue'),
-    meta: { requiresAuth: false, agentVisible: true, agentLabel: 'Documentation' },
+    meta: { requiresAuth: false, titleKey: 'route.docs.title', agentVisible: true, agentLabel: 'Documentation' },
   },
   // Role and Permissions Management routes
   {

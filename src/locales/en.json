@@ -224,6 +224,9 @@
     "dataSources": {
       "title": "Data Sources"
     },
+    "docs": {
+      "title": "Documentation"
+    },
     "roleManagement": {
       "title": "Role Management"
     }
@@ -552,7 +555,8 @@
       "createACopy": "Create a copy",
       "current": "Current",
       "commentMaxLength": "Comment must be less than 500 characters",
-      "saveCommentError": "Failed to save comment"
+      "saveCommentError": "Failed to save comment",
+      "previewing": "Previewing"
     },
     "auth": {
       "sessionEyebrow": "SESSION",
@@ -568,7 +572,13 @@
       "title": "Event timeline",
       "dayRange": "Day {start} → {end}",
       "axisDay": "Day (0 = cohort entry)",
-      "cohortEntry": "Cohort entry"
+      "cohortEntry": "Cohort entry",
+      "timeRange": "Time range",
+      "allTime": "All time",
+      "days30": "±30 days",
+      "year1": "±1 year",
+      "selectOnChart": "Select on chart",
+      "selectOnChartHint": "Drag across the chart to choose a time range."
     },
     "profileEventsTable": {
       "eyebrow": "EVENTS"
@@ -597,7 +607,10 @@
       "newSample": "New sample",
       "failedToLoadSamples": "Failed to load samples",
       "failedToLoadSampleDetail": "Failed to load sample detail",
-      "failedToCreateSample": "Failed to create sample"
+      "failedToCreateSample": "Failed to create sample",
+      "creating": "Creating sample…",
+      "sampleCreated": "Sample \"{name}\" created",
+      "creationInProgress": "A sample is already being created for this source. Wait for it to finish before starting another."
     },
     "cohortSampleDetail": {
       "source": "Source: {name}",
@@ -723,6 +736,8 @@
       "saveSuccess": "Cohort saved successfully",
       "saveError": "Failed to save cohort",
       "loadError": "Failed to load cohort",
+      "notFound": "There is no cohort definition with ID {id}.",
+      "backToCohorts": "Back to cohort definitions",
       "parseError": "Failed to parse cohort definition",
       "exportDownloaded": "Cohort JSON downloaded",
       "copiedToClipboard": "Cohort JSON copied to clipboard",
@@ -760,6 +775,8 @@
       "noResultsSources": "No data sources with a Results schema are available.",
       "showFewerSources": "Show fewer sources",
       "showAllSources": "Show all {count} sources",
+      "countSourcesLabel": "Data sources to show",
+      "loadAllSources": "Show all data sources",
       "conceptDetailsTitle": "Concept Details",
       "conceptId": "Concept ID",
       "conceptClass": "Concept Class",
@@ -768,7 +785,8 @@
       "moreDescendants": "{count} more descendants",
       "noRelatedConcepts": "No related concepts found.",
       "relationshipsCount": "{count} relationships",
-      "statSummary": "{persons} persons · {descendants} desc."
+      "statSummary": "{persons} persons · {descendants} desc.",
+      "statSummaryRecordsOnly": "{descendants} desc."
     },
     "conceptHierarchyDialog": {
       "title": "Hierarchy · {concept}",
@@ -805,7 +823,8 @@
       "selectAllConcepts": "Select all concepts",
       "selectConcept": "Select {name}",
       "noRecords": "No records to display",
-      "itemsPerPage": "Items per page:"
+      "itemsPerPage": "Items per page:",
+      "inConceptSet": "In set"
     },
     "config": {
       "cache": {
@@ -886,7 +905,7 @@
       "permissions": {
         "editRole": "Edit Role",
         "createNewRole": "Create New Role",
-        "roleNameRequiredLabel": "Role Name *",
+        "roleNameRequiredLabel": "Role Name",
         "roleNameRequired": "Role name is required",
         "roleNameEmpty": "Role name cannot be empty",
         "roleNameTooLong": "Role name must be less than 255 characters",
@@ -904,16 +923,12 @@
         "deleteRoleError": "Failed to delete role. Please try again.",
         "newRole": "New Role",
         "noRolesFound": "No roles found. Create your first role to get started.",
-        "noDescription": "No description",
         "backToRoles": "Back to Roles",
         "editRoleAria": "Edit role",
         "deleteRoleAria": "Delete role",
         "roleName": "Role Name",
         "editRoleNameAria": "Edit Role Name",
-        "noDescriptionProvided": "No description provided",
-        "editDescriptionAria": "Edit Description",
         "updateRoleNameError": "Failed to update role name. Please try again.",
-        "updateDescriptionError": "Failed to update description. Please try again.",
         "noRolesFoundTitle": "No roles found",
         "createFirstRoleHint": "Create your first role to get started with role-based access control.",
         "createFirstRole": "Create First Role",
@@ -968,7 +983,6 @@
         "readyToImport": "Ready to Import",
         "importPreviewIntro": "The following role configuration will be imported:",
         "roleNameLabel": "Role Name:",
-        "descriptionLabel": "Description:",
         "permissionsLabel": "Permissions:",
         "usersLabel": "Users:",
         "warningsLabel": "Warnings:",
@@ -1285,7 +1299,7 @@
       "warning": "Deleting \"{name}\" will clear it from those criteria, and a criterion with no concept set matches its entire domain. {usage}."
     },
     "characterizationWorkbench": {
-      "personCount": "{count} persons"
+      "resultCount": "{count} results"
     },
     "languageSelector": {
       "selectLanguage": "Select language"
@@ -1357,7 +1371,6 @@
         "placeholder": "Stratum-derived concept sets will appear here once the criteria builder lands."
       },
       "saveSuccess": "Characterization saved",
-      "versionsTodo": "Versions integration TODO — wires into characterization-versions.service in a follow-up.",
       "executions": {
         "runDisabledNoId": "Save the characterization before running."
       },
@@ -1393,6 +1406,7 @@
         "min": "Min",
         "distribution": "Distribution",
         "prevalence": "Prevalence",
+        "filterPlaceholder": "Filter by covariate or concept ID…",
         "avgSd": "Avg (SD)"
       },
       "pagination": {
@@ -1405,6 +1419,9 @@
   "featureAnalyses": {
     "list": {
       "deleteConfirm": "Delete feature analysis '{name}'?",
+      "deleteInUse": "Used by {count} characterization(s). Deleting it removes it from them:",
+      "deleteUsageChecking": "Checking which characterizations use this feature analysis...",
+      "deleteUsageUnknown": "Could not check which characterizations use this feature analysis.",
       "empty": "No feature analyses yet."
     },
     "create": {
@@ -1413,6 +1430,7 @@
       "custom": "Custom SQL"
     },
     "editor": {
+      "saveAndAdd": "Save and add",
       "title": {
         "edit": "Edit Feature Analysis"
       },
@@ -1653,10 +1671,12 @@
       "search": "Search"
     },
     "viewCountMessage": "View record count for:",
+    "recordCountsNoSource": "No results data source is available, so record counts cannot be shown.",
     "vocabulariesInfo": "Type at least 3 characters; press Enter to search across SNOMED, ICD, RxNorm, LOINC, and other vocabularies.",
     "minLengthHint": "Please enter at least {min} characters",
     "errors": {
-      "recordCountsFailed": "Failed to load record counts for the selected source."
+      "recordCountsFailed": "Failed to load record counts for the selected source.",
+      "recordCountsFailedFor": "Record counts could not be loaded from {source}."
     }
   },
   "cs": {
@@ -1677,7 +1697,9 @@
         "vennDiagram": "Venn Diagram",
         "vennDiagramTotalAmountConcepts": "The total amount of concepts: {count}",
         "compare": "Compare",
-        "noMatches": "No concept sets match"
+        "noMatches": "No concept sets match",
+        "noSourceCodes": "No source codes map to the included concepts of either concept set.",
+        "noRows": "Neither concept set has any concepts to compare at this level."
       },
       "subtitle": "Browse the OMOP vocabulary and curate reusable concept sets.",
       "pageTitle": "Concepts"
@@ -1687,7 +1709,10 @@
       "descendants": "Descendants",
       "exclude": "Exclude",
       "mapped": "Mapped",
-      "addWith": "Add with"
+      "addWith": "Add with",
+      "descendantsHelp": "Also include every descendant of this concept in the vocabulary hierarchy.",
+      "mappedHelp": "Also include the non-standard source concepts that map to this concept through \"Maps to\". It does not convert source codes into standard concepts: to add the standard concepts for a list of source codes, use Import by source code in the concept set actions menu.",
+      "excludeHelp": "Remove this concept from the concept set instead of adding it, together with its descendants or mapped concepts when those are also ticked."
     },
     "manager": {
       "attemptingToFindMessage": "Attempting to find an optimal definition for this concept set...",
@@ -1712,19 +1737,41 @@
       "importSourceCodesMenuSubtitle": "Import codes from the specified vocabularies",
       "importSourceCodesTitle": "Import by source code",
       "importSourceCodesHint": "Separate source codes with commas, semicolons, or newlines. We resolve each code against the vocabulary before adding.",
+      "importSourceCodesMappingsTitle": "Mapped standard concepts",
+      "importSourceCodesMappingsSummary": "{mapped} of {total} source code(s) map to {standard} standard concept(s)",
+      "importSourceCodesMappingsFailed": "The standard concept mappings could not be loaded. You can still add the source concepts.",
+      "importSourceCodesMappingsSourceCode": "Source code",
+      "importSourceCodesMappingsSourceVocabulary": "Source vocabulary",
+      "importSourceCodesMappingsStandardId": "Standard concept ID",
+      "importSourceCodesMappingsStandardName": "Standard concept name",
+      "importSourceCodesMappingsStandardVocabulary": "Standard vocabulary",
+      "importSourceCodesNoStandardMapping": "No standard mapping",
+      "importSourceCodesTargetLabel": "Add to concept set",
+      "importSourceCodesTargetSource": "Source concepts",
+      "importSourceCodesTargetStandard": "Mapped standard concepts",
+      "importSourceCodesTargetBoth": "Both",
       "importJson": "Import JSON",
-      "importJsonMenuSubtitle": "Overwrite this concept set from JSON",
+      "importJsonMenuSubtitle": "Append/Overwrite from JSON",
+      "importFromRepository": "Import from repository",
+      "importFromRepositoryMenuSubtitle": "Append or overwrite from a repository concept set",
+      "importFromRepositoryConfirmTitle": "Import concept set from repository?",
+      "importFromRepositoryConfirmMessage": "\"{source}\" has {sourceCount} item(s). Append them to \"{target}\" ({targetCount} item(s)), or overwrite its current items?",
+      "importFromRepositoryAppend": "Append",
+      "importFromRepositoryOverwrite": "Overwrite",
+      "importFromRepositoryFailed": "Could not load concept set \"{name}\" from the repository",
       "conceptMissingFromVocabulary": "Not in the selected vocabulary",
       "missingConceptsTitle": "Some concepts are not in the selected vocabulary",
       "missingConceptsMessage": "The vocabulary of source {sourceKey} does not contain {count} of the concepts in this concept set: {ids}. They stay in the concept set, but their details cannot be shown. Choose a different vocabulary source in Configuration to see them.",
       "importJsonTitle": "Import concept set JSON",
-      "importJsonHint": "Paste a concept set expression JSON ({ \"items\": [ ... ] }). Each item's concept and its flags will be added to the set.",
+      "importJsonHint": "Paste a concept set expression JSON ({ \"items\": [ ... ] }). Each item's concept and its flags are shown after parsing; you can then append them to the set or overwrite the set with them.",
       "importJsonParseBtn": "Parse",
       "optimize": "Optimize",
       "optimizeNeedsTwoItems": "Add at least two concepts to optimize the concept set.",
       "optimizeMissingConcepts": "Some concepts are not in the selected vocabulary, so the concept set cannot be optimized.",
       "optimizeCreateFailed": "Could not create the optimized concept set",
       "optimizeCreated": "Created concept set \"{name}\"",
+      "optimizeKeepCurrent": "Keep Current Concept Set",
+      "optimizeNotSmallerMessage": "The optimized concept set has {optimized} entries, the current one has {current}. Optimizing would not make it simpler; keeping the current concept set is recommended.",
       "optimizedConceptSetHeading": "Optimized Concept Set",
       "overwriteOption": "Overwrite Current Concept Set",
       "pleaseProvideNameMessage": "Please provide a name for your new concept set:",
@@ -1766,14 +1813,18 @@
       "emptyConceptsMessage": "No concepts in this set yet — search for concepts or paste IDs to add them.",
       "editorRailLabel": "Concept set editor",
       "untitledPlaceholder": "Untitled concept set",
-      "deleteConfirmation": "Are you sure you want to delete"
+      "deleteConfirmation": "Are you sure you want to delete",
+      "versionHistoryNone": "Version history (no saved versions yet)",
+      "versionHistoryOne": "Version history (1 saved version)",
+      "versionHistoryMany": "Version history ({count} saved versions)"
     },
     "conceptSet": {
       "recommend": {
         "notAvailable": "Recommendations are not available. The PHOEBE 2.0 vocabulary tables are required to generate recommendations.",
         "setupLink": "How to install the PHOEBE 2.0 tables",
         "noSeed": "Add concepts to the set first — recommendations are based on what is already included.",
-        "recommendations": "recommendations"
+        "recommendations": "recommendations",
+        "relationship": "Recommended via"
       },
       "loadingRecommendedConcepts": "Loading Recommended Concepts"
     },
@@ -1794,11 +1845,18 @@
       "deleteConfirmation": "Delete cohort characterization? Warning: deletion can not be undone!",
       "design": {
         "fa": {
+          "added": "{name} was added. Save the characterization to keep it.",
+          "addFailed": "The new feature analysis could not be added. Add it from the picker.",
+          "createNew": "Create new feature analysis",
+          "createNewHint": "No exact match? Build your own feature from criteria or SQL.",
+          "edit": "Edit feature analysis",
           "includeAnnual": "Include Prevalence Annual Distribution",
           "includeTemporal": "Include Temporal Distribution",
+          "noCreatePermission": "You do not have permission to create feature analyses.",
           "supportsAnnual": "Supports annual distribution",
           "supportsTemporal": "Supports temporal distribution",
-          "title": "Feature analyses"
+          "title": "Feature analyses",
+          "updated": "{name} was updated."
         },
         "subgroups": {
           "messages": {
@@ -2018,7 +2076,8 @@
     "dataSource": "Data source",
     "emptyHint": "Use the source picker and person ID above to load a profile.",
     "noCohortSelected": "No cohort selected",
-    "loadFailed": "Failed to load profile"
+    "loadFailed": "Failed to load profile",
+    "personNotFound": "Person {personId} was not found in {sourceKey}. Check the person id and the data source."
   },
   "ple": {
     "spec": {
@@ -2061,7 +2120,8 @@
         "title": "No Jobs Found"
       },
       "lastUpdated": "Last updated",
-      "autoRefreshOn": "Auto-refresh on"
+      "autoRefreshOn": "Auto-refresh on",
+      "myJobs": "My jobs"
     },
     "newSource": "New Source",
     "priorityOptions": {
@@ -2213,7 +2273,9 @@
         "inclusionTitle": "Inclusion rule report",
         "samplesTitle": "Cohort samples"
       },
-      "failed": "Generation failed"
+      "failed": "Generation failed",
+      "completedNotification": "Cohort \"{name}\" generated on {source}",
+      "failedNotification": "Cohort \"{name}\" failed to generate on {source}"
     },
     "cohortreports": {
       "tabs": {
@@ -2251,6 +2313,7 @@
     "importInvalidShape": "Expression must be a JSON object.",
     "importInvalidExpression": "Expression JSON is not a valid cohort expression: {errors}",
     "importFailed": "Import failed. Check the JSON and try again.",
+    "nameExists": "A cohort definition with this name already exists. Choose a different name.",
     "copyLoadError": "Failed to load the cohort to copy.",
     "copyLoadForbidden": "You do not have permission to read this cohort.",
     "copyError": "Failed to copy the cohort.",
@@ -2484,6 +2547,7 @@
     "createFailed": "Failed to create concept set",
     "updateFailed": "Failed to update concept set",
     "copyFailed": "Failed to copy concept set",
+    "nameExists": "A concept set with this name already exists. Choose a different name.",
     "tagAssignFailed": "Failed to assign tag \"{name}\"",
     "tagUnassignFailed": "Failed to unassign tag \"{name}\"",
     "deleteFailed": "Failed to delete concept set",
@@ -2687,7 +2751,8 @@
     "dataSources": {
       "reportNotImplemented": "Report type \"{type}\" is not yet implemented.",
       "noSources": "No data sources available.",
-      "selectSourceHint": "Select a data source to view its reports."
+      "selectSourceHint": "Select a data source to view its reports.",
+      "sourceNotFound": "Data source \"{sourceKey}\" was not found."
     },
     "profile": {
       "eyebrow": "PROFILE"
@@ -2764,6 +2829,8 @@
       "title": "Pathway results",
       "loadFailed": "Failed to load results",
       "distinctEventCohortCounts": "Distinct Event Cohort Counts",
+      "filterColumn": "Filter {column}",
+      "noMatchingRows": "No rows match the filters",
       "loading": "Loading results…"
     },
     "workbench": {
@@ -2797,7 +2864,10 @@
     }
   },
   "analysis": {
-    "subtitle": "Characterize cohorts, build features, trace pathways, and compute incidence rates."
+    "characterizationViews": "Characterization views",
+    "characterizationsHint": "Compare cohorts on shared feature analyses.",
+    "featureAnalysesHint": "Reusable feature definitions you add to a characterization design.",
+    "subtitle": "Characterize cohorts, trace pathways, and compute incidence rates."
   },
   "pathwayDefinitions": {
     "deleteConfirm": "Delete this pathway? This cannot be undone."
