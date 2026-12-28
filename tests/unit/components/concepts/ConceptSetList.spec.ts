@@ -458,7 +458,7 @@ describe('ConceptSetList', () => {
     const copy = vi.spyOn(store, 'copy').mockResolvedValue(null)
     store.conceptSets = mockConceptSets
     const wrapper = mountComponent()
-    await wrapper.get('[title="Clone"]').trigger('click')
+    await wrapper.get('button[aria-label="Duplicate"]').trigger('click')
     await flushPromises()
     expect(copy).toHaveBeenCalledWith(123)
     expect(routerPush).not.toHaveBeenCalled()
