@@ -9,12 +9,13 @@
     @back="handleBack"
   >
     <template #title>
-      <textarea
+      <AtlasInlineField
+        multiline
+        kind="title"
         :value="currentPathway?.name ?? ''"
         :placeholder="t('home.newEntityNames.pathway').value"
         :aria-label="t('columns.name').value"
         :readonly="!currentPathway || !canEdit"
-        rows="1"
         class="pathway-builder__title-input"
         data-testid="pathway-builder-name"
         @input="onTitleInput"
@@ -24,12 +25,13 @@
       v-if="currentPathway"
       #subtitle
     >
-      <textarea
+      <AtlasInlineField
+        multiline
+        kind="subtitle"
         :value="currentPathway.description ?? ''"
         :placeholder="t('cc.viewEdit.descriptionPlaceholder').value"
         :aria-label="t('columns.description').value"
         :readonly="!canEdit"
-        rows="1"
         class="pathway-builder__subtitle-input"
         data-testid="pathway-builder-description"
         @input="onDescriptionInput"
@@ -156,15 +158,14 @@
               />
             </template>
           </AtlasTooltip>
-          <input
+          <AtlasFileInput
             ref="importFileInput"
-            type="file"
+            hidden
             accept="application/json,.json"
             :aria-label="t('components.pathwayBuilder.importPathwayDesign').value"
-            style="display: none"
             data-testid="pathway-builder-import-input"
             @change="handleImportFileChange"
-          >
+          />
           <UnsavedChangesIndicator
             v-if="isDirty && !isPreviewMode"
             data-testid="pathway-unsaved-indicator"
@@ -172,7 +173,8 @@
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
-              :disabled="!canSave"
+              :loading="saving"
+              :disabled="!canSave || saving"
               data-testid="pathway-builder-save"
               @click="onSave"
             >
@@ -217,6 +219,31 @@
       />
     </AtlasDialog>
 
+    <AtlasDialog
+      v-model="showLeaveDialog"
+      :eyebrow="t('navigation.pathways').value"
+      :title="t('common.unsavedChanges').value"
+      max-width="440"
+      @close="cancelLeave"
+    >
+      {{ t('common.unsavedWarning').value }}
+      <template #actions>
+        <AtlasButton
+          variant="ghost"
+          @click="cancelLeave"
+        >
+          {{ t('common.cancel').value }}
+        </AtlasButton>
+        <AtlasButton
+          variant="danger"
+          data-testid="pathway-builder-discard-changes"
+          @click="confirmLeave"
+        >
+          {{ t('common.discard').value }}
+        </AtlasButton>
+      </template>
+    </AtlasDialog>
+
     <TagSelectionDialog
       v-if="currentPathway?.id"
       v-model="showTags"
@@ -246,13 +273,14 @@
 
 <script setup lang="ts">
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
-import { AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
+import { AtlasFileInput, AtlasInlineField, AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { usePathwayStore } from '@/stores/pathway'
 import { useI18n } from '@/composables/useI18n'
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard'
 import { usePathwayBuilder } from '@/composables/usePathwayBuilder'
 import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
@@ -271,7 +299,7 @@ import type { Tag } from '@/models/webapi.types'
 const store = usePathwayStore()
 const router = useRouter()
 const { currentPathway, previewVersion, isDirty, isPreviewMode, canSave } = storeToRefs(store)
-const { save, feedback } = usePathwayBuilder()
+const { save, feedback, saving } = usePathwayBuilder()
 
 // The save button does not gate on write access
 // at all, unlike every sibling editor. Reporting a permission reason it does
@@ -299,10 +327,17 @@ const showAccess = ref(false)
 const selectedExecutionId = ref<number | null>(null)
 const importing = ref(false)
 const exporting = ref(false)
-const importFileInput = ref<HTMLInputElement | null>(null)
+const importFileInput = ref<InstanceType<typeof AtlasFileInput> | null>(null)
 
 const canEdit = computed(() => !isPreviewMode.value)
 const isDirtyRef = computed(() => isDirty.value)
+
+// A version preview is read-only, so there is nothing to lose when leaving it.
+const {
+  showDialog: showLeaveDialog,
+  confirmLeave,
+  cancelLeave,
+} = useUnsavedChangesGuard(() => isDirty.value && !isPreviewMode.value)
 
 const pathwayTags = computed(() => currentPathway.value?.tags ?? [])
 const pathwayTagCount = computed(() => assignedTags(pathwayTags.value).length)
@@ -469,20 +504,13 @@ onBeforeUnmount(() => {
   store.stopAutoSave()
 })
 
-function resizeTextArea(target: HTMLTextAreaElement) {
-  target.style.height = 'auto'
-  target.style.height = `${target.scrollHeight}px`
-}
-
 function onTitleInput(event: Event) {
   const target = event.target as HTMLTextAreaElement
-  resizeTextArea(target)
   store.updateMeta({ name: target.value })
 }
 
 function onDescriptionInput(event: Event) {
   const target = event.target as HTMLTextAreaElement
-  resizeTextArea(target)
   store.updateMeta({ description: target.value })
 }
 </script>
@@ -492,68 +520,5 @@ function onDescriptionInput(event: Event) {
   padding: 48px;
   text-align: center;
   color: rgba(var(--v-theme-on-surface), 0.6);
-}
-
-.pathway-builder__title-input {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  display: block;
-  font-size: 26px;
-  font-weight: 300;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-  resize: none;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.pathway-builder__title-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-  font-weight: 300;
-}
-.pathway-builder__title-input:hover:not(:read-only) {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.16);
-}
-.pathway-builder__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
-
-.pathway-builder__subtitle-input {
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  display: block;
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgb(var(--v-theme-on-surface-variant));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-  resize: none;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.pathway-builder__subtitle-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-}
-.pathway-builder__subtitle-input:hover:not(:read-only) {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.12);
-}
-.pathway-builder__subtitle-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
 }
 </style>

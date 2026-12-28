@@ -7,6 +7,7 @@ import * as directives from 'vuetify/directives'
 import { nextTick, ref } from 'vue'
 import PathwayWorkbench from '@/components/pathway/PathwayWorkbench.vue'
 import { usePathwayStore } from '@/stores/pathway'
+import { logger } from '@/utils/logger'
 import { listPathwayExecutions } from '@/services/pathway.service'
 
 const vuetify = createVuetify({ components, directives })
@@ -24,7 +25,7 @@ const composableMocks = vi.hoisted(() => {
     stopPolling: vi.fn(),
   }
 
-  return { design, results, load, generation }
+  return { design, results, load, generation, fetchSources: vi.fn(), sources: [{ sourceKey: 's1', sourceName: 'Primary source' }] }
 })
 
 const pathwayStatsMock = vi.hoisted(() => vi.fn(() => ({
@@ -56,10 +57,10 @@ vi.mock('@/composables/usePathwayGeneration', () => ({
 
 vi.mock('@/stores/datasources', () => ({
   useDataSourcesStore: () => ({
-    sources: [{ sourceKey: 's1', sourceName: 'Primary source' }],
+    sources: composableMocks.sources,
     generationSources: [{ sourceKey: 's1', sourceName: 'Primary source' }],
     isLoading: false,
-    fetchDataSources: vi.fn(),
+    fetchDataSources: composableMocks.fetchSources,
   }),
 }))
 
@@ -94,6 +95,48 @@ describe('PathwayWorkbench', () => {
     composableMocks.generation.cancel.mockReset()
     composableMocks.generation.stopPolling.mockReset()
     pathwayStatsMock.mockClear()
+  })
+
+  it('loads missing sources and filters out datasets without completed executions', async () => {
+    const sources = composableMocks.sources
+    composableMocks.sources = []
+    const w = mount(PathwayWorkbench, {
+      props: { pathwayId: 1 },
+      global: { plugins: [vuetify], stubs: stubChildren },
+    })
+    composableMocks.sources = sources
+    await flushPromises()
+    expect(composableMocks.fetchSources).toHaveBeenCalledOnce()
+    const table = w.getComponent({ name: 'DataSourceRunTable' })
+    expect(table.props('sources')).toHaveLength(1)
+    await w.get('.atlas-switch input').setValue(true)
+    expect(table.props('sources')).toEqual([])
+  })
+
+  it('logs failed source actions and refreshes the execution list after each failure', async () => {
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    try {
+      vi.mocked(listPathwayExecutions).mockResolvedValueOnce({ success: false, error: 'offline' })
+      const w = mount(PathwayWorkbench, {
+        props: { pathwayId: 1 },
+        global: { plugins: [vuetify], stubs: stubChildren },
+      })
+      await flushPromises()
+      expect(log).toHaveBeenCalledWith('PathwayWorkbench', 'PathwayWorkbench listPathwayExecutions failed', 'offline')
+      const table = w.getComponent({ name: 'DataSourceRunTable' })
+      composableMocks.generation.error.value = 'unauthorized'
+      composableMocks.generation.start.mockResolvedValue(false)
+      composableMocks.generation.cancel.mockResolvedValue(false)
+      table.vm.$emit('run', 's1')
+      await flushPromises()
+      expect(log).toHaveBeenCalledWith('PathwayWorkbench', 'PathwayWorkbench start failed', 'unauthorized')
+      table.vm.$emit('cancel', 's1')
+      await flushPromises()
+      expect(log).toHaveBeenCalledWith('PathwayWorkbench', 'PathwayWorkbench cancel failed', 'unauthorized')
+      expect(listPathwayExecutions).toHaveBeenCalledTimes(3)
+    } finally {
+      log.mockRestore()
+    }
   })
 
   it('renders the empty-canvas state when no pathwayId is given', () => {
@@ -131,6 +174,16 @@ describe('PathwayWorkbench', () => {
     await store.validatePathway()
     await nextTick()
     expect(toggle().exists()).toBe(true)
+    await toggle().trigger('click')
+    const dialog = w.getComponent({ name: 'AtlasDialog' })
+    expect(dialog.props('modelValue')).toBe(true)
+    await dialog.getComponent({ name: 'AtlasButton' }).trigger('click')
+    expect(dialog.props('modelValue')).toBe(false)
+    await toggle().trigger('click')
+    expect(dialog.props('modelValue')).toBe(true)
+    dialog.vm.$emit('update:modelValue', false)
+    await nextTick()
+    expect(dialog.props('modelValue')).toBe(false)
 
     store.addTargetCohort({ id: 1, name: 'T' })
     await nextTick()
@@ -286,6 +339,9 @@ describe('PathwayWorkbench', () => {
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('true')
 
+    const color = w.getComponent({ name: 'PathwayCohortResults' }).props('colors')
+    expect(color('1')).toBe('#1f77b4')
+    expect(color('unknown')).toBe('#ccc')
     await w.findComponent({ name: 'PathwayCanvasToolbar' }).vm.$emit('update:mode', 'tabular')
     await nextTick()
     expect(w.findComponent({ name: 'PathwayTableView' }).exists()).toBe(true)
@@ -323,7 +379,15 @@ describe('PathwayWorkbench', () => {
     expect(composableMocks.generation.cancel).toHaveBeenCalledWith('s1')
     expect(w.findComponent({ name: 'PreviousRunsDialog' }).props('modelValue')).toBe(true)
 
-    await w.findComponent({ name: 'PreviousRunsDialog' }).vm.$emit('select', 11)
+    const history = w.getComponent({ name: 'PreviousRunsDialog' })
+    history.vm.$emit('select', undefined)
+    await nextTick()
+    expect(history.props('modelValue')).toBe(true)
+    history.vm.$emit('update:modelValue', false)
+    await nextTick()
+    expect(history.props('modelValue')).toBe(false)
+    await runTable.vm.$emit('show-history', 's1')
+    await history.vm.$emit('select', '11')
     expect(w.emitted('execution:select')?.at(-1)).toEqual([11])
   })
 

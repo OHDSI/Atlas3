@@ -3,6 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PluginParcelOutlet from '@/plugins/components/PluginParcelOutlet.vue'
 import { mountPluginParcel } from '@/plugins/host/parcelLoader'
+import { logger } from '@/utils/logger'
 import { useAuthStore } from '@/stores/auth'
 
 vi.mock('@/plugins/host/parcelLoader', () => ({
@@ -46,6 +47,64 @@ describe('PluginParcelOutlet', () => {
       global: { stubs: { PluginErrorUI: PluginErrorUIStub, PluginLoadingState: true } },
     })
   }
+
+  it('keeps accepting context updates after an update failure', async () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    const failure = new Error('cannot update')
+    update.mockRejectedValueOnce(failure)
+    const wrapper = factory()
+    try {
+      await flushPromises()
+      await wrapper.setProps({ sourceKey: 'A' })
+      await flushPromises()
+      expect(error).toHaveBeenCalledWith('PluginParcelOutlet', 'Failed to update p1', failure)
+      await wrapper.setProps({ sourceKey: 'B' })
+      await flushPromises()
+      expect(update).toHaveBeenLastCalledWith({ hostContext: expect.objectContaining({ sourceKey: 'B' }) })
+    } finally {
+      error.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('removes the old host even when unmount rejects and the replacement has no update method', async () => {
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    const failure = new Error('cannot unmount')
+    unmount.mockRejectedValueOnce(failure)
+    const wrapper = factory()
+    try {
+      await flushPromises()
+      const host = wrapper.get('.plugin-parcel-outlet__host').element
+      vi.mocked(mountPluginParcel).mockResolvedValueOnce({ unmount, mountPromise: Promise.resolve() })
+      await wrapper.setProps({ pluginId: 'p2' })
+      await flushPromises()
+      expect(error).toHaveBeenCalledWith('PluginParcelOutlet', 'Failed to unmount p1', failure)
+      expect(host.parentElement).toBeNull()
+      await wrapper.setProps({ sourceKey: 'A' })
+      await flushPromises()
+      expect(wrapper.findAll('.plugin-parcel-outlet__host')).toHaveLength(1)
+      expect(update).not.toHaveBeenCalled()
+    } finally {
+      error.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
+  it('ignores a failed initial mount once another plugin has replaced it', async () => {
+    const pending = deferred<void>()
+    vi.mocked(mountPluginParcel).mockResolvedValueOnce({
+      update, unmount, mountPromise: pending.promise.then(() => { throw new Error('stale mount') }),
+    })
+    const wrapper = factory()
+    await flushPromises()
+    await wrapper.setProps({ pluginId: 'p2' })
+    pending.resolve()
+    await flushPromises()
+    expect(unmount).toHaveBeenCalledTimes(1)
+    expect(mountPluginParcel).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('[data-testid="plugin-outlet-error"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
 
   it('mounts the parcel with a host context', async () => {
     factory({ sourceKey: 'SYNPUF' })

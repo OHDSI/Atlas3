@@ -18,7 +18,7 @@
         >
           {{ t('components.profileTimeline.timeRange').value }}
         </span>
-        <v-btn-toggle
+        <AtlasButtonToggle
           :model-value="activePreset"
           variant="outlined"
           density="compact"
@@ -36,7 +36,7 @@
           >
             {{ preset.label }}
           </AtlasButton>
-        </v-btn-toggle>
+        </AtlasButtonToggle>
         <AtlasButton
           :variant="selecting ? 'tonal' : 'secondary'"
           size="sm"
@@ -93,7 +93,7 @@ import { useProfileStore } from '@/stores/profile'
 import { useThemeStore } from '@/stores/theme'
 import { useI18n } from '@/composables/useI18n'
 import { DEFAULT_HIGHLIGHT_COLOR } from '@/models/profile.types'
-import { AtlasButton, AtlasCard, AtlasChip } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton, AtlasCard, AtlasChip } from '@/components/ui'
 import { tokens } from '@/ui/tokens'
 import ProfileFilterChips from '@/components/profile/ProfileFilterChips.vue'
 

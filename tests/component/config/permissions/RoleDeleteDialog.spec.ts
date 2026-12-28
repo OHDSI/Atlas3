@@ -81,6 +81,60 @@ describe('RoleDeleteDialog handleDelete', () => {
     deleteRole.mockReset()
   })
 
+  it.each([
+    [1, '1 user'],
+    [3, '3 users'],
+  ] as const)('warns about the impact on %i assigned users', async (userCount, label) => {
+    const wrapper = mountDialog()
+    const warning = '[data-severity="warning"]'
+    expect(wrapper.find(warning).exists()).toBe(false)
+    await wrapper.setProps({ userCount })
+    expect(wrapper.get(warning).get('strong').text()).toBe(label)
+    expect(wrapper.text()).toContain('"Editor"')
+  })
+
+  it('does not delete when the selected role disappears', async () => {
+    const wrapper = mountDialog()
+    await wrapper.setProps({ role: null })
+    await deleteButton(wrapper)!.trigger('click')
+    expect(deleteRole).not.toHaveBeenCalled()
+    expect(wrapper.emitted('success')).toBeUndefined()
+  })
+
+  it('keeps the dialog open while deleting and allows cancellation after a failure', async () => {
+    let finish!: (result: boolean) => void
+    deleteRole.mockReturnValueOnce(new Promise(resolve => (finish = resolve)))
+    const wrapper = mountDialog()
+    const cancel = wrapper.get('[data-variant="ghost"]')
+    await deleteButton(wrapper)!.trigger('click')
+    expect(cancel.attributes('disabled')).toBeDefined()
+    expect(deleteButton(wrapper)!.attributes('disabled')).toBeDefined()
+    wrapper.getComponent({ name: 'AtlasDialog' }).vm.$emit('close')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+
+    finish(false)
+    await flushPromises()
+    expect(serverAlert(wrapper)).toBeDefined()
+    await cancel.trigger('click')
+    expect(serverAlert(wrapper)).toBeUndefined()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    expect(wrapper.emitted('success')).toBeUndefined()
+  })
+
+  it('clears a previous deletion error when reopened for another role', async () => {
+    deleteRole.mockResolvedValueOnce(false)
+    const wrapper = mountDialog()
+    await deleteButton(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(serverAlert(wrapper)).toBeDefined()
+    wrapper.getComponent({ name: 'AtlasDialog' }).vm.$emit('update:modelValue', false)
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ modelValue: true, role: { id: 7, name: 'Reader', description: null } })
+    expect(wrapper.text()).toContain('"Reader"')
+    expect(serverAlert(wrapper)).toBeUndefined()
+  })
+
   it('emits success and closes when deletion succeeds', async () => {
     deleteRole.mockResolvedValueOnce(true)
     const wrapper = mountDialog()
@@ -113,6 +167,10 @@ describe('RoleDeleteDialog handleDelete', () => {
     await flushPromises()
 
     expect(serverAlert(wrapper)!.text()).toContain('Role is in use')
+    wrapper.getComponent({ name: 'AtlasAlert' }).vm.$emit('close')
+    await wrapper.vm.$nextTick()
+    expect(serverAlert(wrapper)).toBeUndefined()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
   })
 
   it('falls back to the unexpected-error message for a non-Error rejection (135-140)', async () => {

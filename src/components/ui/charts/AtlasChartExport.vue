@@ -6,31 +6,26 @@
 -->
 <template>
   <div class="chart-export-controls">
-    <v-btn-group
-      variant="outlined"
-      density="compact"
+    <AtlasButton
+      size="sm"
+      variant="secondary"
+      icon="mdi-image"
+      :loading="exporting === 'png'"
+      :disabled="!chartInstance || exporting !== null"
+      @click="handleExportPNG"
     >
-      <AtlasButton
-        size="sm"
-        variant="secondary"
-        icon="mdi-image"
-        :loading="exporting === 'png'"
-        :disabled="!chartInstance || exporting !== null"
-        @click="handleExportPNG"
-      >
-        PNG
-      </AtlasButton>
-      <AtlasButton
-        size="sm"
-        variant="secondary"
-        icon="mdi-vector-polyline"
-        :loading="exporting === 'svg'"
-        :disabled="!chartInstance || exporting !== null"
-        @click="handleExportSVG"
-      >
-        SVG
-      </AtlasButton>
-    </v-btn-group>
+      PNG
+    </AtlasButton>
+    <AtlasButton
+      size="sm"
+      variant="secondary"
+      icon="mdi-vector-polyline"
+      :loading="exporting === 'svg'"
+      :disabled="!chartInstance || exporting !== null"
+      @click="handleExportSVG"
+    >
+      SVG
+    </AtlasButton>
   </div>
 </template>
 
@@ -193,5 +188,6 @@ function downloadURL(url: string, filename: string) {
 .chart-export-controls {
   display: inline-flex;
   align-items: center;
+  gap: 8px;
 }
 </style>

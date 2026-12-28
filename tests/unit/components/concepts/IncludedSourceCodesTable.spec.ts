@@ -98,22 +98,32 @@ describe('IncludedSourceCodesTable', () => {
     expect(wrapper.text()).toContain(tr('cs.manager.sourceCodesEmptyNoIncluded'))
   })
 
+  it('distinguishes included concepts without source codes from an empty expression', () => {
+    const store = useConceptSetsStore()
+    store.includedItems = [{ conceptId: 42 }] as never
+    const wrapper = makeWrapper()
+    expect(wrapper.text()).toContain(tr('cs.manager.sourceCodesEmpty'))
+    expect(wrapper.text()).not.toContain(tr('cs.manager.sourceCodesEmptyNoIncluded'))
+  })
+
   it('triggers resolveSourceCodes when activated', async () => {
     const store = useConceptSetsStore()
     const spy = vi.spyOn(store, 'resolveSourceCodes').mockResolvedValue()
-    makeWrapper({ active: false })
+    const wrapper = makeWrapper({ active: false })
     expect(spy).not.toHaveBeenCalled()
 
-    const wrapper = makeWrapper({ active: true })
-    await wrapper.vm.$nextTick()
+    await wrapper.setProps({ active: true })
     expect(spy).toHaveBeenCalledWith('SYNPUF1K')
   })
 
-  it('renders an error alert with a retry button', () => {
+  it('retries a failed resolution using the current source', async () => {
     const store = useConceptSetsStore()
     store.sourceCodeError = 'Network error'
     const wrapper = makeWrapper()
-    expect(wrapper.find('.stub-alert').exists()).toBe(true)
+    expect(wrapper.get('.stub-alert').text()).toContain('Network error')
+    await wrapper.setProps({ sourceKey: 'OTHER' })
+    await wrapper.get('[data-testid="source-codes-retry-btn"]').trigger('click')
+    expect(vi.mocked(store.resolveSourceCodes).mock.calls).toEqual([['SYNPUF1K'], ['OTHER'], ['OTHER']])
   })
 })
 
@@ -164,6 +174,11 @@ describe('IncludedSourceCodesTable — filtering and pagination (issue #266)', (
 
     expect(wrapper.text()).toContain('Code 1')
     expect(wrapper.text()).not.toContain('Code 2')
+
+    facetBar(wrapper).vm.$emit('clear')
+    await wrapper.vm.$nextTick()
+    expect(facetBar(wrapper).props('activeFilterCount')).toBe(0)
+    expect(wrapper.text()).toContain('Code 2')
   })
 
   it('matches the free-text filter on a substring', async () => {
@@ -205,11 +220,16 @@ describe('IncludedSourceCodesTable — filtering and pagination (issue #266)', (
     expect(table.props('itemsPerPage')).toBe(25)
   })
 
-  it('enables multi-column sort', () => {
+  it('retains the chosen multi-column sort when the page size changes', async () => {
     seed([code(1)])
-    expect(
-      makeWrapper().findComponent({ name: 'AtlasDataTable' }).props('multiSort')
-    ).toBe(true)
+    const wrapper = makeWrapper()
+    const table = wrapper.getComponent({ name: 'AtlasDataTable' })
+    expect(table.props('multiSort')).toBe(true)
+    const sort = [{ key: 'domainId', order: 'asc' }, { key: 'conceptId', order: 'desc' }]
+    table.vm.$emit('update:sortBy', sort)
+    table.vm.$emit('update:itemsPerPage', 25)
+    await wrapper.vm.$nextTick()
+    expect(table.props('sortBy')).toEqual(sort)
   })
 
   it('offers a way back when the filters match nothing', async () => {
@@ -273,6 +293,9 @@ describe('IncludedSourceCodesTable multi-select (#224)', () => {
     await wrapper.get('[data-testid="included-source-codes-row-checkbox-3"] input').setValue(true)
     expect(addOptions(wrapper).props('selectedCount')).toBe(2)
 
+    const chosen = { isExcluded: false, includeDescendants: true, includeMapped: true }
+    addOptions(wrapper).vm.$emit('update:modelValue', chosen)
+    await wrapper.vm.$nextTick()
     addOptions(wrapper).vm.$emit('add')
     await wrapper.vm.$nextTick()
 
@@ -280,7 +303,7 @@ describe('IncludedSourceCodesTable multi-select (#224)', () => {
     expect(emitted).toHaveLength(1)
     const [concepts, flags] = emitted![0] as [Array<{ conceptId: number }>, Record<string, boolean>]
     expect(concepts.map(c => c.conceptId)).toEqual([1, 3])
-    expect(flags.isExcluded).toBe(true)
+    expect(flags).toEqual(chosen)
   })
 
   it('cannot select source-to-concept-map rows, which have no concept to add', async () => {

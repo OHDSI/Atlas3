@@ -366,6 +366,24 @@ describe('CharacterizationBuilderView', () => {
       expect(mounted.wrapper.find('[data-testid="char-builder-back-to-current"]').exists()).toBe(true)
     })
 
+    it('keeps the earlier version open without saving when confirmation is cancelled', async () => {
+      const path = '/characterization/42/version/2'
+      mounted = await mountBuilder(path, { id: '42', version: '2' })
+      await flushPromises()
+      await mounted.wrapper.get('[data-testid="char-builder-save"]').trigger('click')
+      await flushPromises()
+
+      const confirm = document.querySelector('[data-testid="char-builder-save-preview-confirm"]')
+      const cancel = confirm?.previousElementSibling as HTMLButtonElement
+      expect(cancel.textContent?.trim()).toBe(tr('common.cancel'))
+      cancel.click()
+      await flushPromises()
+
+      expect(updateCharacterization).not.toHaveBeenCalled()
+      expect(mounted.router.currentRoute.value.path).toBe(path)
+      expect(mounted.wrapper.text()).toContain(tr('versions.previewingVersion', { version: 2 }))
+    })
+
     it('saves the earlier version as the current one after confirmation', async () => {
       vi.mocked(updateCharacterization).mockResolvedValue(success(olderDesign))
 

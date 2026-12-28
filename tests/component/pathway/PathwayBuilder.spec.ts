@@ -91,6 +91,70 @@ describe('PathwayBuilder', () => {
     vi.clearAllMocks()
   })
 
+  it('writes inline metadata edits back to the design', async () => {
+    const store = loadPathway()
+    const w = mount(PathwayBuilder, { global: { plugins: [vuetify, router], stubs } })
+    await flushPromises()
+    const title = w.get('[data-testid="pathway-builder-name"]')
+    const description = w.get('[data-testid="pathway-builder-description"]')
+    Object.defineProperty(title.element, 'scrollHeight', { value: 80 })
+    Object.defineProperty(description.element, 'scrollHeight', { value: 120 })
+    await title.setValue('Updated design')
+    await description.setValue('A longer note')
+    expect(store.currentPathway).toMatchObject({ name: 'Updated design', description: 'A longer note' })
+    expect((title.element as HTMLTextAreaElement).style.height).toBe('80px')
+    expect((description.element as HTMLTextAreaElement).style.height).toBe('120px')
+    const workbench = w.getComponent({ name: 'PathwayWorkbench' })
+    workbench.vm.$emit('execution:select', 51)
+    await flushPromises()
+    expect(workbench.props('selectedExecutionId')).toBe(51)
+  })
+
+  it('keeps version history in sync with both dismissal actions', async () => {
+    loadPathway()
+    const w = mount(PathwayBuilder, { global: { plugins: [vuetify, router], stubs } })
+    await flushPromises()
+    const versions = w.findAllComponents({ name: 'AtlasDialog' })
+      .find(dialog => dialog.props('title') === tr('components.pathwayBuilder.versionHistory'))!
+    const button = w.get('[data-testid="pathway-builder-versions"]')
+    await button.trigger('click')
+    expect(versions.props('modelValue')).toBe(true)
+    versions.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(versions.props('modelValue')).toBe(false)
+    await button.trigger('click')
+    versions.vm.$emit('close')
+    await flushPromises()
+    expect(versions.props('modelValue')).toBe(false)
+  })
+
+  it('keeps the draft on the editor route after dismissing the unsaved changes prompt', async () => {
+    const store = loadPathway()
+    const routes = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/edit', component: PathwayBuilder },
+        { path: '/list', component: { template: '<div />' } },
+      ],
+    })
+    await routes.push('/edit')
+    const w = mount({ template: '<router-view />' }, { global: { plugins: [vuetify, routes], stubs } })
+    await flushPromises()
+    await w.get('[data-testid="pathway-builder-name"]').setValue('Draft')
+    await routes.push('/list')
+    await flushPromises()
+    const prompt = w.findAllComponents({ name: 'AtlasDialog' })
+      .find(dialog => dialog.props('title') === tr('common.unsavedChanges'))!
+    expect(prompt.props('modelValue')).toBe(true)
+    prompt.vm.$emit('update:modelValue', false)
+    prompt.vm.$emit('close')
+    await flushPromises()
+    expect(prompt.props('modelValue')).toBe(false)
+    expect(routes.currentRoute.value.path).toBe('/edit')
+    expect(store.currentPathway?.name).toBe('Draft')
+    w.unmount()
+  })
+
   it('renders empty state with no current pathway', () => {
     const w = mount(PathwayBuilder, {
       global: {
@@ -186,6 +250,9 @@ describe('PathwayBuilder', () => {
     const onApply = dialog.props('onApply') as (tags: Array<{ id: number; name: string }>) => Promise<boolean>
     await expect(onApply([{ id: 1, name: 'trial' }])).resolves.toBe(true)
     expect(syncSpy).toHaveBeenCalledWith([{ id: 1, name: 'trial' }])
+    dialog.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
   })
 
   it('opens the access dialog from the action bar', async () => {
@@ -202,7 +269,15 @@ describe('PathwayBuilder', () => {
     await w.get('[data-testid="pathway-builder-access"]').trigger('click')
     await flushPromises()
 
-    expect(w.findComponent({ name: 'EntityAccessDialog' }).props('modelValue')).toBe(true)
+    const access = w.getComponent({ name: 'EntityAccessDialog' })
+    expect(access.props('modelValue')).toBe(true)
+    access.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(access.props('modelValue')).toBe(false)
+    await w.get('[data-testid="pathway-builder-access"]').trigger('click')
+    access.vm.$emit('close')
+    await flushPromises()
+    expect(access.props('modelValue')).toBe(false)
   })
 
   it('returns early from export and import handlers when no design or file is available', async () => {

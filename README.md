@@ -1,9 +1,9 @@
 # ATLAS v3.0
 
-[![Unit Tests](https://github.com/OHDSI/Atlas3/actions/workflows/unit-tests.yml/badge.svg?branch=develop)](https://github.com/OHDSI/Atlas3/actions/workflows/unit-tests.yml)
-[![E2E Tests](https://github.com/OHDSI/Atlas3/actions/workflows/e2e-tests.yml/badge.svg?branch=develop)](https://github.com/OHDSI/Atlas3/actions/workflows/e2e-tests.yml)
-[![Lint & Type Check](https://github.com/OHDSI/Atlas3/actions/workflows/lint-typecheck.yml/badge.svg?branch=develop)](https://github.com/OHDSI/Atlas3/actions/workflows/lint-typecheck.yml)
-[![Coverage](https://codecov.io/gh/OHDSI/Atlas3/branch/develop/graph/badge.svg)](https://codecov.io/gh/OHDSI/Atlas3)
+[![Unit Tests](https://github.com/OHDSI/Atlas3/actions/workflows/unit-tests.yml/badge.svg)](https://github.com/OHDSI/Atlas3/actions/workflows/unit-tests.yml)
+[![E2E Tests](https://github.com/OHDSI/Atlas3/actions/workflows/e2e-tests.yml/badge.svg)](https://github.com/OHDSI/Atlas3/actions/workflows/e2e-tests.yml)
+[![Lint & Type Check](https://github.com/OHDSI/Atlas3/actions/workflows/lint-typecheck.yml/badge.svg)](https://github.com/OHDSI/Atlas3/actions/workflows/lint-typecheck.yml)
+[![Coverage](https://codecov.io/gh/OHDSI/Atlas3/graph/badge.svg)](https://codecov.io/gh/OHDSI/Atlas3)
 
 A complete reimplementation of OHDSI ATLAS for cohort definition and analysis, built with Vue 3 and TypeScript.
 
@@ -153,6 +153,17 @@ After signing in, an administrator should:
 - Visit **Configuration → Permissions** and set up the role bundles your organisation needs.
 - Confirm the **Data Sources** page lists each connected CDM and that its dashboard renders without errors.
 - Run a small smoke-test cohort against each source to validate end-to-end execution.
+
+## Publishing a release
+
+Keep `0.0.0-dev` in the repository. After the release commit passes CI, push a
+`vMAJOR.MINOR.PATCH` tag on that commit. For example, `v3.0.3` sets the app,
+UI library and Docker build to `3.0.3`. CI updates both package manifests and
+the lockfile in its checkout without committing a version bump.
+
+Branch builds publish prereleases to GitHub Packages and Docker. The main
+branch uses `next` and `dev`. A branch such as `release/3.0` uses `next-3.0`
+and `3.0-dev`. Only version tags publish to the public npm registry.
 
 ## Testing
 

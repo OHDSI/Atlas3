@@ -114,4 +114,31 @@ describe('AtlasAutocomplete', () => {
     const wrapper = mountWith()
     expect(wrapper.find('input').attributes('aria-invalid')).toBeUndefined()
   })
+
+  it('forwards focus and blur with the original event', async () => {
+    const wrapper = mountWith()
+    const input = wrapper.get('input')
+    await input.trigger('focus')
+    await input.trigger('blur')
+    expect((wrapper.emitted('focus')?.[0][0] as FocusEvent).target).toBe(input.element)
+    expect((wrapper.emitted('blur')?.[0][0] as FocusEvent).target).toBe(input.element)
+    wrapper.unmount()
+  })
+
+  it('keeps search text separate from the selected value', async () => {
+    const wrapper = mountWith()
+    await wrapper.get('input').setValue('Alp')
+    expect(wrapper.emitted('update:search')?.at(-1)).toEqual(['Alp'])
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('forwards selections and clears without changing their values', () => {
+    const wrapper = mountWith({ clearable: true })
+    const field = wrapper.getComponent(components.VAutocomplete)
+    field.vm.$emit('update:modelValue', 'b')
+    field.vm.$emit('update:modelValue', null)
+    expect(wrapper.emitted('update:modelValue')).toEqual([['b'], [null]])
+    wrapper.unmount()
+  })
 })

@@ -5,11 +5,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { mount, VueWrapper, flushPromises } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import { nextTick, ref } from 'vue'
+import type { CohortDefinition } from '@/models/cohort.types'
 import type { CohortDefinitionSummary } from '@/models/webapi.types'
 
 // Mock vue-router
@@ -263,6 +264,20 @@ describe('CohortsView.vue', () => {
       expect(wrapper.find('.page-card').exists()).toBe(true)
     })
 
+    it('keeps filters and the singular count when switching to tiles', async () => {
+      mockFilteredCohorts.value = [createMockCohort(42)]
+      wrapper = mount(CohortsView, { global: { plugins: [vuetify] } })
+      const filters = { ...mockFilters.value, selectedTags: ['Diabetes'] }
+      wrapper.getComponent({ name: 'CohortFilters' }).vm.$emit('update:filters', filters)
+      await wrapper.get('[data-testid="cohorts-view-toggle-tile"]').trigger('click')
+      expect(wrapper.getComponent({ name: 'CohortGrid' }).props('selectedTags')).toEqual(['Diabetes'])
+      expect(wrapper.get('.cohorts-view__count').text()).toBe(tr('views.cohorts.countSingular'))
+      expect(localStorage.getItem('cohorts-view-mode')).toBe('tile')
+      await wrapper.get('[data-testid="cohorts-view-toggle-table"]').trigger('click')
+      expect(wrapper.getComponent({ name: 'CohortTable' }).props('selectedTags')).toEqual(['Diabetes'])
+      expect(localStorage.getItem('cohorts-view-mode')).toBe('table')
+    })
+
     it('sorts the full cohort list before paginating it', async () => {
       const cohorts = [
         createMockCohort(30),
@@ -280,8 +295,9 @@ describe('CohortsView.vue', () => {
         }
       })
 
-      ;(wrapper.vm as any).sortKey = 'id'
-      ;(wrapper.vm as any).sortOrder = 'asc'
+      const table = wrapper.getComponent({ name: 'CohortTable' })
+      table.vm.$emit('update:sortKey', 'id')
+      table.vm.$emit('update:sortOrder', 'asc')
       await nextTick()
 
       expect(wrapper.findComponent({ name: 'CohortTable' }).props('cohorts')).toEqual([
@@ -460,6 +476,56 @@ describe('CohortsView.vue', () => {
       })
     })
 
+    it('reads a JSON file, defaults the name and respects edits when the file is replaced', async () => {
+      await wrapper.get('[data-testid="import-cohort-btn"]').trigger('click')
+      const fileInput = wrapper.getComponent({ name: 'VFileInput' })
+      const fields = wrapper.findAllComponents({ name: 'AtlasTextField' })
+      const name = fields.find(f => f.attributes('data-testid') === 'import-name-field')!
+      const expression = fields.find(f => f.attributes('data-testid') === 'import-json-field')!
+      const file = Object.assign(new File([], 'Cases.JSON'), { text: async () => '{"ConceptSets":[]}' })
+      fileInput.vm.$emit('update:modelValue', [file])
+      await flushPromises()
+      expect(name.props('modelValue')).toBe('Cases')
+      expect(expression.props('modelValue')).toBe('{"ConceptSets":[]}')
+      name.vm.$emit('update:modelValue', 'Custom name')
+      expression.vm.$emit('update:modelValue', '{}')
+      await nextTick()
+      expect(wrapper.vm.canImport).toBe(true)
+      fileInput.vm.$emit('update:modelValue', null)
+      await nextTick()
+      expect(expression.props('modelValue')).toBe('{}')
+      fileInput.vm.$emit('update:modelValue', file)
+      await flushPromises()
+      expect(name.props('modelValue')).toBe('Custom name')
+      expect(expression.props('modelValue')).toBe('{"ConceptSets":[]}')
+    })
+
+    it('reports unreadable files and resets the form on dismissal', async () => {
+      await wrapper.get('[data-testid="import-cohort-btn"]').trigger('click')
+      const file = Object.assign(new File([], 'Broken.json'), { text: async () => { throw new Error('Read failed') } })
+      wrapper.getComponent({ name: 'VFileInput' }).vm.$emit('update:modelValue', file)
+      await flushPromises()
+      expect(wrapper.vm.importError).toBe(tr('cohortDefinitions.importFileReadError'))
+      expect(wrapper.vm.canImport).toBe(false)
+      const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' }).find(d => d.props('modelValue'))!
+      dialog.vm.$emit('update:modelValue', false)
+      dialog.vm.$emit('close')
+      await nextTick()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(wrapper.vm.importError).toBeNull()
+      expect(saveCohortDefinition).not.toHaveBeenCalled()
+    })
+
+    it('rejects a misspelled field before saving the expression', async () => {
+      await wrapper.get('[data-testid="import-cohort-btn"]').trigger('click')
+      wrapper.vm.importName = 'Invalid definition'
+      wrapper.vm.importJson = JSON.stringify({ ConceptSets: [], PrimaryCriterai: {} })
+      await wrapper.vm.confirmImport()
+      expect(wrapper.vm.importError).toContain('PrimaryCriterai')
+      expect(wrapper.vm.showImportDialog).toBe(true)
+      expect(saveCohortDefinition).not.toHaveBeenCalled()
+    })
+
     it('should render import dialog', () => {
       const dialogs = wrapper.findAllComponents({ name: 'VDialog' })
       expect(dialogs.length).toBeGreaterThan(0)
@@ -522,6 +588,18 @@ describe('CohortsView.vue', () => {
       await wrapper.vm.$nextTick()
 
       expect(wrapper.vm.showDeleteDialog).toBe(false)
+    })
+
+    it('dismisses a delete request without calling the service', async () => {
+      await wrapper.vm.confirmDelete()
+      wrapper.getComponent({ name: 'CohortTable' }).vm.$emit('delete', mockCohort)
+      await nextTick()
+      const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' }).find(d => d.props('modelValue'))!
+      dialog.vm.$emit('update:modelValue', false)
+      dialog.vm.$emit('close')
+      await nextTick()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(deleteCohort).not.toHaveBeenCalled()
     })
 
     it('should call deleteCohort service on confirm', async () => {
@@ -669,14 +747,15 @@ describe('CohortsView.vue', () => {
       mockCohorts.value = [
         mockCohort,
         createMockCohort(2, { name: 'Diabetes Cohort (copy)' }),
+        createMockCohort(3, { name: 'Diabetes Cohort (copy 2)' }),
       ]
       vi.mocked(getCohortDefinition).mockResolvedValue(success(mockDefinition as any))
-      vi.mocked(saveCohortDefinition).mockResolvedValue(success({ id: 99, name: 'Diabetes Cohort (copy 2)' } as any))
+      vi.mocked(saveCohortDefinition).mockResolvedValue(success({ id: 99, name: 'Diabetes Cohort (copy 3)' } as any))
 
       await wrapper.vm.handleCopyClick(mockCohort)
 
       expect(saveCohortDefinition).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'Diabetes Cohort (copy 2)' })
+        expect.objectContaining({ name: 'Diabetes Cohort (copy 3)' })
       )
     })
 
@@ -691,6 +770,8 @@ describe('CohortsView.vue', () => {
       await wrapper.vm.$nextTick()
       expect(wrapper.vm.copyingId).toBe(mockCohort.id)
 
+      await wrapper.vm.handleCopyClick(createMockCohort(22))
+      expect(getCohortDefinition).toHaveBeenCalledOnce()
       resolveFetch(success(mockDefinition))
       await copyPromise
 
@@ -704,6 +785,19 @@ describe('CohortsView.vue', () => {
 
       expect(saveCohortDefinition).not.toHaveBeenCalled()
       expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('explains forbidden copies and allows dismissing the notification', async () => {
+      vi.mocked(getCohortDefinition).mockResolvedValueOnce(failure(new ApiError('Forbidden', 403, null)))
+      await wrapper.vm.handleCopyClick(mockCohort)
+      const snackbar = wrapper.getComponent({ name: 'AtlasSnackbar' })
+      expect(snackbar.props()).toMatchObject({
+        modelValue: true, text: tr('cohortDefinitions.copyLoadForbidden'), severity: 'danger',
+      })
+      snackbar.vm.$emit('update:modelValue', false)
+      await nextTick()
+      expect(snackbar.props('modelValue')).toBe(false)
+      expect(saveCohortDefinition).not.toHaveBeenCalled()
     })
 
     it('does not navigate when the save fails', async () => {
@@ -745,6 +839,57 @@ describe('CohortsView.vue', () => {
           plugins: [vuetify]
         }
       })
+    })
+
+    it.each(['definition', 'html', 'failure'])('ignores a stale %s response after another cohort is opened', async stage => {
+      let finish!: () => void
+      const pending = new Promise<void>(resolve => (finish = resolve))
+      const definition = success(mockAtlasDefinition as CohortDefinition)
+      vi.mocked(getCohortDefinition).mockResolvedValue(definition)
+      vi.mocked(getCohortPrintFriendly).mockResolvedValue(success('<p>Latest</p>'))
+      if (stage === 'definition') {
+        vi.mocked(getCohortDefinition).mockImplementationOnce(async () => {
+          await pending
+          return definition
+        })
+      } else {
+        vi.mocked(getCohortPrintFriendly).mockImplementationOnce(async () => {
+          await pending
+          if (stage === 'failure') throw new Error('Late failure')
+          return success('<p>Stale</p>')
+        })
+      }
+      const earlier = wrapper.vm.handleShowInfo(mockCohort)
+      await flushPromises()
+      await wrapper.vm.handleShowInfo(createMockCohort(2))
+      finish()
+      await earlier
+      expect(wrapper.vm.selectedCohort.id).toBe(2)
+      expect(wrapper.vm.cohortInfoHtml).toBe('<p>Latest</p>')
+      expect(wrapper.vm.loadingCohortInfo).toBe(false)
+      expect(getCohortPrintFriendly).toHaveBeenCalledTimes(stage === 'definition' ? 1 : 2)
+      expect(logger.error).not.toHaveBeenCalled()
+    })
+
+    it('shows no HTML when printing the loaded definition fails', async () => {
+      vi.mocked(getCohortDefinition).mockResolvedValueOnce(success(mockAtlasDefinition as CohortDefinition))
+      vi.mocked(getCohortPrintFriendly).mockResolvedValueOnce(failure(new ApiError('Failed', 500, null)))
+      await wrapper.vm.handleShowInfo(mockCohort)
+      expect(wrapper.vm.loadingCohortInfo).toBe(false)
+      expect(wrapper.vm.cohortInfoHtml).toBeNull()
+      expect(wrapper.vm.showCohortInfoDialog).toBe(true)
+    })
+
+    it('allows closing a failed cohort information request', async () => {
+      vi.mocked(getCohortDefinition).mockResolvedValueOnce(failure(new ApiError('Not found', 404, null)))
+      await wrapper.vm.handleShowInfo(mockCohort)
+      await nextTick()
+      expect(getCohortPrintFriendly).not.toHaveBeenCalled()
+      const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' }).find(d => d.props('modelValue'))!
+      dialog.vm.$emit('update:modelValue', false)
+      dialog.vm.$emit('close')
+      await nextTick()
+      expect(dialog.props('modelValue')).toBe(false)
     })
 
     it('should open cohort info dialog when handleShowInfo is called', async () => {
@@ -864,8 +1009,9 @@ describe('CohortsView.vue', () => {
         }
       })
 
-      ;(wrapper.vm as any).sortKey = 'id'
-      ;(wrapper.vm as any).sortOrder = 'asc'
+      const table = wrapper.getComponent({ name: 'CohortTable' })
+      table.vm.$emit('update:sortKey', 'id')
+      table.vm.$emit('update:sortOrder', 'asc')
       await nextTick()
 
       const paginated = wrapper.vm.paginatedCohorts
@@ -883,8 +1029,9 @@ describe('CohortsView.vue', () => {
         }
       })
 
-      ;(wrapper.vm as any).sortKey = 'id'
-      ;(wrapper.vm as any).sortOrder = 'asc'
+      const table = wrapper.getComponent({ name: 'CohortTable' })
+      table.vm.$emit('update:sortKey', 'id')
+      table.vm.$emit('update:sortOrder', 'asc')
       await nextTick()
 
       const paginated = wrapper.vm.paginatedCohorts
@@ -902,8 +1049,9 @@ describe('CohortsView.vue', () => {
         }
       })
 
-      ;(wrapper.vm as any).sortKey = 'id'
-      ;(wrapper.vm as any).sortOrder = 'asc'
+      const table = wrapper.getComponent({ name: 'CohortTable' })
+      table.vm.$emit('update:sortKey', 'id')
+      table.vm.$emit('update:sortOrder', 'asc')
       await nextTick()
 
       const paginated = wrapper.vm.paginatedCohorts
@@ -967,6 +1115,39 @@ describe('CohortsView.vue', () => {
           plugins: [vuetify]
         }
       })
+    })
+
+    it('creates a cohort using the trimmed name entered in the dialog', async () => {
+      wrapper.getComponent({ name: 'CohortTable' }).vm.$emit('create-cohort')
+      await nextTick()
+      const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' }).find(d => d.props('modelValue'))!
+      const field = dialog.getComponent({ name: 'AtlasTextField' })
+      field.vm.$emit('update:modelValue', '  Diabetes  ')
+      await nextTick()
+      await field.get('input').trigger('keyup', { key: 'Enter' })
+      expect(mockPush).toHaveBeenCalledWith({ path: '/cohorts/new', query: { name: 'Diabetes' } })
+      expect(dialog.props('modelValue')).toBe(false)
+    })
+
+    it('keeps the list open on blank names, cancellation and dismissal', async () => {
+      const table = wrapper.getComponent({ name: 'CohortTable' })
+      table.vm.$emit('create-cohort')
+      await nextTick()
+      const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' }).find(d => d.props('modelValue'))!
+      await dialog.getComponent({ name: 'AtlasTextField' }).get('input').trigger('keyup', { key: 'Enter' })
+      expect(dialog.props('modelValue')).toBe(false)
+      table.vm.$emit('create-cohort')
+      await nextTick()
+      const cancel = dialog.findAllComponents({ name: 'AtlasButton' }).find(b => b.text() === tr('common.cancel'))!
+      await cancel.trigger('click')
+      expect(dialog.props('modelValue')).toBe(false)
+      table.vm.$emit('create-cohort')
+      await nextTick()
+      dialog.vm.$emit('update:modelValue', false)
+      dialog.vm.$emit('close')
+      await nextTick()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(mockPush).not.toHaveBeenCalled()
     })
 
     it('should handle create cohort action from table', async () => {
