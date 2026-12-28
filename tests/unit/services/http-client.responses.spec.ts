@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setupAuthInterceptor } from '@/services/auth/authInterceptor'
 import { getBaseUrl, httpClient, httpGet, httpPost } from '@/services/http-client'
 
 const auth = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ describe('HTTP client responses', () => {
 
   beforeEach(() => {
     vi.stubGlobal('fetch', request)
+    setupAuthInterceptor()
     vi.clearAllMocks()
     auth.user = null
     auth.available = true
@@ -42,6 +44,16 @@ describe('HTTP client responses', () => {
     expect(auth.clearAuth).toHaveBeenCalledOnce()
     expect(auth.openLoginModal).toHaveBeenCalledTimes(enabled ? 1 : 0)
   })
+
+  it.each(['/user/login', '/user/refresh', '/user/me'])(
+    'propagates a 401 from %s without starting another login',
+    async endpoint => {
+      request.mockResolvedValueOnce(new Response('', { status: 401 }))
+      await expect(httpGet(endpoint)).rejects.toMatchObject({ status: 401 })
+      expect(auth.clearAuth).not.toHaveBeenCalled()
+      expect(auth.openLoginModal).not.toHaveBeenCalled()
+    },
+  )
 
   it.each(['isAuthenticating', 'isRefreshing'] as const)('preserves the session during %s', async flag => {
     auth[flag] = true
