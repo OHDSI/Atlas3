@@ -10,13 +10,19 @@
         v-for="s in g.sections"
         :key="s.key"
       >
-        <h3>{{ s.title }}</h3>
-        <button
-          class="export-btn"
-          @click="exportCsv(g.group.targetCohortId, filteredRows(s.id, s.rows), s.key)"
-        >
-          {{ t('common.exportCsv') }}
-        </button>
+        <div class="pathway-table-header">
+          <h3>{{ s.title }}</h3>
+          <AtlasButton
+            variant="secondary"
+            size="sm"
+            icon="mdi-download"
+            :disabled="filteredRows(s.id, s.rows).length === 0"
+            :data-test="`pathway-table-export-${s.key}`"
+            @click="exportCsv(g.group.targetCohortId, filteredRows(s.id, s.rows), s.key)"
+          >
+            {{ t('common.exportCsv') }}
+          </AtlasButton>
+        </div>
         <div
           v-if="textColumnsOf(s.rows).length > 0"
           class="pathway-table-filters"
@@ -52,7 +58,7 @@ import type { Pathway, PathwayResults } from '@/models/pathway.types'
 import { useI18n } from '@/composables/useI18n'
 import { resolveCohortName } from '@/components/pathway/pathway-workbench-state'
 import PathwayCohortSection from './PathwayCohortSection.vue'
-import { AtlasDataTable, AtlasTextField } from '@/components/ui'
+import { AtlasButton, AtlasDataTable, AtlasTextField } from '@/components/ui'
 import { matchesTerms } from '@/utils/list-filters'
 import {
   toAllPathwaysRows,
@@ -174,7 +180,14 @@ function exportCsv(targetCohortId: number, rows: Row[], name: string): void {
   flex: 1 1 160px;
   max-width: 240px;
 }
-.export-btn {
+.pathway-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 8px;
+}
+.pathway-table-header h3 {
+  margin: 0;
 }
 </style>

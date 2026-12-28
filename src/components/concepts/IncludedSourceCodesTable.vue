@@ -19,6 +19,37 @@
       </div>
     </AtlasAlert>
 
+    <AtlasAlert
+      v-if="recordCountStatus === 'noSource'"
+      severity="info"
+      variant="tonal"
+      class="included-source-codes-table__counts-alert"
+      data-testid="source-codes-record-counts-no-source"
+    >
+      {{ t('search.recordCountsNoSource').value }}
+    </AtlasAlert>
+    <AtlasAlert
+      v-else-if="recordCountStatus === 'error'"
+      severity="warning"
+      variant="tonal"
+      class="included-source-codes-table__counts-alert"
+      data-testid="source-codes-record-counts-error"
+    >
+      <div class="d-flex align-center">
+        <span class="flex-grow-1">
+          {{ t('search.errors.recordCountsFailedFor', { source: effectiveRecordCountSourceName }).value }}
+        </span>
+        <AtlasButton
+          size="sm"
+          variant="ghost"
+          data-testid="source-codes-record-counts-retry-btn"
+          @click="retryRecordCounts()"
+        >
+          {{ t('common.retry').value }}
+        </AtlasButton>
+      </div>
+    </AtlasAlert>
+
     <ConceptFacetFilters
       v-if="store.sourceCodeItems.length > 0"
       :facets="facets"
@@ -79,7 +110,8 @@
       >
         <template #header.select>
           <div data-testid="included-source-codes-select-all">
-            <v-checkbox-btn
+            <AtlasCheckbox
+              standalone
               :model-value="allVisibleSelected"
               :indeterminate="someVisibleSelected && !allVisibleSelected"
               :aria-label="t('components.conceptTable.selectAllConcepts').value"
@@ -94,8 +126,9 @@
           <div :data-testid="`included-source-codes-row-checkbox-${(item as Concept).conceptId}`">
             <!-- Codes from the site's source-to-concept map have no concept
                  to add or open, and all share concept id 0. -->
-            <v-checkbox-btn
+            <AtlasCheckbox
               v-if="(item as Concept).conceptId > 0"
+              standalone
               :model-value="selectedSet.has((item as Concept).conceptId)"
               :aria-label="(item as Concept).conceptName"
               density="compact"
@@ -215,7 +248,7 @@ import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { Concept, ConceptAddFlags } from '@/models/concept-set.types'
 import { useConceptSetsStore } from '@/stores/concept-sets'
-import {
+import { AtlasCheckbox,
   AtlasAlert,
   AtlasButton,
   AtlasCard,
@@ -232,6 +265,7 @@ import { CONCEPT_FACETS, useConceptFacets } from '@/composables/useConceptFacets
 import { useConceptRecordCounts } from '@/composables/useConceptRecordCounts'
 import { getDomainColor } from '@/utils/domain-colors'
 import { useThemeStore } from '@/stores/theme'
+import { withoutDisabledPersonCounts } from '@/utils/person-counts'
 
 const { t } = useI18n()
 const store = useConceptSetsStore()
@@ -321,6 +355,9 @@ const sourceCodeItems = computed(() => store.sourceCodeItems)
 const {
   conceptsWithCounts: sourceCodesWithCounts,
   loading: loadingRecordCounts,
+  status: recordCountStatus,
+  retry: retryRecordCounts,
+  effectiveSourceName: effectiveRecordCountSourceName,
   sources: recordCountSources,
   effectiveSourceKey: effectiveRecordCountSource,
   setSource: setRecordCountSource,
@@ -339,7 +376,7 @@ const {
   clearFilters,
 } = useConceptFacets(sourceCodesWithCounts, facets)
 
-const headers = [
+const headers = withoutDisabledPersonCounts([
   { title: '', key: 'select', sortable: false, width: '48px' },
   { title: t('columns.conceptId').value, key: 'conceptId', sortable: true, width: '90px' },
   { title: t('columns.conceptCode').value, key: 'conceptCode', sortable: true, width: '110px' },
@@ -351,7 +388,7 @@ const headers = [
   { title: t('columns.drcTooltip').value, key: 'descendantRecordCount', sortable: true, width: '100px', align: 'end' as const },
   { title: t('columns.pcTooltip').value, key: 'personCount', sortable: true, width: '100px', align: 'end' as const },
   { title: t('columns.dpcTooltip').value, key: 'descendantPersonCount', sortable: true, width: '100px', align: 'end' as const },
-]
+])
 
 // Signature of the included concept ids — re-resolve when it changes while active.
 const includedSignature = computed(() =>
@@ -392,6 +429,8 @@ function onView(c: Concept) {
 <style scoped>
 .included-source-codes-table {
   width: 100%;
+  /* The tab window clips overflow, which would cut off the floating label of the record count select. */
+  padding-top: 8px;
 }
 
 .included-source-codes-table__filters {
@@ -412,7 +451,8 @@ function onView(c: Concept) {
   color: rgb(var(--v-theme-on-surface-variant));
 }
 
-.included-source-codes-table__error {
+.included-source-codes-table__error,
+.included-source-codes-table__counts-alert {
   margin-bottom: 12px;
 }
 

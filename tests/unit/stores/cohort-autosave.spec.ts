@@ -23,8 +23,52 @@ describe('Cohort Store - Auto-Save and Draft Management', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
     sessionStorage.clear()
+  })
+
+  it('keeps the previous recovery copy and allows retry when storage is full', () => {
+    store.setCohort(makeCohort())
+    store.markDirty()
+    store.saveToDraft()
+    const saved = store.lastAutoSave
+    vi.advanceTimersByTime(1000)
+    store.currentCohort!.name = 'Later edit'
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('Full', 'QuotaExceededError')
+    })
+    store.saveToDraft()
+    expect(store.lastAutoSave).toEqual(saved)
+    expect(store.isDirty).toBe(true)
+    expect(JSON.parse(sessionStorage.getItem('atlas3_cohort_draft')!).cohort.name).toBe('Test Cohort')
+    store.saveToDraft()
+    expect(JSON.parse(sessionStorage.getItem('atlas3_cohort_draft')!).cohort.name).toBe('Later edit')
+  })
+
+  it('does not delete a valid draft after a transient read error', () => {
+    store.setCohort(makeCohort())
+    store.markDirty()
+    store.saveToDraft()
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => {
+      throw new DOMException('Blocked', 'SecurityError')
+    })
+    expect(store.restoreFromDraft()).toBe(false)
+    expect(store.restoreFromDraft()).toBe(true)
+  })
+
+  it('does not turn a completed save into an error when draft cleanup is blocked', () => {
+    store.setCohort(makeCohort())
+    store.markDirty()
+    store.saveToDraft()
+    const saved = store.lastAutoSave
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementationOnce(() => {
+      throw new DOMException('Blocked', 'SecurityError')
+    })
+    expect(() => store.clearDraft()).not.toThrow()
+    expect(store.lastAutoSave).toEqual(saved)
+    store.clearDraft()
+    expect(store.lastAutoSave).toBeNull()
   })
 
   describe('saveToDraft', () => {

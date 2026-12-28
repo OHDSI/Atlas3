@@ -108,6 +108,23 @@ describe('ConceptSetFilters', () => {
     expect(last.author).toBe('')
   })
 
+  it('emits an empty author, not null, when the author field is cleared', async () => {
+    const filters = { ...defaultFilters, author: 'alice' }
+    const wrapper = mountComponent({ filters, activeFilterCount: 1 })
+    ;(wrapper.vm as unknown as { filtersMenuOpen: boolean }).filtersMenuOpen = true
+    await wrapper.vm.$nextTick()
+
+    const author = wrapper.findComponent({ name: 'VAutocomplete' })
+    expect(author.exists()).toBe(true)
+    author.vm.$emit('update:modelValue', null)
+    await wrapper.vm.$nextTick()
+
+    const events = wrapper.emitted('update:filters')
+    expect(events).toBeTruthy()
+    const last = events![events!.length - 1][0] as ConceptSetFilterState
+    expect(last.author).toBe('')
+  })
+
   it('removes the created-from date via its chip close', async () => {
     const filters: ConceptSetFilterState = {
       ...defaultFilters,

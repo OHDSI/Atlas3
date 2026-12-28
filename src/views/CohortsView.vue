@@ -7,7 +7,7 @@
     :subtitle="pageSubtitle"
   >
     <template #actions>
-      <v-btn-toggle
+      <AtlasButtonToggle
         v-model="viewMode"
         mandatory
         density="compact"
@@ -34,7 +34,7 @@
         >
           <AtlasIcon>mdi-view-list-outline</AtlasIcon>
         </AtlasButton>
-      </v-btn-toggle>
+      </AtlasButtonToggle>
     </template>
 
     <div class="cohorts-view">
@@ -260,13 +260,12 @@
             data-testid="import-name-field"
           />
 
-          <v-file-input
+          <AtlasFileInput
             v-model="importFile"
             :label="t('cohortDefinitions.uploadJsonLabel').value"
             accept="application/json,.json"
             prepend-icon=""
             prepend-inner-icon="mdi-paperclip"
-            variant="outlined"
             density="comfortable"
             show-size
             hide-details
@@ -412,7 +411,7 @@
           style="max-height: 600px; overflow-y: auto"
           class="cohort-info-content"
         >
-          <!-- eslint-disable-next-line vue/no-v-html -- trusted server content -->
+          <!-- eslint-disable-next-line vue/no-v-html -- sanitized with DOMPurify before assignment -->
           <div v-html="cohortInfoHtml" />
         </div>
         <div
@@ -464,6 +463,7 @@ import {
   saveCohortDefinition,
 } from '@/services/cohort-definition.service'
 import { logger } from '@/utils/logger'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import { describeImportProblems, validateCohortExpression } from '@/components/cohort-editor/import-validation'
 import {
   readStrategusSpecification,
@@ -471,7 +471,7 @@ import {
   type StrategusCohortProblem,
   type StrategusExtraction,
 } from '@/utils/strategus-import'
-import { AtlasAlert, AtlasButton, AtlasCheckbox, AtlasChip, AtlasDialog, AtlasIcon, AtlasPageShell, AtlasProgressCircular, AtlasProgressLinear, AtlasSnackbar, AtlasTextField } from '@/components/ui'
+import { AtlasButtonToggle, AtlasFileInput, AtlasCheckbox, AtlasAlert, AtlasButton, AtlasChip, AtlasDialog, AtlasIcon, AtlasPageShell, AtlasProgressCircular, AtlasProgressLinear, AtlasSnackbar, AtlasTextField } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import CohortGrid from '@/components/cohort/CohortGrid.vue'
 import CohortTable from '@/components/cohort/CohortTable.vue'
@@ -820,6 +820,10 @@ async function confirmImport() {
       expression: validation.expression,
     })
 
+    if (!result.success && result.error.status === 409) {
+      importError.value = t('cohortDefinitions.nameExists').value
+      return
+    }
     if (!result.success || !result.data.id) {
       importError.value = t('cohortDefinitions.importFailed').value
       return
@@ -965,7 +969,7 @@ async function handleShowInfo(cohort: CohortDefinitionSummary) {
     if (definitionResult.success) {
       const htmlResult = await getCohortPrintFriendly(definitionResult.data.expression)
       if (requestId !== cohortInfoRequestId) return
-      cohortInfoHtml.value = htmlResult.success ? htmlResult.data : null
+      cohortInfoHtml.value = htmlResult.success ? sanitizeHtml(htmlResult.data) : null
     } else {
       logger.error('CohortsView', 'Failed to fetch cohort definition', definitionResult.error)
     }

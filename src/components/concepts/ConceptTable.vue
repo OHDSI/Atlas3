@@ -17,7 +17,8 @@
         #header.select
       >
         <div :data-testid="'concept-table-select-all'">
-          <v-checkbox-btn
+          <AtlasCheckbox
+            standalone
             :model-value="allVisibleSelected"
             :indeterminate="someVisibleSelected && !allVisibleSelected"
             :aria-label="t('components.conceptTable.selectAllConcepts').value"
@@ -33,7 +34,8 @@
         #item.select="{ item }"
       >
         <div :data-testid="`concept-table-row-checkbox-${item.conceptId}`">
-          <v-checkbox-btn
+          <AtlasCheckbox
+            standalone
             :model-value="isSelected(item.conceptId)"
             :aria-label="tv('components.conceptTable.selectConcept', { name: item.conceptName })"
             density="compact"
@@ -69,6 +71,25 @@
               : t('commonErrors.valid').value
           }}
         </AtlasChip>
+      </template>
+
+      <template
+        v-if="showRelationships"
+        #item.relationships="{ item }"
+      >
+        <div
+          class="concept-table__relationships"
+          :data-testid="`concept-relationships-${item.conceptId}`"
+        >
+          <AtlasChip
+            v-for="rel in uniqueRelationships(item)"
+            :key="rel"
+            size="sm"
+            variant="tonal"
+          >
+            {{ rel }}
+          </AtlasChip>
+        </div>
       </template>
 
       <!-- Concept Name Link (opens the side-panel detail drawer) -->
@@ -246,13 +267,14 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasChip, AtlasDataTable, AtlasIcon, AtlasPagination, AtlasProgressCircular, AtlasSelect, AtlasSkeleton } from '@/components/ui'
+import { AtlasCheckbox, AtlasButton, AtlasChip, AtlasDataTable, AtlasIcon, AtlasPagination, AtlasProgressCircular, AtlasSelect, AtlasSkeleton } from '@/components/ui'
 import { computed, ref, getCurrentInstance } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import type { Concept } from '@/models/concept-set.types'
 import { isInvalidConcept } from '@/utils/api-mappers'
+import { withoutDisabledPersonCounts } from '@/utils/person-counts'
 
 const { t, tv } = useI18n()
 const webapiStore = useWebAPIStore()
@@ -282,6 +304,7 @@ interface Props {
   linkable?: boolean
   sourceKey?: string
   visibleColumnKeys?: string[]
+  showRelationships?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -296,6 +319,7 @@ const props = withDefaults(defineProps<Props>(), {
   linkable: true,
   sourceKey: undefined,
   visibleColumnKeys: undefined,
+  showRelationships: false,
 })
 
 // Resolve a usable source key for detail-view links: explicit prop wins,
@@ -303,7 +327,7 @@ const props = withDefaults(defineProps<Props>(), {
 // configured default. Without this fallback the row link silently
 // disappears when a parent forgets to pass `:source-key`.
 const resolvedSourceKey = computed(
-  () => props.sourceKey || webapiStore.getValidVocabularySource() || getDefaultSourceKey() || '',
+  () => props.sourceKey || conceptVocabularyKey(webapiStore),
 )
 
 const emit = defineEmits<{
@@ -424,10 +448,21 @@ const headers = computed(() => {
     },
   ]
 
-  const requiredColumnKeys = new Set(['conceptId', 'conceptName'])
+  if (props.showRelationships) {
+    const nameIndex = baseHeaders.findIndex(h => h.key === 'conceptName')
+    baseHeaders.splice(nameIndex + 1, 0, {
+      title: t('cs.conceptSet.recommend.relationship').value,
+      key: 'relationships',
+      sortable: false,
+      width: '200px',
+    })
+  }
+
+  const requiredColumnKeys = new Set(['conceptId', 'conceptName', 'relationships'])
+  const availableHeaders = withoutDisabledPersonCounts(baseHeaders)
   let result = props.visibleColumnKeys === undefined
-    ? baseHeaders
-    : baseHeaders.filter(header =>
+    ? availableHeaders
+    : availableHeaders.filter(header =>
       requiredColumnKeys.has(header.key) || props.visibleColumnKeys!.includes(header.key)
     )
 
@@ -441,6 +476,10 @@ const headers = computed(() => {
 
   return result
 })
+
+function uniqueRelationships(concept: Concept): string[] {
+  return [...new Set(concept.relationships ?? [])].sort()
+}
 
 // ============================================================================
 // Computed
@@ -593,6 +632,13 @@ function formatCount(count: number | undefined): string {
 
 .concept-table__table :deep(tbody > tr.concept-table__row--selected > td) {
   background-color: rgba(var(--v-theme-primary), 0.1);
+}
+
+.concept-table__relationships {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 0;
 }
 
 .concept-name {

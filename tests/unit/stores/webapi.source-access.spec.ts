@@ -3,6 +3,7 @@ import { nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import type { CDMSource } from '@/models/webapi.types'
 import { useWebAPIStore } from '@/stores/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import { useAuthStore } from '@/stores/auth'
 import { emptyEntityAccess } from '@/models/auth.types'
 import { getAuthConfig, setAuthConfig } from '@/config/auth.config'
@@ -75,6 +76,16 @@ describe('WebAPI store source access', () => {
   })
 
   describe('defaults from readable sources only', () => {
+    it('ignores a stale selection when sources are empty or unreadable', () => {
+      setUser({})
+      localStorage.setItem('selectedVocabulary', 'HIGH')
+      const store = useWebAPIStore()
+      store.setSources([])
+      expect(conceptVocabularyKey(store)).toBe('')
+      store.setSources([HIGH])
+      expect(conceptVocabularyKey(store)).toBe('')
+    })
+
     it('skips a higher-priority source the user cannot read', () => {
       setUser({ source: { '2': ['READ'] } })
       const store = useWebAPIStore()

@@ -7,7 +7,7 @@ import { useI18n } from '@/composables/useI18n'
 import { ref, computed, watch } from 'vue'
 import { searchConcepts, getConceptRecordCounts } from '@/services/concept-search.service'
 import type { Concept } from '@/models/concept-set.types'
-import { getSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import { useWebAPIStore } from '@/stores/webapi'
 import { logger } from '@/utils/logger'
 import { debounce } from '@/utils/debounce'
@@ -131,7 +131,7 @@ function createConceptSearchStore(id: string) {
     error.value = null
 
     try {
-      const sourceKey = webapiStore.getValidVocabularySource() || getSourceKey()
+      const sourceKey = conceptVocabularyKey(webapiStore)
 
       if (!sourceKey) {
         throw new Error('No vocabulary source available.')

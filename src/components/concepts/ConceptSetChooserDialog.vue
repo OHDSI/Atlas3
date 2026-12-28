@@ -106,7 +106,13 @@ const dialogTitle = computed(
 const headers = [
   { title: t('columns.id').value, key: 'id', sortable: true, width: '90px' },
   { title: t('columns.name').value, key: 'name', sortable: true },
-  { title: t('columns.author').value, key: 'createdBy', sortable: true, width: '160px' },
+  {
+    title: t('columns.author').value,
+    key: 'createdBy',
+    value: (item: unknown) => getAuthorName((item as ConceptSetListItem).createdBy),
+    sortable: true,
+    width: '160px',
+  },
   { title: '', key: 'actions', sortable: false, width: '110px', align: 'end' as const },
 ]
 

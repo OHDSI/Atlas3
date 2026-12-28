@@ -5,11 +5,13 @@
 import {
   ConceptSearchResponseSchema,
   MappedSourceCodeResponseSchema,
+  RelatedStandardResponseSchema,
   RecommendedConceptsResponseSchema,
   ComparisonResultSchema,
   type Concept,
   type ComparisonResultItem,
   type ConceptSetExpression,
+  type StandardConceptMapping,
 } from '@/models/concept-set.types'
 import { mapConceptFromAPI, mapComparisonItemFromAPI } from '@/utils/api-mappers'
 import { logger } from '@/utils/logger'
@@ -201,48 +203,90 @@ export async function getMappedSourceCodes(
   )
 }
 
-export async function getConceptRecordCounts(
+/**
+ * Resolve the *standard* concepts a set of (usually non-standard) concept IDs
+ * map to, the reverse direction of getMappedSourceCodes. Uses
+ * `POST /vocabulary/{sourceKey}/related-standard`, which follows the valid
+ * 'Maps to' relationships and reports, per standard concept, which of the
+ * requested IDs map to it.
+ */
+export async function getStandardConceptMappings(
+  sourceKey: string,
+  conceptIds: number[],
+  signal?: AbortSignal,
+): Promise<StandardConceptMapping[]> {
+  if (!sourceKey || sourceKey.trim() === '' || sourceKey === 'null' || sourceKey === 'undefined') {
+    throw new Error('Invalid vocabulary source. Please select a valid source in Configuration.')
+  }
+
+  if (conceptIds.length === 0) return []
+
+  const raw = await httpPostRead<unknown>(
+    `/vocabulary/${sourceKey}/related-standard`,
+    conceptIds,
+    { signal },
+  )
+
+  const parsed = RelatedStandardResponseSchema.safeParse(raw)
+  if (!parsed.success) {
+    logger.error('ConceptSearch', 'related-standard validation error', parsed.error)
+    throw new Error('Invalid standard concept mapping response format')
+  }
+
+  return parsed.data.map(({ mapped_from, ...concept }) => ({
+    concept: mapConceptFromAPI(concept),
+    mappedFromIds: mapped_from ?? [],
+  }))
+}
+
+export interface ConceptRecordCounts {
+  recordCount: number
+  descendantRecordCount: number
+  personCount?: number
+  descendantPersonCount?: number
+}
+
+export async function fetchConceptRecordCounts(
   sourceKey: string,
   conceptIds: number[]
-): Promise<
-  Map<
-    number,
-    {
-      recordCount: number
-      descendantRecordCount: number
-      personCount: number
-      descendantPersonCount: number
-    }
-  >
-> {
-  const recordCountMap = new Map()
+): Promise<Map<number, ConceptRecordCounts>> {
+  const recordCountMap = new Map<number, ConceptRecordCounts>()
 
   if (conceptIds.length === 0) {
     return recordCountMap
   }
 
-  try {
-    const endpoint = `/cdmresults/${sourceKey}/conceptRecordCount`
-    const data = await httpPostRead<ConceptRecordCountResponse>(endpoint, conceptIds)
+  const endpoint = `/cdmresults/${sourceKey}/conceptRecordCount`
+  const data = await httpPostRead<ConceptRecordCountResponse>(endpoint, conceptIds)
 
-    for (const entry of data) {
-      for (const [conceptIdStr, counts] of Object.entries(entry)) {
-        const conceptId = parseInt(conceptIdStr, 10)
-        if (Array.isArray(counts) && counts.length === 4) {
-          recordCountMap.set(conceptId, {
-            recordCount: counts[0] || 0,
-            descendantRecordCount: counts[1] || 0,
-            personCount: counts[2] || 0,
-            descendantPersonCount: counts[3] || 0,
-          })
-        }
+  for (const entry of data) {
+    for (const [conceptIdStr, counts] of Object.entries(entry)) {
+      const conceptId = parseInt(conceptIdStr, 10)
+      // WebAPI returns only the two record counts when cache.achilles.usePersonCount is off.
+      if (Array.isArray(counts) && (counts.length === 2 || counts.length === 4)) {
+        recordCountMap.set(conceptId, {
+          recordCount: counts[0] ?? 0,
+          descendantRecordCount: counts[1] ?? 0,
+          personCount: counts[2] ?? undefined,
+          descendantPersonCount: counts[3] ?? undefined,
+        })
       }
     }
-  } catch (error) {
-    logger.error('ConceptSearch', 'Failed to fetch concept record counts', error)
   }
 
   return recordCountMap
+}
+
+export async function getConceptRecordCounts(
+  sourceKey: string,
+  conceptIds: number[]
+): Promise<Map<number, ConceptRecordCounts>> {
+  try {
+    return await fetchConceptRecordCounts(sourceKey, conceptIds)
+  } catch (error) {
+    logger.error('ConceptSearch', 'Failed to fetch concept record counts', error)
+    return new Map()
+  }
 }
 
 export async function getRecommendedConcepts(

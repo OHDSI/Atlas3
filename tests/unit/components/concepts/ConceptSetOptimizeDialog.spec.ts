@@ -76,7 +76,59 @@ describe('ConceptSetOptimizeDialog', () => {
     await flushPromises()
 
     expect(w.find('[data-testid="cs-optimize-optimal"]').exists()).toBe(true)
-    expect(w.find('[data-testid="cs-optimize-overwrite"]').exists()).toBe(false)
+    expect(w.find('[data-testid="cs-optimize-not-smaller"]').exists()).toBe(false)
+    expect(w.find('[data-testid="cs-optimize-overwrite"]').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid="cs-optimize-create"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('treats a same-size result with different items as a result, not as optimal', async () => {
+    const other = item(4329847, 'Myocardial infarction')
+    vi.mocked(optimizeConceptSet).mockResolvedValue({ optimizedItems: [parent, other], removedItems: [] })
+    const w = factory()
+    await flushPromises()
+
+    expect(w.find('[data-testid="cs-optimize-optimal"]').exists()).toBe(false)
+    expect(w.find('[data-testid="cs-optimize-not-smaller"]').exists()).toBe(true)
+    expect(w.find('[data-testid="cs-optimize-overwrite"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('warns and recommends keeping the current set when the optimized set is larger', async () => {
+    const exclusion = item(201254, 'Type 1 diabetes mellitus', { isExcluded: true })
+    const expanded = Array.from({ length: 5 }, (_, i) => item(300000 + i, `Expanded ${i}`))
+    vi.mocked(optimizeConceptSet).mockResolvedValue({
+      optimizedItems: expanded,
+      removedItems: [parent, exclusion],
+    })
+    const w = factory({ items: [parent, exclusion] })
+    await flushPromises()
+
+    const warning = w.find('[data-testid="cs-optimize-not-smaller"]')
+    expect(warning.text()).toContain('The optimized concept set has 5 entries, the current one has 2.')
+    expect(warning.text()).toContain('keeping the current concept set is recommended')
+
+    const keep = w.find('[data-testid="cs-optimize-cancel"]')
+    const overwrite = w.find('[data-testid="cs-optimize-overwrite"]')
+    expect(keep.text()).toBe('Keep Current Concept Set')
+    expect(keep.classes()).toContain('v-btn--variant-flat')
+    expect(overwrite.classes()).not.toContain('v-btn--variant-flat')
+    expect(overwrite.attributes('disabled')).toBeUndefined()
+    expect(w.find('[data-testid="cs-optimize-create"]').attributes('disabled')).toBeUndefined()
+
+    await overwrite.trigger('click')
+    expect(w.emitted('overwrite')).toEqual([[expanded]])
+
+    await keep.trigger('click')
+    expect(w.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('keeps overwrite as the primary action when the optimized set is smaller', async () => {
+    vi.mocked(optimizeConceptSet).mockResolvedValue({ optimizedItems: [parent], removedItems: [child] })
+    const w = factory()
+    await flushPromises()
+
+    expect(w.find('[data-testid="cs-optimize-not-smaller"]').exists()).toBe(false)
+    expect(w.find('[data-testid="cs-optimize-cancel"]').text()).toBe('Cancel')
+    expect(w.find('[data-testid="cs-optimize-overwrite"]').classes()).toContain('v-btn--variant-flat')
   })
 
   it('shows the error and retries', async () => {

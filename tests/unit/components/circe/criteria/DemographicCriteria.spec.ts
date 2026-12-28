@@ -3,6 +3,7 @@ import { nextTick, reactive } from 'vue'
 import { InlineAtlasMenuStub, mountComponent } from '../../../../helpers/component-wrapper'
 import { expectMenuItemAbsent, expectMenuItemPresent, removeActiveAttribute, selectMenuItem } from './criteria-editor-test-helpers'
 
+import type { ConceptSetSelectionTarget } from '@/components/circe/criteria/criteria-editor.types'
 import DemographicCriteria from '@/components/circe/criteria/DemographicCriteria.vue'
 
 vi.mock('@/composables/useI18n', async () => {
@@ -36,8 +37,31 @@ describe('DemographicCriteria', () => {
     vi.clearAllMocks()
   })
 
-  it('forwards concept-set events from the shared attribute renderer and remove action', async () => {
+  it('edits concept sets in compact mode and restores the header when compact is unset', async () => {
+    const { wrapper, criteria } = mountDemographicCriteria()
+    criteria.GenderCS = { IsExclusion: false }
+    await wrapper.setProps({ compact: true })
+    expect(wrapper.find('.demographic-criteria__header').exists()).toBe(false)
+    await wrapper.get('[data-testid="concept-set-picker"]').trigger('click')
+    const target = wrapper.emitted('select-concept-set')?.[0][0] as ConceptSetSelectionTarget
+    target.targetRef.value = 7
+    await nextTick()
+    expect(criteria.GenderCS.CodesetId).toBe(7)
+
+    const chip = wrapper.get('[data-testid="selected-concept-set"]')
+    await chip.trigger('click')
+    expect(wrapper.emitted('edit-concept-set')?.[0][0]).toBe(target)
+    await chip.get('.v-chip__close').trigger('click')
+    expect(criteria.GenderCS.CodesetId).toBeUndefined()
+
+    await wrapper.setProps({ compact: undefined })
+    expect(wrapper.find('.demographic-criteria__header').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="concept-set-picker"]').exists()).toBe(true)
+  })
+
+  it.each([true, false])('forwards attribute concept set events when compact is %s', async compact => {
     const { wrapper } = mountDemographicCriteria()
+    await wrapper.setProps({ compact })
 
     const criteriaAttributes = wrapper.getComponent({ name: 'CriteriaAttributes' })
     const selectionTarget = { targetRef: { value: 7 } }
@@ -53,7 +77,10 @@ describe('DemographicCriteria', () => {
     criteriaAttributes.vm.$emit('clear-concept-set')
     await nextTick()
     expect(wrapper.emitted('clear-concept-set')?.at(-1)).toEqual([])
+  })
 
+  it('requests removal from the header', async () => {
+    const { wrapper } = mountDemographicCriteria()
     await wrapper.get('.demographic-criteria__header button.v-btn--variant-text').trigger('click')
     await nextTick()
     expect(wrapper.emitted('remove')?.at(-1)).toEqual([])

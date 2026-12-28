@@ -387,6 +387,7 @@ export const useCohortStore = defineStore('cohort', () => {
                 DrugCodesetId: drugCodesetId,
                 GapDays: ec.persistenceWindow ?? 0,
                 Offset: ec.surveillanceWindow ?? ec.offset ?? 0,
+                ...(typeof ec.daysSupplyOverride === 'number' ? { DaysSupplyOverride: ec.daysSupplyOverride } : {}),
               },
             }
             break
@@ -543,6 +544,19 @@ export const useCohortStore = defineStore('cohort', () => {
         expression.InclusionRules = kept
         break
       }
+      case 'setCohortExpression': {
+        const incoming = proposal.expression
+        if (!incoming?.PrimaryCriteria?.CriteriaList?.length) {
+          return { applied: false, reason: 'untranslatable-criteria' }
+        }
+        // Replace the contents, not the object: the mounted editor holds this
+        // instance, which is how every other proposal reaches the screen.
+        const copy = JSON.parse(JSON.stringify(incoming)) as Record<string, unknown>
+        const target = expression as unknown as Record<string, unknown>
+        for (const key of Object.keys(target)) delete target[key]
+        Object.assign(target, copy)
+        break
+      }
       case 'removeEntryEvent': {
         const codesetIds = codesetIdsMatching(expression, proposal.match)
         const criteriaList = expression.PrimaryCriteria?.CriteriaList ?? []
@@ -658,14 +672,20 @@ export const useCohortStore = defineStore('cohort', () => {
       }
     } catch (error) {
       logger.error('CohortStore', 'Failed to restore draft:', error)
-      sessionStorage.removeItem(STORAGE_KEY)
+      // A blocked read says nothing about whether the stored draft is valid.
+      if (error instanceof SyntaxError) clearDraft()
     }
     return false
   }
 
   function clearDraft() {
-    sessionStorage.removeItem(STORAGE_KEY)
-    lastAutoSave.value = null
+    try {
+      sessionStorage.removeItem(STORAGE_KEY)
+      lastAutoSave.value = null
+    } catch (error) {
+      // Local cleanup can fail after WebAPI has already committed the save.
+      logger.error('CohortStore', 'Failed to clear draft:', error)
+    }
   }
 
   function startAutoSave() {
@@ -888,9 +908,14 @@ export const useCohortStore = defineStore('cohort', () => {
 
     try {
       // Ask the mounted editor to persist the current view of the cohort.
+      const preview = previewVersion.value
+      const id = currentCohort.value.id
       const result = await requestSave()
 
-      if (result.timedOut) {
+      if (
+        result.timedOut || result.error || result.id == null || result.id !== id ||
+        currentCohort.value?.id !== id || previewVersion.value !== preview
+      ) {
         return false
       }
 

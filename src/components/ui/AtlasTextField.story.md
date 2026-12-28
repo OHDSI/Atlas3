@@ -10,6 +10,7 @@ Text input wrapping Vuetify's VTextField (or VTextarea when multiline) with Atla
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
+| `chrome` | `string` | — | Use `search`, `heading`, `filter` or `dense` for a shared field appearance. |
 | `modelValue` | `string \| number` | — | Field value (use v-model). |
 | `label` | `string` | — | Field label; a * is appended when required. |
 | `hint` | `string` | — | Helper text shown below the field. |

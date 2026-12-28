@@ -97,7 +97,7 @@ export function translateAgentEvent(
       )
     : undefined
 
-  const inner: Record<string, unknown> = {}
+  const inner: Record<string, unknown> = { ...(event.criteriaFields ?? {}) }
   if (conceptSet?.id !== undefined) {
     inner.CodesetId = conceptSet.id
   }

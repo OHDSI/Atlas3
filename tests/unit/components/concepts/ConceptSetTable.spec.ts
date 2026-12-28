@@ -405,4 +405,21 @@ describe('ConceptSetTable', () => {
     const mappedCheckbox = checkboxes[1]
     expect(mappedCheckbox.props('modelValue')).toBe(true)
   })
+
+  it('explains the Descendants, Mapped and Exclude columns (#509)', () => {
+    const wrapper = mountComponent({ items: mockItems })
+    const tooltips = wrapper.findAllComponents({ name: 'VTooltip' }).map(c => c.props('text') as string)
+    const tooltipText = (flag: string) => {
+      const label = wrapper.find(`[data-testid="flag-header-${flag}"]`).attributes('aria-label') ?? ''
+      return tooltips.find(text => label.endsWith(text))
+    }
+
+    const mapped = tooltipText('includeMapped')
+    expect(mapped).toContain('non-standard source concepts that map to this concept')
+    expect(mapped).toContain('does not convert source codes into standard concepts')
+    expect(mapped).toContain('Import by source code')
+    expect(tooltipText('includeDescendants')).toContain('descendant')
+    expect(tooltipText('isExcluded')).toContain('Remove this concept')
+    expect(wrapper.find('[data-testid="flag-header-includeMapped"]').text()).toContain('Mapped')
+  })
 })

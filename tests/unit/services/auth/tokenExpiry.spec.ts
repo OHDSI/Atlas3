@@ -46,6 +46,17 @@ describe('TokenExpiryService', () => {
       expect(state.warningShown).toBe(false);
     });
 
+    it('keeps a distant expiration without scheduling an overflowing timer', async () => {
+      const { tokenManager } = await import('@/services/auth/tokenManager');
+      const expiresAt = new Date(Date.now() + 30 * 86400000);
+      vi.mocked(tokenManager.getExpirationDate).mockReturnValue(expiresAt);
+      tokenExpiryService.setupExpiryWarning('long-lived');
+      expect(tokenExpiryService.getTimerState()).toMatchObject({
+        timerId: null, expirationTime: expiresAt, warningShown: false,
+      });
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('should not setup timer for invalid token', async () => {
       const { tokenManager } = await import('@/services/auth/tokenManager');
       

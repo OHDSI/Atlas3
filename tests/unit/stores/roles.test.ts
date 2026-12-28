@@ -32,14 +32,12 @@ describe('useRolesStore', () => {
     {
       id: 1,
       name: 'Admin',
-      description: 'Administrator role',
       createdDate: '2024-01-01T10:00:00Z',
       modifiedDate: '2024-01-01T10:00:00Z',
     },
     {
       id: 2,
       name: 'User',
-      description: 'Regular user role',
       createdDate: '2024-01-02T10:00:00Z',
       modifiedDate: '2024-01-02T10:00:00Z',
     },

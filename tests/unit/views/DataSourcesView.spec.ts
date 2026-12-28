@@ -351,6 +351,50 @@ describe('DataSourcesView', () => {
   })
 
   describe('Report Rendering', () => {
+    it('retries a failed report for the selected source and replaces the alert with the report', async () => {
+      mockListDataSources.mockResolvedValue([createMockDataSource({ sourceKey: 'TEST', sourceId: 1 })])
+      mockGetDashboardReport.mockRejectedValueOnce(new Error('Report unavailable')).mockResolvedValue({ summary: {} })
+      wrapper = mountComponent()
+      await flushPromises()
+      expect(wrapper.get('.datasources-view__alert').text()).toContain('Report unavailable')
+      await wrapper.get('.datasources-view__alert button').trigger('click')
+      await flushPromises()
+      expect(mockGetDashboardReport.mock.calls).toEqual([['TEST'], ['TEST']])
+      expect(wrapper.find('.datasources-view__alert').exists()).toBe(false)
+      expect(wrapper.findComponent({ name: 'DashboardReport' }).exists()).toBe(true)
+    })
+
+    it('switches to the source and report requested by a new route', async () => {
+      mockListDataSources.mockResolvedValue([
+        createMockDataSource({ sourceKey: 'FIRST', sourceId: 1 }),
+        createMockDataSource({ sourceKey: 'SECOND', sourceId: 2 }),
+      ])
+      mockGetDashboardReport.mockResolvedValue({ summary: {} })
+      mockGetDeathReport.mockResolvedValue({ summary: { sourceName: 'Second' } })
+      wrapper = mountComponent({ sourceKey: 'FIRST', reportType: 'dashboard' })
+      await flushPromises()
+      await wrapper.setProps({ sourceKey: 'SECOND', reportType: 'death' })
+      await flushPromises()
+      expect(store.selectedSourceId).toBe(2)
+      expect(mockGetDeathReport).toHaveBeenCalledWith('SECOND')
+      expect(wrapper.getComponent({ name: 'DeathReport' }).props('data')).toEqual({ summary: { sourceName: 'Second' } })
+    })
+
+    it.each(['dashboard', 'datadensity', 'person', 'observationPeriod', 'death', 'visit'] as const)(
+      'does not reuse stale data when the selected %s report is unavailable',
+      async reportType => {
+        mockListDataSources.mockResolvedValue([createMockDataSource({ sourceKey: 'TEST', sourceId: 1 })])
+        mockGetDashboardReport.mockResolvedValue({ summary: {} })
+        wrapper = mountComponent()
+        await flushPromises()
+        store.selectedReportType = reportType
+        store.reportCache.clear()
+        await wrapper.vm.$nextTick()
+        expect(wrapper.find('[data-testid$="-report"]').exists()).toBe(false)
+        expect(wrapper.find('.datasources-view__empty').exists()).toBe(true)
+      }
+    )
+
     it('should render DashboardReport when dashboard data is available', async () => {
       // Pinned non-zero for the same reason as the skeleton test above: the
       // store reads sourceId 0 as "no source selected".
@@ -458,6 +502,64 @@ describe('DataSourcesView', () => {
     })
   })
 
+  describe('Unknown source key', () => {
+    const eunomia = () => createMockDataSource({ sourceKey: 'EUNOMIA', sourceId: 1, sourceName: 'Eunomia' })
+
+    it('waits for the source list before resolving a deep link', async () => {
+      mockListDataSources.mockResolvedValue([])
+      mockGetDashboardReport.mockResolvedValue({ summary: {} })
+      wrapper = mountComponent({ sourceKey: 'EUNOMIA', reportType: 'dashboard' })
+      await flushPromises()
+      expect(mockGetDashboardReport).not.toHaveBeenCalled()
+      store.sources = [eunomia()]
+      await flushPromises()
+      expect(store.selectedSourceId).toBe(1)
+      expect(mockGetDashboardReport).toHaveBeenCalledWith('EUNOMIA')
+    })
+
+    it('shows a not-found state instead of another source for an unknown key', async () => {
+      mockListDataSources.mockResolvedValue([eunomia()])
+      mockGetDashboardReport.mockResolvedValue({ summary: {} })
+
+      wrapper = mountComponent({ sourceKey: 'NOPE', reportType: 'dashboard' })
+      await flushPromises()
+
+      expect(store.selectedSourceId).toBeNull()
+      expect(mockGetDashboardReport).not.toHaveBeenCalled()
+      expect(wrapper.findComponent({ name: 'DashboardReport' }).exists()).toBe(false)
+      expect(wrapper.find('.datasources-view__empty').text()).toContain(
+        tr('views.dataSources.sourceNotFound', { sourceKey: 'NOPE' })
+      )
+    })
+
+    it('clears the earlier selection when the route switches to an unknown key', async () => {
+      mockListDataSources.mockResolvedValue([eunomia()])
+      mockGetDashboardReport.mockResolvedValue({ summary: {} })
+
+      wrapper = mountComponent({ sourceKey: 'EUNOMIA', reportType: 'dashboard' })
+      await flushPromises()
+      expect(store.selectedSourceId).toBe(1)
+
+      await wrapper.setProps({ sourceKey: 'NOPE' })
+      await flushPromises()
+
+      expect(store.selectedSourceId).toBeNull()
+      expect(wrapper.findComponent({ name: 'DashboardReport' }).exists()).toBe(false)
+      expect(wrapper.text()).toContain(tr('views.dataSources.sourceNotFound', { sourceKey: 'NOPE' }))
+    })
+
+    it('still selects the first source when no key is given', async () => {
+      mockListDataSources.mockResolvedValue([eunomia()])
+      mockGetDashboardReport.mockResolvedValue({ summary: {} })
+
+      wrapper = mountComponent()
+      await flushPromises()
+
+      expect(store.selectedSourceId).toBe(1)
+      expect(mockGetDashboardReport).toHaveBeenCalledWith('EUNOMIA')
+    })
+  })
+
   describe('Navigation Handling', () => {
     it('should update URL when source changes', async () => {
       const mockSource = createMockDataSource({ sourceId: 1, sourceKey: 'NEW_SOURCE' })
@@ -547,6 +649,7 @@ describe('DataSourcesView', () => {
       wrapper = mountComponent()
 
       expect(wrapper.vm.reportTypeLabel).toBe('')
+      expect(wrapper.vm.isClinicalDomainReport).toBe(false)
     })
 
     it('should identify clinical domain reports correctly', () => {

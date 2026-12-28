@@ -92,8 +92,8 @@ describe('ConceptDetailHeader', () => {
       return { wrapper, back, push }
     }
 
-    let historySpy: { mockRestore: () => void } | undefined
-    afterEach(() => historySpy?.mockRestore())
+    const historySpies: Array<{ mockRestore: () => void }> = []
+    afterEach(() => historySpies.splice(0).forEach(spy => spy.mockRestore()))
 
     it('uses the host onBack handler instead of routing or closing the drawer', async () => {
       const onBack = vi.fn()
@@ -121,8 +121,8 @@ describe('ConceptDetailHeader', () => {
       expect(back).not.toHaveBeenCalled()
     })
 
-    it('goes back in history when there is somewhere to go back to', async () => {
-      historySpy = vi.spyOn(window.history, 'length', 'get').mockReturnValue(3)
+    it('goes back in history when there is an in-app page to go back to', async () => {
+      historySpies.push(vi.spyOn(window.history, 'state', 'get').mockReturnValue({ back: '/concepts?tab=search' }))
       const { wrapper, back, push } = mountWithRouter()
 
       await wrapper.find('[data-testid="concept-detail-back"]').trigger('click')
@@ -131,14 +131,18 @@ describe('ConceptDetailHeader', () => {
       expect(push).not.toHaveBeenCalled()
     })
 
-    it('falls back to the concepts page when opened without history', async () => {
-      historySpy = vi.spyOn(window.history, 'length', 'get').mockReturnValue(1)
+    it('falls back to concept search when opened by direct URL in a fresh tab', async () => {
+      // A fresh tab has history entries from outside the app, but vue-router marks its first entry with back: null.
+      historySpies.push(
+        vi.spyOn(window.history, 'length', 'get').mockReturnValue(2),
+        vi.spyOn(window.history, 'state', 'get').mockReturnValue({ back: null }),
+      )
       const { wrapper, back, push } = mountWithRouter()
 
       await wrapper.find('[data-testid="concept-detail-back"]').trigger('click')
 
       expect(back).not.toHaveBeenCalled()
-      expect(push).toHaveBeenCalledWith('/concepts')
+      expect(push).toHaveBeenCalledWith({ path: '/concepts', query: { tab: 'search' } })
     })
   })
 

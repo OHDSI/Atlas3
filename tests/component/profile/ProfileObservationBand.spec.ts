@@ -9,7 +9,7 @@ import { useProfileStore } from '@/stores/profile'
 
 const vuetify = createVuetify({ components, directives })
 
-function seed(periods: Array<{ startDays: number; endDays: number }>) {
+function seed(periods: Array<{ x1: number; x2: number }>) {
   const s = useProfileStore()
   s.person = {
     gender: 'M', yearOfBirth: 1980, monthOfBirth: null, dayOfBirth: null,
@@ -29,13 +29,13 @@ describe('ProfileObservationBand', () => {
   })
 
   it('renders one <rect> per observation period', () => {
-    seed([{ startDays: -100, endDays: 100 }, { startDays: 200, endDays: 365 }])
+    seed([{ x1: -100, x2: 100 }, { x1: 200, x2: 365 }])
     const w = mount(ProfileObservationBand, { global: { plugins: [vuetify] } })
     expect(w.findAll('rect')).toHaveLength(2)
   })
 
   it('maps a single band to the full viewBox width', () => {
-    seed([{ startDays: -50, endDays: 50 }])
+    seed([{ x1: -50, x2: 50 }])
     const w = mount(ProfileObservationBand, { global: { plugins: [vuetify] } })
     const rect = w.find('rect')
     // x at min → 0, width spans full viewWidth (1000)
@@ -44,7 +44,7 @@ describe('ProfileObservationBand', () => {
   })
 
   it('clamps width to at least 1 when band is degenerate (x1 === x2)', () => {
-    seed([{ startDays: 0, endDays: 0 }])
+    seed([{ x1: 0, x2: 0 }])
     const w = mount(ProfileObservationBand, { global: { plugins: [vuetify] } })
     const rect = w.find('rect')
     expect(Number(rect.attributes('width'))).toBeGreaterThanOrEqual(1)

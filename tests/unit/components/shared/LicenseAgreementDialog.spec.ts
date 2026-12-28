@@ -87,6 +87,17 @@ describe('LicenseAgreementDialog', () => {
       expect(dialog.props('maxWidth')).toBe('900')
     })
 
+    it('should not render a close button', async () => {
+      mountComponent({
+        props: {
+          modelValue: true
+        }
+      })
+
+      await nextTick()
+      expect(document.body.querySelector('.atlas-dialog__header button')).toBeNull()
+    })
+
     it('should render dialog as persistent', () => {
       const wrapper = mountComponent({
         props: {

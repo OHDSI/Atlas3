@@ -1,31 +1,29 @@
 <template>
   <div class="concept-add-options">
-    <div class="concept-add-options__flags">
+    <div class="concept-add-options__flags atlas-form-flags">
       <span class="concept-add-options__caption">{{ t('cs.conceptAddBox.addWith') }}</span>
-      <v-checkbox-btn
-        :model-value="modelValue.includeDescendants"
-        :label="t('cs.conceptAddBox.descendants').value"
-        density="compact"
-        hide-details
-        data-testid="add-option-descendants"
-        @update:model-value="(v: boolean | null) => onToggle('includeDescendants', v)"
-      />
-      <v-checkbox-btn
-        :model-value="modelValue.includeMapped"
-        :label="t('cs.conceptAddBox.mapped').value"
-        density="compact"
-        hide-details
-        data-testid="add-option-mapped"
-        @update:model-value="(v: boolean | null) => onToggle('includeMapped', v)"
-      />
-      <v-checkbox-btn
-        :model-value="modelValue.isExcluded"
-        :label="t('cs.conceptAddBox.exclude').value"
-        density="compact"
-        hide-details
-        data-testid="add-option-exclude"
-        @update:model-value="(v: boolean | null) => onToggle('isExcluded', v)"
-      />
+      <AtlasTooltip
+        v-for="flag in FLAGS"
+        :key="flag.key"
+        :text="flag.help"
+        location="bottom"
+        max-width="320"
+      >
+        <template #activator="{ props: tooltipProps }">
+          <span v-bind="tooltipProps">
+            <AtlasCheckbox
+              standalone
+              :model-value="modelValue[flag.key]"
+              :label="flag.label"
+              :aria-description="flag.help"
+              density="compact"
+              hide-details
+              :data-testid="`add-option-${flag.testId}`"
+              @update:model-value="(v: boolean | null) => onToggle(flag.key, v)"
+            />
+          </span>
+        </template>
+      </AtlasTooltip>
     </div>
     <AtlasButton
       size="sm"
@@ -44,7 +42,8 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton } from '@/components/ui'
+import { computed } from 'vue'
+import { AtlasCheckbox, AtlasButton, AtlasTooltip } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import type { ConceptAddFlags } from '@/models/concept-set.types'
 
@@ -62,6 +61,27 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const FLAGS = computed(() => [
+  {
+    key: 'includeDescendants' as const,
+    testId: 'descendants',
+    label: t('cs.conceptAddBox.descendants').value,
+    help: t('cs.conceptAddBox.descendantsHelp').value,
+  },
+  {
+    key: 'includeMapped' as const,
+    testId: 'mapped',
+    label: t('cs.conceptAddBox.mapped').value,
+    help: t('cs.conceptAddBox.mappedHelp').value,
+  },
+  {
+    key: 'isExcluded' as const,
+    testId: 'exclude',
+    label: t('cs.conceptAddBox.exclude').value,
+    help: t('cs.conceptAddBox.excludeHelp').value,
+  },
+])
 
 function onToggle(key: keyof ConceptAddFlags, value: boolean | null) {
   emit('update:modelValue', { ...props.modelValue, [key]: !!value })
@@ -89,14 +109,6 @@ function onToggle(key: keyof ConceptAddFlags, value: boolean | null) {
 
 /* Without this the controls shrink to equal widths and "Descendants" wraps to
    a second line, leaving the three flags on different baselines. */
-.concept-add-options__flags :deep(.v-selection-control) {
-  flex: 0 0 auto;
-}
-
-.concept-add-options__flags :deep(.v-label) {
-  white-space: nowrap;
-  opacity: 1;
-}
 
 .concept-add-options__caption {
   font-size: 0.75rem;

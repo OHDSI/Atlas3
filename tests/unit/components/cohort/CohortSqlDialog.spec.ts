@@ -52,6 +52,7 @@ function mountComponent(props: Record<string, unknown> = {}) {
       plugins: [vuetify],
       stubs: {
         AtlasDialog: {
+          name: 'AtlasDialog',
           props: ['modelValue'],
           template: '<div v-if="modelValue"><slot /><slot name="actions" /></div>',
         },
@@ -202,5 +203,47 @@ describe('CohortSqlDialog', () => {
     await wrapper.setProps({ modelValue: true })
     await flushPromises()
     expect(mockGenerateCohortSql).toHaveBeenCalledTimes(2)
+  })
+  it.each(['close', 'update:modelValue'])('dismisses on the dialog %s event', async event => {
+    const wrapper = mountComponent()
+    const dialog = wrapper.getComponent({ name: 'AtlasDialog' })
+    dialog.vm.$emit(event, false)
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    expect(wrapper.emitted('apply')).toBeUndefined()
+  })
+
+  it('closes without requesting SQL for a missing expression', async () => {
+    const wrapper = mountComponent({ expression: null })
+    await wrapper.get('[data-testid="cohort-sql-close"]').trigger('click')
+    expect(mockGenerateCohortSql).not.toHaveBeenCalled()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+  })
+
+  it('shows clipboard errors without losing the generated SQL', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } })
+    const wrapper = mountComponent()
+    await flushPromises()
+    await wrapper.get('[data-testid="cohort-sql-copy"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="cohort-sql-error"]').text()).toContain('components.cohortBuilder.copyFailed')
+    expect(sqlText(wrapper)).toBe(TEMPLATE_SQL)
+  })
+
+  it('restores the copy label after two seconds', async () => {
+    Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
+    const wrapper = mountComponent()
+    await wrapper.vm.$nextTick()
+    const copy = wrapper.get('[data-testid="cohort-sql-copy"]')
+    const label = copy.text()
+    vi.useFakeTimers()
+    try {
+      await copy.trigger('click')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(copy.text()).not.toBe(label)
+      await vi.advanceTimersByTimeAsync(2000)
+      expect(copy.text()).toBe(label)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
