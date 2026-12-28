@@ -72,6 +72,20 @@
       </div>
     </div>
 
+    <ConceptFacetFilters
+      v-if="hasSeed && store.isRecommendedAvailable && store.recommendedConcepts.length > 0"
+      :facets="facets"
+      :facet-options="facetOptions"
+      :selected="selectedFacets"
+      :active-filter-count="activeFilterCount"
+      :result-filter="textFilter"
+      text-field-test-id="recommend-result-filter"
+      class="mb-3"
+      @update:facet="({ key, values }) => setFacet(key, values)"
+      @update:result-filter="setTextFilter"
+      @clear="clearFilters()"
+    />
+
     <div
       v-if="store.loadingRecommended && store.recommendedConcepts.length === 0"
       class="d-flex align-center justify-center py-12"
@@ -95,13 +109,14 @@
           !(store.loadingRecommended && store.recommendedConcepts.length === 0)
       "
       v-model:selected="selected"
-      :concepts="store.recommendedConcepts"
+      :concepts="visibleConcepts"
       :loading="store.loadingRecommended"
-      :total-items="store.recommendedConcepts.length"
+      :total-items="visibleConcepts.length"
       :page="page"
       :items-per-page="itemsPerPage"
       :selectable="true"
       :visible-column-keys="conceptTablePreferencesStore.visibleColumnKeys"
+      show-relationships
       @update:page="page = $event"
       @update:items-per-page="
         (n: number) => {
@@ -122,6 +137,12 @@ import { useConceptTablePreferencesStore } from '@/stores/concept-table-preferen
 import { useWebAPIStore } from '@/stores/webapi'
 import ConceptTable from './ConceptTable.vue'
 import ConceptAddOptions from './ConceptAddOptions.vue'
+import ConceptFacetFilters from './ConceptFacetFilters.vue'
+import {
+  CONCEPT_FACETS,
+  useConceptFacets,
+  type FacetDefinition,
+} from '@/composables/useConceptFacets'
 import type { Concept, ConceptAddFlags } from '@/models/concept-set.types'
 
 const { t } = useI18n()
@@ -161,6 +182,39 @@ const addFlags = ref<Required<ConceptAddFlags>>({
   includeMapped: false,
 })
 
+const recommendedConcepts = computed(() => store.recommendedConcepts)
+
+function relationshipsOf(c: Concept): string[] {
+  return [...new Set(c.relationships ?? [])]
+}
+
+const facets = computed<FacetDefinition[]>(() => [
+  ...CONCEPT_FACETS.filter(f =>
+    ['domainId', 'vocabularyId', 'conceptClassId', 'standardConcept'].includes(f.key)
+  ),
+  {
+    key: 'relationships',
+    label: t('cs.conceptSet.recommend.relationship').value,
+    display: c => relationshipsOf(c).join(', '),
+    values: relationshipsOf,
+  },
+])
+
+const {
+  facetOptions,
+  selected: selectedFacets,
+  textFilter,
+  filteredConcepts: visibleConcepts,
+  activeFilterCount,
+  setFacet,
+  setTextFilter,
+  clearFilters,
+} = useConceptFacets(recommendedConcepts, facets)
+
+watch([textFilter, selectedFacets], () => {
+  page.value = 1
+})
+
 const hasSeed = computed(() => {
   const items = store.currentSet?.items ?? []
   return items.some(i => !i.isExcluded)
@@ -185,6 +239,9 @@ watch(
     if (!key) return
     const [prevActive, prevSig, prevKey] = prev ?? [false, '', '']
     if (active !== prevActive || sig !== prevSig || key !== prevKey) {
+      // New seeds produce a different value space; stale selections would
+      // silently hide the fresh recommendations.
+      if (sig !== prevSig || key !== prevKey) clearFilters()
       void store.loadRecommendedConcepts(key)
     }
   },

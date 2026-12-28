@@ -304,7 +304,7 @@ describe('CharacterizationWorkbench: initial state', () => {
     expect(find(w, 'CharacterizationCanvasToolbar').props('activeRun')).toEqual({
       id: 7,
       sourceKey: 'CCAE',
-      personCount: 25,
+      resultCount: 25,
     })
   })
 })

@@ -89,13 +89,26 @@ describe('Profile Store — loadPerson', () => {
     const { getPerson } = await import('@/services/profile.service')
     ;(getPerson as ReturnType<typeof vi.fn>).mockResolvedValue({
       success: false,
-      error: new ApiError('boom', 404, null),
+      error: new ApiError('boom', 503, null),
     })
     const s = useProfileStore()
     s.setRouteParams({ sourceKey: 'SYNPUF', personId: 99 })
     await s.loadPerson()
     expect(s.person).toBeNull()
     expect(s.error).toBe('boom')
+  })
+
+  it.each([
+    ['the 500 WebAPI sends for an unknown person', new ApiError("HTTP 500: Can't find person 99", 500, "Can't find person 99")],
+    ['a 404', new ApiError('HTTP 404: Not Found', 404, null)],
+  ])('says the person was not found for %s', async (_label, error) => {
+    const { getPerson } = await import('@/services/profile.service')
+    ;(getPerson as ReturnType<typeof vi.fn>).mockResolvedValue({ success: false, error })
+    const s = useProfileStore()
+    s.setRouteParams({ sourceKey: 'SYNPUF', personId: 99 })
+    await s.loadPerson()
+    expect(s.person).toBeNull()
+    expect(s.error).toBe('Person 99 was not found in SYNPUF. Check the person id and the data source.')
   })
 
   it('also fetches concept sets when cohortDefinitionId is set', async () => {
@@ -162,7 +175,7 @@ describe('Profile Store — getters', () => {
         startDay: r.startDay ?? 0, endDay: r.endDay ?? null,
       })),
       cohorts: [], observationPeriods: [
-        { startDate: 1, endDate: 2, startDays: -100, endDays: 100 },
+        { startDate: 1, endDate: 2, x1: -100, x2: 100 },
       ],
     } as never
     return s

@@ -6,6 +6,7 @@ import {
 } from '@/services/pathway.service'
 import type { Pathway, PathwayExecution, PathwayResults } from '@/models/pathway.types'
 import { logger } from '@/utils/logger'
+import { suppressSmallPathways } from '@/utils/pathway-min-cell-count'
 import { useI18n } from '@/composables/useI18n'
 
 export function usePathwayResults() {
@@ -37,7 +38,7 @@ export function usePathwayResults() {
       }
       execution.value = execRes.data
       design.value = designRes.data
-      results.value = resultsRes.data
+      results.value = suppressSmallPathways(resultsRes.data, designRes.data.minCellCount)
       return true
     } catch (err) {
       error.value =

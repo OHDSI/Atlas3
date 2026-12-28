@@ -20,21 +20,41 @@
     </div>
 
     <div class="char-workbench__canvas">
-      <button
-        type="button"
-        class="rail-toggle"
-        :aria-expanded="railOpen"
-        :aria-controls="railId"
-        :title="railOpen
-          ? tv('components.workbench.hideDesignPanel')
-          : tv('components.workbench.showDesignPanel')"
-        @click="railOpen = !railOpen"
-      >
-        <span aria-hidden="true">{{ railOpen ? '◂' : '▸' }}</span>
-        {{ railOpen
-          ? tv('components.workbench.hideAnalysisDesign')
-          : tv('components.workbench.showAnalysisDesign') }}
-      </button>
+      <div class="char-workbench__canvas-controls">
+        <button
+          type="button"
+          class="rail-toggle"
+          :aria-expanded="railOpen"
+          :aria-controls="railId"
+          :title="railOpen
+            ? tv('components.workbench.hideDesignPanel')
+            : tv('components.workbench.showDesignPanel')"
+          @click="railOpen = !railOpen"
+        >
+          <span aria-hidden="true">{{ railOpen ? '◂' : '▸' }}</span>
+          {{ railOpen
+            ? tv('components.workbench.hideAnalysisDesign')
+            : tv('components.workbench.showAnalysisDesign') }}
+        </button>
+        <AtlasTooltip
+          v-if="hasDesignProblems"
+          :text="t('components.incidenceRate.viewValidationMessages').value"
+          location="bottom"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <AtlasIconButton
+              v-bind="{ ...tooltipProps, ariaLabel: t('components.incidenceRate.viewValidationMessages').value }"
+              icon="mdi-alert"
+              variant="text"
+              size="sm"
+              tone="danger"
+              class="char-workbench__validation-toggle"
+              data-testid="char-validation-messages-toggle"
+              @click="emit('show-validation')"
+            />
+          </template>
+        </AtlasTooltip>
+      </div>
       <AtlasCollapsibleSection
         :title="t('cohortDefinitions.generation.section.title').value"
         :default-expanded="true"
@@ -193,7 +213,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { AtlasAlert, AtlasProgressCircular } from '@/components/ui'
+import { AtlasAlert, AtlasIconButton, AtlasProgressCircular, AtlasTooltip } from '@/components/ui'
 import AtlasCollapsibleSection from '@/components/ui/AtlasCollapsibleSection.vue'
 import AtlasSwitch from '@/components/ui/AtlasSwitch.vue'
 import type { FeatureAnalysisCreateKind } from '@/utils/feature-analysis-create-kind'
@@ -216,6 +236,7 @@ import ResultsFilterPanel from '@/components/characterization-results/ResultsFil
 
 import { useI18n } from '@/composables/useI18n'
 import { useCharacterizationStore } from '@/stores/characterization'
+import { validateCharacterization } from '@/utils/characterization-validators'
 import { useDataSourcesStore } from '@/stores/datasources'
 import { useCharacterizationResults } from '@/composables/useCharacterizationResults'
 import { isTerminalStatus } from '@/composables/useExecutionPolling'
@@ -262,6 +283,7 @@ const emit = defineEmits<{
   'edit-feature-analysis': [id: number]
   'explore': [row: PrevalenceStat]
   'snackbar': [message: string, severity: 'success' | 'error' | 'info']
+  'show-validation': []
 }>()
 
 const route = useRoute()
@@ -274,6 +296,9 @@ const { execution, prevalence, distribution, strataCounts, resultCount, error, l
 
 const railOpen = ref(!route.params.id)
 const railId = useId()
+const hasDesignProblems = computed(() =>
+  validateCharacterization(props.modelValue).some(m => m.level !== 'info')
+)
 const viewMode = ref<ViewMode>('perAnalysis')
 const config = ref<Table1Config>({ ...DEFAULT_TABLE1_CONFIG })
 const filters = ref<Table1Filters>({ ...DEFAULT_TABLE1_FILTERS })
@@ -658,11 +683,16 @@ function onExport(): void {
   font-weight: 600;
   color: var(--atlas-color-on-primary);
   cursor: pointer;
-  align-self: flex-start;
 }
 .rail-toggle:hover {
   opacity: 0.9;
 }
+.char-workbench__canvas-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.char-workbench__validation-toggle { color: rgb(var(--v-theme-warning)); }
 @media (max-width: 1024px) {
   .char-workbench { grid-template-columns: 1fr; }
   .char-workbench__rail { display: none; }

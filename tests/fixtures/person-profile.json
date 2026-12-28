@@ -47,6 +47,6 @@
     { "cohortDefinitionId": 42, "startDate": 1581552000000, "endDate": null }
   ],
   "observationPeriods": [
-    { "startDate": 1546300800000, "endDate": 1609459200000, "startDays": -365, "endDays": 365 }
+    { "startDate": 1546300800000, "endDate": 1609459200000, "x1": -365, "x2": 365 }
   ]
 }

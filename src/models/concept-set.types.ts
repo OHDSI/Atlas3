@@ -77,10 +77,13 @@ export interface StandardConceptMapping {
   mappedFromIds: number[]
 }
 
-// WebAPI RecommendedConcept extends the circe Concept, which has no validity dates.
+// WebAPI RecommendedConcept extends the circe Concept, which has no validity
+// dates. RELATIONSHIPS holds the concept_recommended.relationship_id of every
+// seed concept that led to it, e.g. "Lexical via standard" or "Patient context".
 export const RecommendedConceptSchema = ConceptSearchResponseItemSchema.extend({
   VALID_START_DATE: z.number().optional(),
   VALID_END_DATE: z.number().optional(),
+  RELATIONSHIPS: z.array(z.string()).default([]),
 })
 export type RecommendedConcept = z.infer<typeof RecommendedConceptSchema>
 
@@ -144,9 +147,9 @@ export interface ConceptSet {
   name: string
   description?: string // Optional description
   createdDate?: string | number // ISO 8601 datetime or Unix timestamp
-  createdBy?: string // Username
+  createdBy?: string // Display name, else login
   modifiedDate?: string | number // ISO 8601 datetime or Unix timestamp
-  modifiedBy?: string // Username
+  modifiedBy?: string // Display name, else login
   shared?: boolean // Visible to other users
   tags?: Tag[] // Assigned tags (read from WebAPI; synced via separate endpoints)
   items: ConceptSetItem[] // Concepts in this set

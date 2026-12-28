@@ -30,6 +30,8 @@ vi.mock('@/services/concept-set.service', () => ({
 const webapiStub = {
   vocabularySource: '',
   getValidVocabularySource: () => webapiStub.vocabularySource,
+  getValidResultsSource: () => '',
+  resultsSources: [] as unknown[],
   sources: [] as unknown[],
   isLoadingSources: false,
   fetchSources: vi.fn(),
@@ -327,6 +329,8 @@ describe('CompareTab results', () => {
       { title: 'Domain', key: 'domainId', sortable: true, width: '120px' },
       { title: 'Vocabulary', key: 'vocabularyId', sortable: true, width: '120px' },
       { title: 'Class', key: 'conceptClassId', sortable: true, width: '140px' },
+      { title: 'Record Count', key: 'recordCount', sortable: true, width: '100px', align: 'end' },
+      { title: 'Descendant Record Count', key: 'descendantRecordCount', sortable: true, width: '100px', align: 'end' },
     ])
   })
 
@@ -376,6 +380,8 @@ describe('CompareTab export', () => {
       { key: 'conceptClassId', label: 'Class' },
       { key: 'standardConcept', label: 'Standard' },
       { key: 'invalidReason', label: 'Invalid Reason' },
+      { key: 'recordCount', label: 'RC' },
+      { key: 'descendantRecordCount', label: 'DRC' },
     ])
     expect(downloadCsvMock).toHaveBeenCalledWith('compare_included_My_Big_Set_vs_Other_Set.csv', 'csv')
   })

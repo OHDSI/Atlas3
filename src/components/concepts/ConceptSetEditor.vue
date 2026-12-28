@@ -26,13 +26,14 @@
               <span class="text-eyebrow">{{ eyebrowText }}</span>
               <span class="cs-editor__accent-rule" />
             </div>
-            <v-form
+            <AtlasForm
               v-model="formValid"
               @submit.prevent
             >
-              <input
+              <AtlasInlineField
+                kind="heading"
+                solid
                 :value="form.name"
-                type="text"
                 class="cs-editor__title-input"
                 :placeholder="
                   t('cs.manager.untitledPlaceholder').value
@@ -40,14 +41,14 @@
                 :disabled="loading || isPreviewing"
                 :aria-label="t('columns.name').value"
                 @input="onTitleInput"
-              >
+              />
               <p
                 v-if="nameError"
                 class="cs-editor__title-error"
               >
                 {{ nameError }}
               </p>
-            </v-form>
+            </AtlasForm>
             <AssetAuthorship
               v-if="authorship"
               v-bind="authorship"
@@ -100,7 +101,7 @@
 
             <AtlasTooltip
               v-if="!embedded && isEditMode && props.conceptSet?.id"
-              :text="t('cohortDefinitions.cohortDefinitionManager.tabs.versions').value"
+              :text="versionHistoryLabel"
               location="bottom"
             >
               <template #activator="{ props: tooltipProps }">
@@ -114,9 +115,10 @@
                 >
                   <AtlasIconButton
                     icon="mdi-history"
-                    v-bind="{ ariaLabel: 'Version history' }"
+                    v-bind="{ ariaLabel: versionHistoryLabel }"
                     variant="text"
                     size="sm"
+                    data-testid="cs-editor-versions-btn"
                     @click="showVersionsDialog = true"
                   />
                 </AtlasBadge>
@@ -216,9 +218,9 @@
               {{ t('common.close') }}
             </AtlasButton>
 
-            <DisabledReasonTooltip :reason="isPreviewing ? '' : saveDisabledReason">
+            <DisabledReasonTooltip :reason="isPreviewing && canWrite ? '' : saveDisabledReason">
               <AtlasButton
-                :disabled="isPreviewing ? loading : !formValid || loading || !canSubmit"
+                :disabled="loading || (isPreviewing ? !canWrite : !formValid || !canSubmit)"
                 :loading="loading"
                 data-testid="cs-editor-primary-btn"
                 @click="embedded ? onApply() : isPreviewing ? requestSavePreviewAsCurrent() : onSave()"
@@ -289,9 +291,11 @@
                 />
                 {{ t('cs.manager.tabs.sourceCodes') }}
                 <AtlasChip
+                  v-if="store.sourceCodeLoading || store.sourceCodesResolved"
                   size="sm"
                   tone="primary"
                   class="cs-editor__tab-count"
+                  data-testid="cs-editor-source-codes-count"
                 >
                   {{ store.sourceCodeLoading ? '…' : store.sourceCodeItems.length }}
                 </AtlasChip>
@@ -460,11 +464,11 @@
   <!-- Confirmation dialogs — v-dialogs join the overlay stack, so they
        render above the side sheet regardless of where they're declared. -->
   <AtlasDialog
-    v-model="showCloseConfirm"
+    v-model="showDiscardConfirm"
     :eyebrow="t('common.confirm').value"
     :title="t('common.unsavedChanges').value"
     max-width="440"
-    @close="showCloseConfirm = false"
+    @close="cancelDiscard"
   >
     {{
       t('common.unsavedChangesMessage').value
@@ -472,13 +476,14 @@
     <template #actions>
       <AtlasButton
         variant="ghost"
-        @click="showCloseConfirm = false"
+        @click="cancelDiscard"
       >
         {{ t('common.cancel').value }}
       </AtlasButton>
       <AtlasButton
         variant="danger"
-        @click="confirmClose"
+        data-testid="cs-editor-discard-changes"
+        @click="confirmDiscard"
       >
         {{ t('common.discard').value }}
       </AtlasButton>
@@ -502,6 +507,7 @@
       </AtlasButton>
       <AtlasButton
         :loading="loading"
+        :disabled="!canWrite || loading"
         @click="onSavePreviewAsCurrent"
       >
         {{ t('common.save').value }}
@@ -876,8 +882,9 @@ import { logger } from '@/utils/logger'
 import { assignedTags } from '@/utils/asset-tags'
 import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
 import AssetAuthorship from '@/components/shared/AssetAuthorship.vue'
-import { ref, computed, inject, watch, toRef } from 'vue'
+import { ref, computed, getCurrentScope, inject, watch, toRef } from 'vue'
 import { useI18n } from '@/composables/useI18n'
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { useConceptTablePreferencesStore } from '@/stores/concept-table-preferences'
 import { useNotifications } from '@/stores/notifications'
@@ -887,6 +894,7 @@ import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { isConceptMissing, type ConceptSet, type ConceptSetListItem, type Concept, type ConceptSetItem, type ConceptAddFlags } from '@/models/concept-set.types'
 import type { VersionsConfig, VersionsTableItem, User } from '@/components/versions/types'
+import { entityAuthor } from '@/utils/user-display'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
 import type { Tag } from '@/models/cohort.types'
 import ConceptSearchEmbed from './ConceptSearchEmbed.vue'
@@ -901,12 +909,12 @@ import ConceptSetOptimizeDialog from './ConceptSetOptimizeDialog.vue'
 import ConceptDetailContent from './detail/ConceptDetailContent.vue'
 import ConceptAddOptions from './ConceptAddOptions.vue'
 import SourceCodeStandardMappings from './SourceCodeStandardMappings.vue'
-import { AtlasAlert, AtlasButton, AtlasBadge, AtlasChip, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSideSheet, AtlasTab, AtlasTabs, AtlasTextField, AtlasTooltip } from '@/components/ui'
+import { AtlasForm, AtlasInlineField, AtlasAlert, AtlasButton, AtlasBadge, AtlasChip, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSideSheet, AtlasTab, AtlasTabs, AtlasTextField, AtlasTooltip } from '@/components/ui'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import { getVersions as getConceptSetVersions } from '@/services/concept-set-versions.service'
 import { getConceptsByIds, getConceptsBySourceCodes, getStandardConceptMappings } from '@/services/concept-search.service'
 import { useWebAPIStore } from '@/stores/webapi'
-import { getSourceKey as getDefaultSourceKey } from '@/config/webapi'
+import { conceptVocabularyKey } from '@/utils/concept-vocabulary'
 import {
   parsePastedIds,
   parsePastedSourceCodes,
@@ -984,6 +992,15 @@ const notify = useNotifications()
 const formValid = ref(false)
 const loading = ref(false)
 const hasUnsavedChanges = ref(false)
+const editorScope = getCurrentScope()
+const editorClosed = () => editorScope?.active === false
+let editRevision = 0
+
+function markEdited() {
+  editRevision++
+  hasUnsavedChanges.value = true
+}
+
 const activeTab = ref<string>('selected') // Tab state for concept building - default to selected
 
 // Inline concept detail view state. When set, the editor body swaps from the
@@ -1034,10 +1051,28 @@ const form = ref<FormData>({
 // Version management state
 const showVersionsDialog = ref(false)
 const versionCount = ref(0)
+const versionHistoryLabel = computed(() => {
+  if (versionCount.value === 0) return t('cs.manager.versionHistoryNone').value
+  if (versionCount.value === 1) return t('cs.manager.versionHistoryOne').value
+  return t('cs.manager.versionHistoryMany', { count: versionCount.value }).value
+})
 
 // Confirmation dialog state — replaces native window.confirm calls
 // so close + delete confirmations match the rest of the app.
 const showCloseConfirm = ref(false)
+
+// Only the full-page editor owns the route. As a drawer inside another editor
+// (cohort, incidence rate, characterization), that editor guards the leave.
+const leaveGuard = useUnsavedChangesGuard(
+  () => isPagePresentation.value && hasUnsavedChanges.value,
+  { onDiscard: () => store.closeEditor() }
+)
+const showDiscardConfirm = computed({
+  get: () => showCloseConfirm.value || leaveGuard.showDialog.value,
+  set: (value: boolean) => {
+    if (!value) cancelDiscard()
+  },
+})
 const showSavePreviewConfirm = ref(false)
 
 // Tag selection dialog state.
@@ -1128,11 +1163,7 @@ const expressionFilename = computed(() => {
 const injectedSourceKey = inject<{ value: string }>('sourceKey', { value: '' })
 
 const sourceKey = computed<string>(
-  () =>
-    injectedSourceKey.value ||
-    webapiStore.getValidVocabularySource() ||
-    getDefaultSourceKey() ||
-    '',
+  () => injectedSourceKey.value || conceptVocabularyKey(webapiStore),
 )
 
 const showOptimizeDialog = ref(false)
@@ -1256,7 +1287,8 @@ const versionsConfig = computed<VersionsConfig>(() => {
 
 // Get current version row for versions table
 function getCurrentVersionRow(): VersionsTableItem {
-  const conceptSet = props.conceptSet
+  const conceptSet =
+    store.previewVersion && store.latestSavedSet ? store.latestSavedSet : props.conceptSet
   if (!conceptSet) {
     return {
       version: 0,
@@ -1272,9 +1304,7 @@ function getCurrentVersionRow(): VersionsTableItem {
     }
   }
 
-  // ConceptSet has createdBy/modifiedBy as strings (username), not User objects
-  const username = conceptSet.modifiedBy || conceptSet.createdBy || 'Unknown'
-  const createdBy: User = { id: 0, name: username }
+  const createdBy: User = entityAuthor(conceptSet)
 
   // Handle createdDate/modifiedDate which can be string or number
   const dateValue = conceptSet.modifiedDate || conceptSet.createdDate
@@ -1375,7 +1405,9 @@ watch(
 // ============================================================================
 
 async function onSave() {
-  if (!formValid.value) return
+  if (loading.value || !formValid.value || !canSubmit.value) return
+  const submittedRevision = editRevision
+  const original = store.currentSet
 
   loading.value = true
 
@@ -1389,7 +1421,8 @@ async function onSave() {
     const tagsBeforeSave = [...loadedTags.value]
     const tagsToPersist = [...selectedTags.value]
 
-    if (isEditMode.value && props.conceptSet?.id) {
+    const updating = isEditMode.value && !!props.conceptSet?.id
+    if (updating) {
       result = await store.update({
         ...props.conceptSet,
         name: form.value.name,
@@ -1402,22 +1435,44 @@ async function onSave() {
       })
     }
 
+    if (editorClosed() || (!result && original !== store.currentSet)) return
     if (result) {
       const savedId = result?.id
       if (savedId !== undefined && savedId !== null) {
+        const savedEditor = store.currentSet
         const tagResult = await store.syncTags(savedId, tagsBeforeSave, tagsToPersist)
+        if (editorClosed() || savedEditor !== store.currentSet) return
+        selectedTags.value = [...tagsToPersist]
         if (!tagResult.success) {
+          // Some assignments may have succeeded. Retry against the confirmed
+          // subset while keeping the user's requested tags in the editor.
+          loadedTags.value = assignedTags(store.currentSet?.tags)
+          hasUnsavedChanges.value = true
           notify.danger(tv('conceptSets.tagUpdateFailed'), {
             message: tagResult.error,
           })
+          return
         }
         loadedTags.value = [...tagsToPersist]
+      }
+      // The parent reloads or closes on save. Keep newer edits in place
+      // even if the persisted-set watcher reset the dirty flag meanwhile.
+      if (editRevision !== submittedRevision) {
+        hasUnsavedChanges.value = true
+        return
       }
       hasUnsavedChanges.value = false
       emit('save', result)
       if (!isPagePresentation.value) {
         emit('update:modelValue', false)
       }
+    } else {
+      const partiallyCreated = !updating && original?.id != null
+      if (partiallyCreated) hasUnsavedChanges.value = true
+      notify.danger(
+        tv(updating || partiallyCreated ? 'conceptSets.updateFailed' : 'conceptSets.createFailed'),
+        { message: store.error ?? undefined }
+      )
     }
   } finally {
     loading.value = false
@@ -1425,10 +1480,12 @@ async function onSave() {
 }
 
 function requestSavePreviewAsCurrent() {
+  if (!canWrite.value) return
   showSavePreviewConfirm.value = true
 }
 
 async function onSavePreviewAsCurrent() {
+  if (loading.value || !canWrite.value || !isPreviewing.value) return
   loading.value = true
   try {
     const saved = await store.savePreviewAsCurrent()
@@ -1456,7 +1513,7 @@ function onApply() {
 function onTitleInput(event: Event) {
   const target = event.target as HTMLInputElement
   form.value.name = target.value
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onClose() {
@@ -1476,6 +1533,19 @@ function onDrawerModelValueChange(value: boolean) {
   }
 
   onClose()
+}
+
+function cancelDiscard() {
+  showCloseConfirm.value = false
+  leaveGuard.cancelLeave()
+}
+
+function confirmDiscard() {
+  if (leaveGuard.showDialog.value) {
+    void leaveGuard.confirmLeave()
+    return
+  }
+  confirmClose()
 }
 
 function confirmClose() {
@@ -1503,7 +1573,7 @@ function onAddConcept(concept: Concept, flags?: ConceptAddFlags) {
   if (isPreviewing.value) return
   const wasEmpty = (store.currentSet?.items.length ?? 0) === 0
   store.addConceptToSet(concept, flags)
-  hasUnsavedChanges.value = true
+  markEdited()
   showResultAfterFirstAdd(wasEmpty)
 }
 
@@ -1513,7 +1583,7 @@ function onAddConcepts(concepts: Concept[], flags?: ConceptAddFlags) {
   for (const concept of concepts) {
     store.addConceptToSet(concept, flags)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   showResultAfterFirstAdd(wasEmpty)
 }
 
@@ -1534,7 +1604,7 @@ function onAddFromResolved(concepts: Concept[], flags?: ConceptAddFlags) {
 function onRemoveConcept(concept: Concept) {
   if (isPreviewing.value) return
   store.removeConceptFromSet(concept.conceptId)
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 // These address one row rather than a concept id: the same concept can hold
@@ -1543,29 +1613,29 @@ function onRemoveConcept(concept: Concept) {
 function onRemoveFromSet(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.removeConceptItem(item)
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleDescendants(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'includeDescendants')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleMapped(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'includeMapped')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onToggleExclude(item: ConceptSetItem) {
   if (isPreviewing.value) return
   store.toggleConceptItemFlag(item, 'isExcluded')
-  hasUnsavedChanges.value = true
+  markEdited()
 }
 
 function onRecommendedConceptsAdded(count: number) {
-  hasUnsavedChanges.value = true
+  markEdited()
   // Same rule as onAddConcept: only jump to Selected when this batch is
   // what populated a previously-empty set, not on every recommend-add (#210).
   if (count > 0 && store.currentSet?.items.length === count) {
@@ -1597,7 +1667,7 @@ function applyExpressionJson(items: ConceptSetItem[]) {
   if (isPreviewing.value || !store.currentSet) return
 
   store.currentSet.items = items.map(item => ({ ...item }))
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   showExpressionJsonDialog.value = false
 }
@@ -1612,7 +1682,7 @@ function applyConceptsToSet(concepts: Concept[], flags?: ConceptAddFlags) {
   for (const concept of concepts) {
     store.addConceptToSet(concept, flags)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
 }
 
@@ -1644,6 +1714,7 @@ async function resolvePastedIds() {
     // endpoint rather than N individual GETs. The endpoint only returns rows
     // for IDs it can resolve, so anything missing from the response is
     // reported as unresolved.
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
     const concepts = await getConceptsByIds(sourceKey.value, ids)
     const found = new Set(concepts.map(c => c.conceptId))
     pasteResolved.value = concepts
@@ -1711,6 +1782,7 @@ async function loadSourceCodeMappings(concepts: Concept[]) {
   const request = sourceCodeMappingsRequest
   sourceCodeMappingsLoading.value = true
   try {
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
     const mappings = await getStandardConceptMappings(
       sourceKey.value,
       concepts.map(concept => concept.conceptId)
@@ -1738,6 +1810,7 @@ async function resolvePastedSourceCodes() {
 
   sourceCodeResolving.value = true
   try {
+    if (!sourceKey.value) throw new Error(tv('conceptSets.noVocabularySource'))
     const concepts = await getConceptsBySourceCodes(sourceKey.value, codes)
     // The vocabulary stores a canonical code that can differ from the typed one
     // only in case/whitespace (matching is commonly case-insensitive), so compare
@@ -1816,7 +1889,7 @@ function applyJsonItems(mode: 'append' | 'overwrite') {
     )
     store.currentSet.items.push(...additions)
   }
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   closeJsonDialog()
 }
@@ -1832,7 +1905,7 @@ function sameConceptSetItem(a: ConceptSetItem, b: ConceptSetItem) {
 
 function onOptimizeOverwrite(items: ConceptSetItem[]) {
   store.applyProposal({ items })
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   showOptimizeDialog.value = false
 }
@@ -1918,7 +1991,7 @@ function applyRepositoryImport(mode: 'append' | 'overwrite') {
     })
   }
 
-  hasUnsavedChanges.value = true
+  markEdited()
   activeTab.value = 'selected'
   cancelRepositoryImport()
 }
@@ -2002,39 +2075,6 @@ function applyRepositoryImport(mode: 'append' | 'overwrite') {
   height: 2px;
   background-color: rgb(var(--v-theme-orange));
   border-radius: 2px;
-}
-
-/* Inline-edit title: looks like an h2 but is editable. Border lights
- * up on hover/focus so the affordance is discoverable without
- * shouting. */
-.cs-editor__title-input {
-  width: 100%;
-  font-size: 22px;
-  font-weight: 500;
-  line-height: 1.3;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  padding: 2px 0 4px;
-  transition: border-color 120ms ease;
-}
-.cs-editor__title-input::placeholder {
-  color: rgb(var(--v-theme-on-surface-variant));
-  opacity: 0.7;
-  font-weight: 400;
-}
-.cs-editor__title-input:hover {
-  border-bottom-color: var(--atlas-color-outline);
-}
-.cs-editor__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-primary));
-}
-.cs-editor__title-input:disabled {
-  color: rgb(var(--v-theme-on-surface-variant));
-  cursor: not-allowed;
 }
 
 .cs-editor__authorship {

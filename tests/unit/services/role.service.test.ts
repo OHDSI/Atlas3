@@ -3,6 +3,7 @@
  * T088: Test role CRUD operations, permission/user assignments, export/import
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { logger } from '@/utils/logger'
 import * as roleService from '@/services/role.service'
 import type { Role, RoleCreate, RoleUpdate, Permission, User } from '@/models/role.types'
 
@@ -26,7 +27,6 @@ describe('role.service', () => {
   const mockRole: Role = {
     id: 1,
     name: 'Admin',
-    description: 'Administrator role',
     createdDate: '2024-01-01T10:00:00Z',
     modifiedDate: '2024-01-01T10:00:00Z',
   }
@@ -36,7 +36,6 @@ describe('role.service', () => {
     {
       id: 2,
       name: 'User',
-      description: 'Regular user role',
       createdDate: '2024-01-02T10:00:00Z',
       modifiedDate: '2024-01-02T10:00:00Z',
     },
@@ -163,13 +162,11 @@ describe('role.service', () => {
     it('should create role successfully', async () => {
       const createPayload: RoleCreate = {
         name: 'Editor',
-        description: 'Editor role',
       }
 
       const createdRole: Role = {
         id: 3,
         name: 'Editor',
-        description: 'Editor role',
         createdDate: '2024-01-03T10:00:00Z',
         modifiedDate: '2024-01-03T10:00:00Z',
       }
@@ -189,7 +186,6 @@ describe('role.service', () => {
     it('should handle validation error', async () => {
       const createPayload: RoleCreate = {
         name: 'Editor',
-        description: 'Editor role',
       }
 
       vi.mocked(httpPost).mockResolvedValue({ invalid: 'data' })
@@ -206,7 +202,6 @@ describe('role.service', () => {
     it('should handle creation error', async () => {
       const createPayload: RoleCreate = {
         name: 'Editor',
-        description: 'Editor role',
       }
 
       vi.mocked(httpPost).mockRejectedValue(new Error('Duplicate role name'))
@@ -225,13 +220,11 @@ describe('role.service', () => {
     it('should update role successfully', async () => {
       const updatePayload: RoleUpdate = {
         name: 'Admin Updated',
-        description: 'Updated description',
       }
 
       const updatedRole: Role = {
         ...mockRole,
         name: 'Admin Updated',
-        description: 'Updated description',
       }
 
       vi.mocked(httpPut).mockResolvedValue(updatedRole)
@@ -518,7 +511,6 @@ describe('role.service', () => {
       const createdRole: Role = {
         id: 10,
         name: 'Imported Role',
-        description: 'Imported description',
         createdDate: '2024-01-10T10:00:00Z',
         modifiedDate: '2024-01-10T10:00:00Z',
       }
@@ -537,7 +529,51 @@ describe('role.service', () => {
         expect.fail(`expected success but got error: ${result.error.message}`)
       }
       expect(httpPost).toHaveBeenCalledTimes(1)
+      // WebAPI stores no role description, so a description in the file is not sent
+      expect(httpPost).toHaveBeenCalledWith('/role/', { name: 'Imported Role' })
       expect(httpPut).toHaveBeenCalledTimes(3)
+    })
+
+    it('rolls back the role and stops assigning users after a permission failure', async () => {
+      vi.mocked(httpPost).mockResolvedValueOnce(mockRole)
+      vi.mocked(httpPut).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
+      vi.mocked(httpDelete).mockResolvedValueOnce(undefined)
+
+      const result = await roleService.importRole(JSON.stringify({
+        role: { name: mockRole.name, permissions: [{ id: 7 }, { id: 8 }], users: [{ id: 9 }] },
+      }))
+
+      expect(httpPut).toHaveBeenCalledTimes(2)
+      expect(httpPut).toHaveBeenLastCalledWith('/role/1/permissions/8')
+      expect(httpDelete).toHaveBeenCalledWith('/role/1')
+      expect(result).toMatchObject({
+        success: false,
+        error: { message: expect.stringMatching(/Failed to assign permission 8: .*removed .*1 permission.*0 user/) },
+      })
+      expect(logger.error).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('Role import failed'),
+        expect.objectContaining({ operation: 'IMPORT', rolledBack: true, permissionsAssigned: 1, usersAssigned: 0 }))
+    })
+
+    it('identifies the partially configured role when user assignment and rollback fail', async () => {
+      vi.mocked(httpPost).mockResolvedValueOnce(mockRole)
+      vi.mocked(httpPut)
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('user missing'))
+      vi.mocked(httpDelete).mockRejectedValueOnce(new Error('cannot remove role'))
+
+      const result = await roleService.importRole(JSON.stringify({
+        role: { name: mockRole.name, permissions: [{ id: 7 }], users: [{ id: 8 }, { id: 9 }] },
+      }))
+
+      expect(httpPut).toHaveBeenLastCalledWith('/role/1/users/9')
+      expect(httpDelete).toHaveBeenCalledWith('/role/1')
+      expect(result).toMatchObject({
+        success: false,
+        error: { message: expect.stringMatching(/Failed to assign user 9: .*Admin.*ID: 1.*half-configured/) },
+      })
+      expect(logger.error).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('Role import failed'),
+        expect.objectContaining({ roleId: 1, rolledBack: false, permissionsAssigned: 1, usersAssigned: 1 }))
     })
 
     it('should handle invalid JSON', async () => {
@@ -610,7 +646,7 @@ describe('role.service', () => {
 
     it('createRole stringifies a non-Error rejection', async () => {
       vi.mocked(httpPost).mockRejectedValue('failure')
-      const result = await roleService.createRole({ name: 'X', description: '' })
+      const result = await roleService.createRole({ name: 'X' })
       if (!result.success) {
         expect(result.error.message).toBe('failure')
       } else {
@@ -777,7 +813,6 @@ describe('role.service', () => {
       const createdRole: Role = {
         id: 99,
         name: 'Skip Role',
-        description: 'Test',
         createdDate: '2024-01-01T00:00:00Z',
         modifiedDate: '2024-01-01T00:00:00Z',
       }
@@ -801,7 +836,6 @@ describe('role.service', () => {
       const createdRole: Role = {
         id: 100,
         name: 'Plain Role',
-        description: 'Just metadata',
         createdDate: '2024-01-01T00:00:00Z',
         modifiedDate: '2024-01-01T00:00:00Z',
       }
@@ -824,7 +858,6 @@ describe('role.service', () => {
       const createdRole: Role = {
         id: 101,
         name: 'Bad Types Role',
-        description: undefined,
         createdDate: '2024-01-01T00:00:00Z',
         modifiedDate: '2024-01-01T00:00:00Z',
       }

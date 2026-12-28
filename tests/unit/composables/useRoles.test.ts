@@ -19,14 +19,12 @@ describe('useRoles', () => {
     {
       id: 1,
       name: 'Admin',
-      description: 'Administrator role',
       createdDate: '2024-01-01T10:00:00Z',
       modifiedDate: '2024-01-01T10:00:00Z',
     },
     {
       id: 2,
       name: 'User',
-      description: 'Regular user role',
       createdDate: '2024-01-02T10:00:00Z',
       modifiedDate: '2024-01-02T10:00:00Z',
     },
@@ -111,6 +109,22 @@ describe('useRoles', () => {
       const { rolesError } = useRoles()
 
       expect(rolesError.value).toBe('Error message')
+    })
+
+    it('clears each error in the store when it is dismissed', () => {
+      const store = useRolesStore()
+      store.rolesError = 'r-err'
+      store.permissionsError = 'p-err'
+      store.usersError = 'u-err'
+
+      const { rolesError, permissionsError, usersError } = useRoles()
+      rolesError.value = null
+      permissionsError.value = null
+      usersError.value = null
+
+      expect(store.rolesError).toBeNull()
+      expect(store.permissionsError).toBeNull()
+      expect(store.usersError).toBeNull()
     })
 
     it('should expose helper computed properties', () => {

@@ -129,6 +129,25 @@ describe('CharacterizationWorkbench', () => {
     expect(empty.props('variant')).toBe('no-id')
   })
 
+  it('shows a validation warning beside the design toggle while the design has errors', async () => {
+    const router = makeRouter()
+    const w = mount(CharacterizationWorkbench, {
+      global: { plugins: [router, vuetify], stubs },
+      props: { modelValue: baseDraft(), characterizationId: null,
+               availableCohorts: [], availableFeatureAnalyses: [] },
+    })
+    const toggle = w.find('[data-testid="char-validation-messages-toggle"]')
+    expect(toggle.exists()).toBe(true)
+
+    await toggle.trigger('click')
+    expect(w.emitted('show-validation')).toHaveLength(1)
+
+    await w.setProps({
+      modelValue: { ...baseDraft(), featureAnalyses: [{ id: 3, name: 'FA' }] },
+    })
+    expect(w.find('[data-testid="char-validation-messages-toggle"]').exists()).toBe(false)
+  })
+
   it('switches to per-analysis view on toolbar mode change', async () => {
     const router = makeRouter()
     await router.push('/characterizations/5')
@@ -493,6 +512,8 @@ describe('CharacterizationWorkbench', () => {
     await w.findComponent({ name: 'CharacterizationDesignRail' }).vm.$emit('update:modelValue', baseDraft())
 
     const filtersPanel = w.findComponent({ name: 'ResultsFilterPanel' })
+    await filtersPanel.vm.$emit('update:search', 'Cov A')
+    expect(filtersPanel.props('search')).toBe('Cov A')
     await filtersPanel.vm.$emit('update:selected-analysis-ids', [1])
     await filtersPanel.vm.$emit('update:selected-domains', ['D1'])
     await filtersPanel.vm.$emit('update:selected-cohort-ids', [1])
@@ -515,7 +536,11 @@ describe('CharacterizationWorkbench', () => {
     })
 
     await w.findComponent({ name: 'DataSourceRunTable' }).vm.$emit('show-history', 'CCAE')
-    expect(w.findComponent({ name: 'PreviousRunsDialog' }).props('modelValue')).toBe(true)
+    const history = w.getComponent({ name: 'PreviousRunsDialog' })
+    expect(history.props('modelValue')).toBe(true)
+    history.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(history.props('modelValue')).toBe(false)
     expect(w.findComponent({ name: 'CharacterizationTable1View' }).exists()).toBe(true)
   })
 

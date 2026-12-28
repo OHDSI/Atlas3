@@ -15,7 +15,8 @@
         <div class="date-offset-end-strategy__field-label">
           {{ tv('components.endStrategy.dateOffset.dateField') }}
         </div>
-        <v-btn-toggle
+        <AtlasButtonToggle
+          chrome="tonal"
           class="date-offset-end-strategy__toggle"
           :model-value="dateField"
           mandatory
@@ -38,7 +39,7 @@
           >
             {{ tv('options.endDate') }}
           </AtlasButton>
-        </v-btn-toggle>
+        </AtlasButtonToggle>
       </div>
 
       <AtlasTextField
@@ -57,7 +58,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasButton, AtlasIcon, AtlasTextField } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton, AtlasIcon, AtlasTextField } from '@/components/ui'
 import type { DateOffsetStrategy } from '@/models/circe-types'
 import { useI18n } from '@/composables/useI18n'
 
@@ -125,41 +126,5 @@ const offset = computed<number>({
 
 .date-offset-end-strategy__offset {
   max-width: 160px;
-}
-
-.date-offset-end-strategy__toggle :deep(.v-btn-toggle) {
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.date-offset-end-strategy__toggle :deep(.v-btn-toggle > .v-btn) {
-  border-radius: 0 !important;
-  min-width: 0;
-  padding: 0 12px;
-  height: 26px !important;
-  background: transparent !important;
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-.date-offset-end-strategy__toggle :deep(.v-btn-toggle > .v-btn:first-child) {
-  border-top-left-radius: 999px !important;
-  border-bottom-left-radius: 999px !important;
-}
-
-.date-offset-end-strategy__toggle :deep(.v-btn-toggle > .v-btn:last-child) {
-  border-top-right-radius: 999px !important;
-  border-bottom-right-radius: 999px !important;
-}
-
-.date-offset-end-strategy__toggle :deep(.v-btn-toggle .v-btn:hover:not(.v-btn--active)) {
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.date-offset-end-strategy__toggle :deep(.v-btn-toggle .v-btn--active) {
-  background: rgb(var(--v-theme-surface)) !important;
-  color: rgb(var(--v-theme-primary)) !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
 }
 </style>

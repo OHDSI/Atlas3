@@ -234,6 +234,38 @@ describe('CohortToolbarStatus', () => {
     })
   })
 
+  describe('Header buttons', () => {
+    it('renders each action as a named button', () => {
+      const wrapper = mountComponent({ cohortId: 99, totalConceptSets: 1 })
+
+      const expected: Record<string, string> = {
+        'concept-sets-icon': 'cohortDefinitions.cohortDefinitionManager.tabs.conceptSets',
+        'versions-icon': 'cohortDefinitions.cohortDefinitionManager.tabs.versions',
+        'tags-icon': 'configuration.buttons.tagManagement',
+        'validation-icon': 'cc.viewEdit.tabs.messages',
+      }
+      for (const [testId, label] of Object.entries(expected)) {
+        const button = wrapper.get(`[data-testid="${testId}"]`)
+        expect(button.element.tagName).toBe('BUTTON')
+        expect(button.attributes('aria-label')).toBe(label)
+      }
+    })
+
+    it('disables versions and tags until the cohort is saved', () => {
+      const wrapper = mountComponent({ cohortId: null })
+
+      expect(wrapper.get('[data-testid="versions-icon"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-testid="tags-icon"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('disables versions and tags while previewing a version', () => {
+      const wrapper = mountComponent({ cohortId: 99, isPreviewingVersion: true })
+
+      expect(wrapper.get('[data-testid="versions-icon"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-testid="tags-icon"]').attributes('disabled')).toBeDefined()
+    })
+  })
+
   describe('Tags Action', () => {
     it('does not emit show-tags until the cohort has been saved', async () => {
       const wrapper = mountComponent({ cohortId: null })

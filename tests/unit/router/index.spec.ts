@@ -54,6 +54,11 @@ vi.mock('@/utils/logger', () => ({
   },
 }))
 
+vi.mock('@/utils/stale-chunk-reload', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/stale-chunk-reload')>()),
+  reloadForStaleChunk: vi.fn(() => true),
+}))
+
 vi.mock('@/services/auth/authService', () => ({
   authService: {
     fetchUserInfo: vi.fn(),
@@ -67,6 +72,7 @@ import { useUIStore } from '@/stores/ui'
 import { generatePluginRoutes } from '@/plugins/navigation/PluginRoutes.ts'
 import { logger } from '@/utils/logger'
 import { authService } from '@/services/auth/authService'
+import { reloadForStaleChunk } from '@/utils/stale-chunk-reload'
 
 vi.mock('@/composables/useI18n', async () => (await import('../../helpers/i18n-mock')).mockUseI18n)
 
@@ -140,6 +146,19 @@ describe('Vue Router', () => {
       await router.push('/cohorts')
       await router.isReady()
       expect(document.title.endsWith(' | ATLAS')).toBe(true)
+    })
+
+    it('keeps the current title when a guard cancels the navigation', async () => {
+      await router.push('/cohorts')
+      const before = document.title
+      const removeGuard = router.beforeEach(() => false)
+      try {
+        await router.push('/conceptsets')
+      } finally {
+        removeGuard()
+      }
+      expect(router.currentRoute.value.path).toBe('/cohorts')
+      expect(document.title).toBe(before)
     })
 
     it('should attach a titleKey to the home route meta', () => {
@@ -673,6 +692,51 @@ describe('Vue Router', () => {
     })
   })
 
+  describe('Stale chunk recovery', () => {
+    function addRouteFailingWith(path: string, error: Error) {
+      router.addRoute({ path, component: () => Promise.reject(error) })
+    }
+
+    it('reloads at the requested route when its chunk is gone', async () => {
+      mockAuthConfig.userAuthenticationEnabled = false
+      addRouteFailingWith(
+        '/stale-chunk-a',
+        new TypeError('Failed to fetch dynamically imported module: https://host/assets/X-abc.js')
+      )
+
+      await router.push('/stale-chunk-a').catch(() => undefined)
+
+      expect(reloadForStaleChunk).toHaveBeenCalledWith(expect.stringContaining('#/stale-chunk-a'))
+      expect(logger.error).not.toHaveBeenCalledWith('Router', expect.any(String), expect.anything())
+      mockAuthConfig.userAuthenticationEnabled = true
+    })
+
+    it('logs instead of reloading again when a reload just happened', async () => {
+      mockAuthConfig.userAuthenticationEnabled = false
+      vi.mocked(reloadForStaleChunk).mockReturnValueOnce(false)
+      addRouteFailingWith('/stale-chunk-b', new TypeError('Importing a module script failed.'))
+
+      await router.push('/stale-chunk-b').catch(() => undefined)
+
+      expect(logger.error).toHaveBeenCalledWith(
+        'Router',
+        'Could not load the page code, even after reloading',
+        expect.any(TypeError)
+      )
+      mockAuthConfig.userAuthenticationEnabled = true
+    })
+
+    it('leaves other navigation errors alone', async () => {
+      mockAuthConfig.userAuthenticationEnabled = false
+      addRouteFailingWith('/stale-chunk-c', new Error('boom'))
+
+      await router.push('/stale-chunk-c').catch(() => undefined)
+
+      expect(reloadForStaleChunk).not.toHaveBeenCalled()
+      mockAuthConfig.userAuthenticationEnabled = true
+    })
+  })
+
   describe('Navigation Guard Order', () => {
     it('should execute OAuth callback handler before auth guard', async () => {
       localStorage.setItem('bearerToken', 'test-token')
@@ -705,7 +769,7 @@ describe('Vue Router', () => {
 // with its own `router.push('/')`. Each test here resets the module registry
 // and re-imports a fresh router (and the mocked deps it pulls in) so the
 // latch starts unset.
-describe('Deeplink guard (?route= handling)', () => {
+describe('Initial navigation and deep links', () => {
   let mockAuthStore: any
   let mockUIStore: any
 
@@ -730,6 +794,11 @@ describe('Deeplink guard (?route= handling)', () => {
 
     localStorage.clear()
     sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    localStorage.removeItem('bearerToken')
+    sessionStorage.removeItem('oauth_redirect_destination')
   })
 
   async function loadFreshRouter() {
@@ -779,5 +848,58 @@ describe('Deeplink guard (?route= handling)', () => {
     await freshRouter.isReady()
 
     expect(freshRouter.currentRoute.value.path).toBe('/cohorts')
+  })
+
+  it('prioritizes a cohort link over a route only on first navigation', async () => {
+    const { router } = await loadFreshRouter()
+    await router.push('/?cohortId=42&route=/cohorts')
+    expect(router.currentRoute.value.path).toBe('/cohorts/42')
+    await router.push('/cohorts?cohortId=7')
+    expect(router.currentRoute.value.path).toBe('/cohorts')
+  })
+
+  it('restores the saved destination instead of processing callback query parameters as links', async () => {
+    const { router } = await loadFreshRouter()
+    localStorage.setItem('bearerToken', 'callback-token')
+    sessionStorage.setItem('oauth_redirect_destination', '/cohorts')
+    await router.push('/openid/callback?cohortId=99')
+    expect(mockAuthStore.setToken).toHaveBeenCalledWith('callback-token')
+    expect(router.currentRoute.value.path).toBe('/cohorts')
+    expect(sessionStorage.getItem('oauth_redirect_destination')).toBeNull()
+  })
+
+  it('respects a configured home route without replacing a direct link', async () => {
+    const { router } = await loadFreshRouter()
+    const { pluginConfigService } = await import('@/services/PluginConfigService')
+    const home = vi.spyOn(pluginConfigService, 'getLogoNavigateTo').mockReturnValue('/cohorts')
+    try {
+      await router.push('/?cohortId=17')
+      expect(router.currentRoute.value.path).toBe('/cohorts/17')
+      await router.push('/')
+      expect(router.currentRoute.value.path).toBe('/cohorts')
+    } finally {
+      home.mockRestore()
+    }
+  })
+
+  it('refreshes the page title on locale change and clears it for untitled pages', async () => {
+    const previousTitle = document.title
+    const { router } = await loadFreshRouter()
+    const i18n = await import('@/composables/useI18n')
+    const translation = vi.spyOn(i18n, 'useI18n').mockImplementationOnce(() => {
+      throw new Error('Locale store not installed yet')
+    })
+    try {
+      await router.push('/cohorts')
+      expect(document.title).toBe('route.cohorts.title | ATLAS')
+      window.dispatchEvent(new Event('locale-changed'))
+      expect(document.title).toBe('Cohorts | ATLAS')
+      router.addRoute({ path: '/untitled', component: { template: '<div />' } })
+      await router.push('/untitled')
+      expect(document.title).toBe('ATLAS')
+    } finally {
+      translation.mockRestore()
+      document.title = previousTitle
+    }
   })
 })

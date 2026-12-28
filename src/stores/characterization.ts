@@ -1,11 +1,8 @@
 /**
  * Characterization Store
  *
- * State management for Characterization CRUD operations. The list view is
- * the primary consumer right now; the version-preview / dirty-tracking
- * hooks (`previewVersion`, `isDirty`, `markDirty`, `markClean`) are
- * pre-wired here so the Phase 3B editor / versions tab can adopt them
- * without further store churn.
+ * State management for Characterization CRUD operations, version previews
+ * and executions.
  */
 import { defineStore } from 'pinia'
 import { getUserString, isDateInRange, matchesFieldsOrId, type DateRange } from '@/utils/list-filters'
@@ -23,6 +20,7 @@ import {
   generateCharacterization,
   cancelCharacterizationGeneration,
 } from '@/services/characterization.service'
+import { getVersion as getCharacterizationVersion } from '@/services/characterization-versions.service'
 import type {
   CharacterizationDefinition,
   CharacterizationExecution,
@@ -67,7 +65,6 @@ export const useCharacterizationStore = defineStore('characterization', () => {
     },
   })
 
-  // Future-proofing for Phase 3B (versions tab, auto-save).
   const previewVersion = ref<Version | null>(null)
   const isDirty = ref<boolean>(false)
 
@@ -144,6 +141,8 @@ export const useCharacterizationStore = defineStore('characterization', () => {
 
   const isEmpty = computed(() => characterizations.value.length === 0)
 
+  const isPreviewMode = computed(() => previewVersion.value !== null)
+
   // ============================================================================
   // Actions
   // ============================================================================
@@ -186,6 +185,7 @@ export const useCharacterizationStore = defineStore('characterization', () => {
   async function fetchOne(id: number) {
     loading.value = true
     error.value = null
+    previewVersion.value = null
 
     const result = await getCharacterization(id)
     if (result.success) {
@@ -285,6 +285,52 @@ export const useCharacterizationStore = defineStore('characterization', () => {
   }
 
   /**
+   * Load an earlier version of a characterization as the current design, read
+   * from the version history rather than the saved definition.
+   */
+  async function loadVersionPreview(id: number, versionNumber: number): Promise<boolean> {
+    loading.value = true
+    error.value = null
+
+    try {
+      const asset = await getCharacterizationVersion(id, versionNumber)
+      currentCharacterization.value = asset.entityDTO
+      previewVersion.value = asset.versionDTO
+      return true
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : String(err)
+      logger.error('CharacterizationStore', 'Load version preview error', err)
+      currentCharacterization.value = null
+      previewVersion.value = null
+      return false
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function clearPreviewVersion() {
+    previewVersion.value = null
+  }
+
+  /**
+   * Save the previewed version (or the editor's copy of it) over the current
+   * definition. WebAPI records the definition it replaces as a new version.
+   */
+  async function savePreviewAsCurrent(
+    def: CharacterizationDefinition | null = currentCharacterization.value
+  ): Promise<boolean> {
+    if (!previewVersion.value || !def?.id) {
+      logger.error('CharacterizationStore', 'Cannot save preview: not in preview mode')
+      return false
+    }
+
+    const saved = await update(def)
+    if (!saved) return false
+    previewVersion.value = null
+    return true
+  }
+
+  /**
    * Set filter term (debounced).
    */
   const setFilter = debounce((term: string) => {
@@ -324,6 +370,7 @@ export const useCharacterizationStore = defineStore('characterization', () => {
    */
   function clearCurrent() {
     currentCharacterization.value = null
+    previewVersion.value = null
     executions.value = []
     executionsError.value = null
   }
@@ -619,6 +666,7 @@ export const useCharacterizationStore = defineStore('characterization', () => {
     availableTags,
     activeFilterCount,
     isEmpty,
+    isPreviewMode,
 
     // Actions
     fetchAll,
@@ -627,6 +675,9 @@ export const useCharacterizationStore = defineStore('characterization', () => {
     update,
     remove,
     copy,
+    loadVersionPreview,
+    clearPreviewVersion,
+    savePreviewAsCurrent,
     setFilter,
     setFilters,
     toggleTagFilterSelection,

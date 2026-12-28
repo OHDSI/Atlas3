@@ -5,7 +5,7 @@ import type { Concept } from '@/models/concept-set.types'
 
 const getCounts = vi.fn()
 vi.mock('@/services/concept-search.service', () => ({
-  getConceptRecordCounts: (...args: unknown[]) => getCounts(...args),
+  fetchConceptRecordCounts: (...args: unknown[]) => getCounts(...args),
 }))
 vi.mock('@/config/webapi', () => ({ getSourceKey: () => '' }))
 // A reactive stand-in for the session's Results selection in the WebAPI store.
@@ -158,5 +158,85 @@ describe('useConceptRecordCounts', () => {
     await flushPromises()
 
     expect(conceptsWithCounts.value[0]!.descendantRecordCount).toBe(99)
+  })
+  describe('status', () => {
+    it('is idle when there are no concepts to count', async () => {
+      const { status } = useConceptRecordCounts(ref([]))
+      await flushPromises()
+
+      expect(status.value).toBe('idle')
+    })
+
+    it('reports noSource when there are concepts but no Results source', async () => {
+      selectedResults.value = null
+      const { status, loading } = useConceptRecordCounts(ref([concept(1)]))
+      await flushPromises()
+
+      expect(status.value).toBe('noSource')
+      expect(loading.value).toBe(false)
+    })
+
+    it('does not report noSource while the source list is still loading', async () => {
+      selectedResults.value = null
+      const store = webapiModule.useWebAPIStore() as unknown as { isLoadingSources?: boolean }
+      store.isLoadingSources = true
+      try {
+        const { status } = useConceptRecordCounts(ref([concept(1)]))
+        await flushPromises()
+        expect(status.value).toBe('idle')
+      } finally {
+        delete store.isLoadingSources
+      }
+    })
+
+    it('is loading while the request is in flight and loaded once it resolves', async () => {
+      let resolve!: (m: Map<number, ReturnType<typeof counts>>) => void
+      getCounts.mockReturnValueOnce(new Promise(r => (resolve = r)))
+      const { status, loading } = useConceptRecordCounts(ref([concept(1)]))
+      await flushPromises()
+
+      expect(status.value).toBe('loading')
+      expect(loading.value).toBe(true)
+
+      resolve(new Map([[1, counts(5)]]))
+      await flushPromises()
+
+      expect(status.value).toBe('loaded')
+      expect(loading.value).toBe(false)
+    })
+
+    it('reports an error with its message, and retry refetches and recovers', async () => {
+      getCounts
+        .mockRejectedValueOnce(new Error('Gateway Timeout'))
+        .mockResolvedValueOnce(new Map([[1, counts(42)]]))
+      const { status, errorMessage, retry, conceptsWithCounts } = useConceptRecordCounts(
+        ref([concept(1)])
+      )
+      await flushPromises()
+
+      expect(status.value).toBe('error')
+      expect(errorMessage.value).toBe('Gateway Timeout')
+      expect(conceptsWithCounts.value[0]!.descendantRecordCount).toBeUndefined()
+
+      retry()
+      await flushPromises()
+
+      expect(getCounts).toHaveBeenCalledTimes(2)
+      expect(getCounts).toHaveBeenLastCalledWith('RESULTS', [1])
+      expect(status.value).toBe('loaded')
+      expect(errorMessage.value).toBeNull()
+      expect(conceptsWithCounts.value[0]!.descendantRecordCount).toBe(42)
+    })
+
+    it('names the effective source by its display name, falling back to the key', async () => {
+      getCounts.mockResolvedValue(new Map())
+      const { effectiveSourceName, setSource } = useConceptRecordCounts(ref([concept(1)]))
+      await flushPromises()
+      expect(effectiveSourceName.value).toBe('RESULTS')
+
+      setSource('RES')
+      await flushPromises()
+      expect(effectiveSourceName.value).toBe('Results')
+    })
   })
 })

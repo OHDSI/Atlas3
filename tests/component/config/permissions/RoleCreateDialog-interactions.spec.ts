@@ -92,7 +92,7 @@ function makeStubs() {
 
 async function mountIt(opts: {
   modelValue?: boolean
-  role?: { id: number; name: string; description?: string | null } | null
+  role?: { id: number; name: string; } | null
   formValid?: boolean
 } = {}) {
   setActivePinia(createPinia())
@@ -145,45 +145,43 @@ describe('RoleCreateDialog interactions', () => {
   it('shows "Create New Role" title in create mode and resets form fields', async () => {
     const wrapper = await mountIt({ role: null })
     expect(wrapper.find('.stub-dialog-title').text()).toBe('Create New Role')
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     expect(nameInput).toBeTruthy()
     expect((nameInput!.element as HTMLInputElement).value).toBe('')
   })
 
   it('shows "Edit Role" title and populates the form when role is provided', async () => {
     const wrapper = await mountIt({
-      role: { id: 7, name: 'admin', description: 'God mode' },
+      role: { id: 7, name: 'admin' },
     })
     expect(wrapper.find('.stub-dialog-title').text()).toBe('Edit Role')
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     expect((nameInput!.element as HTMLInputElement).value).toBe('admin')
   })
 
   it('clears form when role prop becomes null (back to create mode)', async () => {
     const wrapper = await mountIt({
-      role: { id: 7, name: 'admin', description: 'God mode' },
+      role: { id: 7, name: 'admin' },
     })
     await wrapper.setProps({ role: null })
     await wrapper.vm.$nextTick()
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     expect((nameInput!.element as HTMLInputElement).value).toBe('')
   })
 
   it('handleSubmit creates a new role and emits success + closes', async () => {
-    const newRole = { id: 99, name: 'Editor', description: 'edits' }
+    const newRole = { id: 99, name: 'Editor' }
     createRole.mockResolvedValueOnce(newRole)
     const wrapper = await mountIt({ role: null })
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     await nameInput!.setValue('Editor')
-    const descInput = findInputByLabel(wrapper, 'Description')
-    await descInput!.setValue('edits')
 
     const submitBtn = findActionByText(wrapper, 'Create')
     expect(submitBtn).toBeTruthy()
     await submitBtn!.trigger('click')
     await flushPromises()
 
-    expect(createRole).toHaveBeenCalledWith({ name: 'Editor', description: 'edits' })
+    expect(createRole).toHaveBeenCalledWith({ name: 'Editor' })
     expect(wrapper.emitted('success')).toBeTruthy()
     expect(wrapper.emitted('success')![0]![0]).toEqual(newRole)
     expect(wrapper.emitted('update:modelValue')!.at(-1)).toEqual([false])
@@ -192,7 +190,7 @@ describe('RoleCreateDialog interactions', () => {
   it('handleSubmit shows server error when createRole returns null', async () => {
     createRole.mockResolvedValueOnce(null)
     const wrapper = await mountIt({ role: null })
-    const nameInput = findInputByLabel(wrapper, 'Role Name *')
+    const nameInput = findInputByLabel(wrapper, 'Role Name')
     await nameInput!.setValue('Editor')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
@@ -202,7 +200,7 @@ describe('RoleCreateDialog interactions', () => {
   it('handleSubmit catches an error thrown by createRole', async () => {
     createRole.mockRejectedValueOnce(new Error('Network boom'))
     const wrapper = await mountIt({ role: null })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('Editor')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('Editor')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toMatch(/Network boom/)
@@ -211,29 +209,23 @@ describe('RoleCreateDialog interactions', () => {
   it('handleSubmit edit path: updates role when name has changed', async () => {
     updateRole.mockResolvedValueOnce(true)
     const wrapper = await mountIt({
-      role: { id: 7, name: 'admin', description: 'old' },
+      role: { id: 7, name: 'admin' },
     })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('superadmin')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('superadmin')
     await findActionByText(wrapper, 'Save')!.trigger('click')
     await flushPromises()
     expect(updateRole).toHaveBeenCalledWith(7, { name: 'superadmin' })
     expect(wrapper.emitted('success')).toBeTruthy()
   })
 
-  it('handleSubmit edit path: updates description when only description changes', async () => {
-    updateRole.mockResolvedValueOnce(true)
-    const wrapper = await mountIt({
-      role: { id: 7, name: 'admin', description: 'old' },
-    })
-    await findInputByLabel(wrapper, 'Description')!.setValue('new desc')
-    await findActionByText(wrapper, 'Save')!.trigger('click')
-    await flushPromises()
-    expect(updateRole).toHaveBeenCalledWith(7, { description: 'new desc' })
+  it('has no description field, as WebAPI does not store one', async () => {
+    const wrapper = await mountIt({ role: { id: 7, name: 'admin' } })
+    expect(findInputByLabel(wrapper, 'Description')).toBeFalsy()
   })
 
   it('handleSubmit edit path: no-op closes dialog without calling updateRole', async () => {
     const wrapper = await mountIt({
-      role: { id: 7, name: 'admin', description: 'old' },
+      role: { id: 7, name: 'admin' },
     })
     // No edits at all
     await findActionByText(wrapper, 'Save')!.trigger('click')
@@ -245,9 +237,9 @@ describe('RoleCreateDialog interactions', () => {
   it('handleSubmit edit path: server error when updateRole returns false', async () => {
     updateRole.mockResolvedValueOnce(false)
     const wrapper = await mountIt({
-      role: { id: 7, name: 'admin', description: 'old' },
+      role: { id: 7, name: 'admin' },
     })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('renamed')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('renamed')
     await findActionByText(wrapper, 'Save')!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toMatch(/Failed to update role/)
@@ -268,7 +260,7 @@ describe('RoleCreateDialog interactions', () => {
   it('dismisses the server error alert when its close fires', async () => {
     createRole.mockResolvedValueOnce(null)
     const wrapper = await mountIt({ role: null })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('Editor')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('Editor')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
     const alert = wrapper.find('.stub-alert')
@@ -305,7 +297,7 @@ describe('RoleCreateDialog interactions', () => {
       },
     })
     await flushPromises()
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('whatever')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('whatever')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
     expect(createRole).not.toHaveBeenCalled()
@@ -314,14 +306,14 @@ describe('RoleCreateDialog interactions', () => {
   it('catches a non-Error throw with the fallback message', async () => {
     createRole.mockRejectedValueOnce('plain string failure')
     const wrapper = await mountIt({ role: null })
-    await findInputByLabel(wrapper, 'Role Name *')!.setValue('Editor')
+    await findInputByLabel(wrapper, 'Role Name')!.setValue('Editor')
     await findActionByText(wrapper, 'Create')!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toMatch(/An unexpected error occurred/)
   })
 
   it('name validation rules reject invalid input and accept valid input', async () => {
-    rolesRef.value = [{ id: 1, name: 'Existing', description: null }]
+    rolesRef.value = [{ id: 1, name: 'Existing' }]
     const wrapper = await mountIt({ role: null })
 
     const rules = (wrapper.vm as unknown as { nameRules: Array<(v: string) => string | boolean> })
@@ -348,8 +340,8 @@ describe('RoleCreateDialog interactions', () => {
   })
 
   it('duplicate-name rule ignores the role being edited', async () => {
-    rolesRef.value = [{ id: 7, name: 'admin', description: null }]
-    const wrapper = await mountIt({ role: { id: 7, name: 'admin', description: 'God mode' } })
+    rolesRef.value = [{ id: 7, name: 'admin' }]
+    const wrapper = await mountIt({ role: { id: 7, name: 'admin' } })
 
     const rules = (wrapper.vm as unknown as { nameRules: Array<(v: string) => string | boolean> })
       .nameRules

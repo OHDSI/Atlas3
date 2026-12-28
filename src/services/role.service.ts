@@ -238,7 +238,6 @@ export async function exportRole(roleId: number): Promise<ApiResult<string>> {
     const exportData = {
       role: {
         name: roleResult.data.name,
-        description: roleResult.data.description,
         permissions: permissionsResult.data.map(p => ({
           id: p.id,
           permission: p.permission || p.value,
@@ -267,7 +266,6 @@ const RoleImportSchema = z.object({
   role: z
     .object({
       name: z.string().min(1).max(255),
-      description: z.string().max(1000).nullish(),
       permissions: z.array(ImportAssignmentSchema).catch([]),
       users: z.array(ImportAssignmentSchema).catch([]),
     })
@@ -303,10 +301,7 @@ export async function importRole(jsonData: string): Promise<ApiResult<Role>> {
     ).role
 
     // Create the role
-    const createResult = await createRole({
-      name: imported.name,
-      description: imported.description ?? undefined,
-    })
+    const createResult = await createRole({ name: imported.name })
 
     if (!createResult.success) throw createResult.error
 

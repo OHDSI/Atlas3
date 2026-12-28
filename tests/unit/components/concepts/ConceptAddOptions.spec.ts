@@ -70,4 +70,16 @@ describe('ConceptAddOptions', () => {
     await wrapper.find('[data-testid="add-selected"]').trigger('click')
     expect(wrapper.emitted('add')).toHaveLength(1)
   })
+
+  it('explains each option, with the same wording as the concept set table (#509)', () => {
+    const wrapper = mountOptions()
+    const texts = wrapper.findAllComponents({ name: 'VTooltip' }).map(c => c.props('text') as string)
+
+    expect(texts).toHaveLength(3)
+    expect(texts[0]).toContain('descendant')
+    expect(texts[1]).toContain('non-standard source concepts that map to this concept')
+    expect(texts[1]).toContain('does not convert source codes into standard concepts')
+    expect(texts[1]).toContain('Import by source code')
+    expect(texts[2]).toContain('Remove this concept')
+  })
 })

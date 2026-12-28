@@ -27,6 +27,7 @@ import {
   getCohortPrintFriendly,
   availableCohortName,
   exportCohortConceptSets,
+  isCohortNameTaken,
 } from '@/services/cohort-definition.service'
 
 describe('services/cohort-definition.service', () => {
@@ -577,6 +578,31 @@ describe('services/cohort-definition.service', () => {
       }
     })
 
+    it('posts the tag ids so WebAPI checks the mandatory tag groups', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ warnings: [] }),
+      })
+
+      const tags = [{ id: 7, name: 'Phase 1' }, { name: 'Unsaved' }]
+      await validateCohortDefinition('Test', {}, tags)
+
+      const body = JSON.parse(mockFetch.mock.calls[0]![1].body)
+      expect(body.tags).toEqual([{ id: 7 }])
+    })
+
+    it('posts an empty tag list for a cohort without tags', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({ warnings: [] }),
+      })
+
+      await validateCohortDefinition('Test', {})
+
+      const body = JSON.parse(mockFetch.mock.calls[0]![1].body)
+      expect(body.tags).toEqual([])
+    })
+
     it('reports a network failure as ApiResult instead of masking it as a synthetic warning', async () => {
       mockFetch.mockRejectedValueOnce(new Error('Network error'))
 
@@ -694,6 +720,34 @@ describe('services/cohort-definition.service', () => {
     it('keeps the name when the check itself fails', async () => {
       mockFetch.mockRejectedValueOnce(new Error('offline'))
       expect(await availableCohortName('Lisinopril users')).toBe('Lisinopril users')
+    })
+  })
+
+  describe('isCohortNameTaken', () => {
+    function count(v: number) {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => v,
+        text: async () => String(v),
+      })
+    }
+
+    it('asks WebAPI about the name, leaving out the cohort itself', async () => {
+      count(1)
+      expect(await isCohortNameTaken('Lisinopril users', 7)).toBe(true)
+      expect(String(mockFetch.mock.calls[0][0])).toContain('/cohortdefinition/7/exists?name=Lisinopril%20users')
+    })
+
+    it('is false when no other cohort has the name', async () => {
+      count(0)
+      expect(await isCohortNameTaken('Lisinopril users', 7)).toBe(false)
+    })
+
+    it('is false when the check itself fails', async () => {
+      mockFetch.mockRejectedValueOnce(new Error('offline'))
+      expect(await isCohortNameTaken('Lisinopril users', 7)).toBe(false)
     })
   })
 })

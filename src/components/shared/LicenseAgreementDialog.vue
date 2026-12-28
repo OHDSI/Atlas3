@@ -5,7 +5,7 @@
     :title="t('licenseAgreement.title').value"
     max-width="900"
     :persistent="true"
-    @close="showDialog = false"
+    :show-close="false"
   >
     <div class="pt-4">
       <p class="text-body-1 mb-4">

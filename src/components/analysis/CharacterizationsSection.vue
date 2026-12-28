@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from '@/composables/useI18n'
-import { AtlasButton } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton } from '@/components/ui'
 import CharacterizationsView from '@/views/CharacterizationsView.vue'
 import FeatureAnalysesView from '@/views/FeatureAnalysesView.vue'
 
@@ -27,7 +27,7 @@ const hintKey = computed(() =>
 <template>
   <div class="characterizations-section">
     <div class="characterizations-section__toolbar">
-      <v-btn-toggle
+      <AtlasButtonToggle
         v-model="subView"
         mandatory
         density="compact"
@@ -50,7 +50,7 @@ const hintKey = computed(() =>
         >
           {{ t('navigation.featureAnalyses') }}
         </AtlasButton>
-      </v-btn-toggle>
+      </AtlasButtonToggle>
       <p class="characterizations-section__hint">
         {{ t(hintKey) }}
       </p>

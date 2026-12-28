@@ -48,12 +48,12 @@ export function resolveSelectedExecutionId(runQuery: unknown): number | null {
 export function resolveActiveRunSummary(input: {
   execution: { id: number; sourceKey: string } | null
   resultCount: number
-}): { id: number; sourceKey: string; personCount?: number } | null {
+}): { id: number; sourceKey: string; resultCount?: number } | null {
   if (!input.execution) return null
   return {
     id: input.execution.id,
     sourceKey: input.execution.sourceKey,
-    personCount: input.resultCount || undefined,
+    resultCount: input.resultCount || undefined,
   }
 }
 

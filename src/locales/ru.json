@@ -224,6 +224,9 @@
     "dataSources": {
       "title": "Источники данных"
     },
+    "docs": {
+      "title": "Документация"
+    },
     "roleManagement": {
       "title": "Управление ролями"
     }
@@ -885,7 +888,7 @@
       "permissions": {
         "editRole": "Редактировать роль",
         "createNewRole": "Создать новую роль",
-        "roleNameRequiredLabel": "Название роли *",
+        "roleNameRequiredLabel": "Название роли",
         "roleNameRequired": "Укажите название роли",
         "roleNameEmpty": "Название роли не может быть пустым",
         "roleNameTooLong": "Название роли должно содержать меньше 255 символов",
@@ -903,16 +906,12 @@
         "deleteRoleError": "Не удалось удалить роль. Повторите попытку.",
         "newRole": "Новая роль",
         "noRolesFound": "Роли не найдены. Создайте первую роль, чтобы начать.",
-        "noDescription": "Нет описания",
         "backToRoles": "Назад к ролям",
         "editRoleAria": "Редактировать роль",
         "deleteRoleAria": "Удалить роль",
         "roleName": "Название роли",
         "editRoleNameAria": "Редактировать название роли",
-        "noDescriptionProvided": "Описание не указано",
-        "editDescriptionAria": "Редактировать описание",
         "updateRoleNameError": "Не удалось обновить название роли. Повторите попытку.",
-        "updateDescriptionError": "Не удалось обновить описание. Повторите попытку.",
         "noRolesFoundTitle": "Роли не найдены",
         "createFirstRoleHint": "Создайте первую роль, чтобы настроить управление доступом на основе ролей.",
         "createFirstRole": "Создать первую роль",
@@ -967,7 +966,6 @@
         "readyToImport": "Всё готово к импорту",
         "importPreviewIntro": "Будут импортированы следующие настройки роли:",
         "roleNameLabel": "Название роли:",
-        "descriptionLabel": "Описание:",
         "permissionsLabel": "Права доступа:",
         "usersLabel": "Пользователи:",
         "warningsLabel": "Предупреждения:",
@@ -1284,7 +1282,7 @@
       "warning": "При удалении набора «{name}» он будет убран из использующих его критериев. Критерий без набора концептов охватывает весь свой домен. {usage}."
     },
     "characterizationWorkbench": {
-      "personCount": "Пациентов: {count}"
+      "resultCount": "Результатов: {count}"
     },
     "languageSelector": {
       "selectLanguage": "Выбрать язык"
@@ -1350,7 +1348,6 @@
         "placeholder": "Наборы концептов, полученные из страт, появятся здесь после реализации конструктора критериев."
       },
       "saveSuccess": "Характеризация сохранена",
-      "versionsTodo": "Интеграция версий ещё не реализована — подключение к characterization-versions.service запланировано на будущее.",
       "executions": {
         "runDisabledNoId": "Сохраните характеризацию перед запуском."
       },
@@ -2006,7 +2003,8 @@
     "dataSource": "Источник данных",
     "emptyHint": "Чтобы загрузить профиль, выберите источник и укажите ID пациента выше.",
     "noCohortSelected": "Когорта не выбрана",
-    "loadFailed": "Не удалось загрузить профиль"
+    "loadFailed": "Не удалось загрузить профиль",
+    "personNotFound": "Человек {personId} не найден в {sourceKey}. Проверьте идентификатор человека и источник данных."
   },
   "ple": {
     "spec": {

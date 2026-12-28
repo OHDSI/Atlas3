@@ -32,6 +32,10 @@ vi.mock('@/services/feature-analysis.service', () => ({
   listFeatureAnalysisAggregates: vi.fn(),
 }))
 
+vi.mock('@/services/characterization.service', () => ({
+  listCharacterizationsUsingFeatureAnalysis: vi.fn(),
+}))
+
 vi.mock('@/utils/logger', () => ({
   logger: {
     debug: vi.fn(),
@@ -41,8 +45,10 @@ vi.mock('@/utils/logger', () => ({
   },
 }))
 
-import { listFeatureAnalyses } from '@/services/feature-analysis.service'
-import { success } from '@/types/api'
+import { copyFeatureAnalysis, listFeatureAnalyses } from '@/services/feature-analysis.service'
+import { listCharacterizationsUsingFeatureAnalysis } from '@/services/characterization.service'
+import { failure, success } from '@/types/api'
+import { ApiError } from '@/services/api-error'
 import FeatureAnalysesView from '@/views/FeatureAnalysesView.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFeatureAnalysesStore } from '@/stores/feature-analyses'
@@ -201,6 +207,61 @@ describe('FeatureAnalysesView', () => {
     expect(rows.at(-1)?.id).toBe(2)
   })
 
+  it('paginates sorted rows and preserves the page size when navigating', async () => {
+    const rows: FeatureAnalysisListItem[] = [
+      ...sampleList, { id: 3, name: 'Custom SQL', type: 'CUSTOM_FE', modifiedDate: 1 },
+    ]
+    vi.mocked(listFeatureAnalyses).mockResolvedValue(success(rows))
+    mounted = await mountView('/feature-analyses?perPage=2')
+    const { wrapper, router } = mounted
+    const pager = wrapper.get('.analysis-list__pagination')
+    const [previous, next] = pager.findAll('button')
+    const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    try {
+      expect(pager.text()).toContain('1-2 of 3')
+      expect(previous!.attributes('disabled')).toBeDefined()
+      await next!.trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.query).toMatchObject({ page: '2', perPage: '2' }))
+      expect(wrapper.get('tbody').text()).toContain('Custom SQL')
+      expect(pager.text()).toContain('3-3 of 3')
+      expect(next!.attributes('disabled')).toBeDefined()
+      await previous!.trigger('click')
+      await vi.waitFor(() => expect(router.currentRoute.value.query.page).toBe('1'))
+      expect(wrapper.get('tbody').text()).not.toContain('Custom SQL')
+    } finally {
+      scroll.mockRestore()
+    }
+  })
+
+  it('sorts tied author names stably and uses the login when the name is absent', async () => {
+    const rows: FeatureAnalysisListItem[] = [
+      { id: 1, name: 'Z', type: 'CUSTOM_FE', createdBy: { login: 'zoe' } },
+      { id: 2, name: 'A', type: 'CUSTOM_FE', createdBy: { login: 'other', name: 'Alex' } },
+      { id: 3, name: 'B', type: 'CUSTOM_FE', createdBy: 'alex' },
+      { id: 4, name: 'Unknown', type: 'CUSTOM_FE' },
+    ]
+    vi.mocked(listFeatureAnalyses).mockResolvedValue(success(rows))
+    mounted = await mountView()
+    const table = mounted.wrapper.getComponent({ name: 'AnalysisDataTable' })
+    table.vm.$emit('update:sortBy', [{ key: 'createdBy', order: 'asc' }])
+    await flushPromises()
+    expect((table.props('items') as FeatureAnalysisListItem[]).map(item => item.id)).toEqual([4, 2, 3, 1])
+  })
+
+  it('stays on the list and reports a failed copy', async () => {
+    vi.mocked(listFeatureAnalyses).mockResolvedValue(success(sampleList))
+    vi.mocked(copyFeatureAnalysis).mockResolvedValueOnce(failure(new ApiError('Unable to copy', 500, null)))
+    mounted = await mountView()
+    mounted.wrapper.getComponent({ name: 'AnalysisDataTable' }).vm.$emit('copy', sampleList[1])
+    await flushPromises()
+    expect(copyFeatureAnalysis).toHaveBeenCalledWith(2)
+    expect(mounted.router.currentRoute.value.name).toBe('feature-analyses')
+    expect(mounted.wrapper.text()).toContain('Unable to copy')
+    mounted.wrapper.getComponent({ name: 'AnalysisListLayout' }).vm.$emit('clear-error')
+    await flushPromises()
+    expect(mounted.wrapper.text()).not.toContain('Unable to copy')
+  })
+
   it('sorts user values and restores the filtered order when sorting is cleared', async () => {
     vi.mocked(listFeatureAnalyses).mockResolvedValue(success(sampleList))
     mounted = await mountView()
@@ -217,6 +278,7 @@ describe('FeatureAnalysesView', () => {
 
   it('copies and deletes editable analyses', async () => {
     vi.mocked(listFeatureAnalyses).mockResolvedValue(success([sampleList[1]!]))
+    vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValue(success([]))
     mounted = await mountView()
     const store = useFeatureAnalysesStore()
     vi.spyOn(store, 'copy').mockResolvedValue({ ...sampleList[1]!, id: 3 })
@@ -236,12 +298,124 @@ describe('FeatureAnalysesView', () => {
     expect(store.remove).toHaveBeenCalledWith(2)
   })
 
+  describe('delete confirmation', () => {
+    async function openDelete() {
+      vi.mocked(listFeatureAnalyses).mockResolvedValue(success([sampleList[1]!]))
+      mounted = await mountView()
+      mounted.wrapper.findComponent({ name: 'AnalysisDataTable' }).vm.$emit('delete', sampleList[1])
+      await flushPromises()
+      return mounted.wrapper
+    }
+
+    it('ignores an earlier usage check after cancelling and selecting a different analysis', async () => {
+      let resolveFirst!: (value: Awaited<ReturnType<typeof listCharacterizationsUsingFeatureAnalysis>>) => void
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis)
+        .mockReturnValueOnce(new Promise(resolve => (resolveFirst = resolve)))
+        .mockResolvedValueOnce(success([{ id: 70, name: 'Current design' }]))
+      const second: FeatureAnalysisListItem = { id: 3, name: 'Other analysis', type: 'CUSTOM_FE' }
+      vi.mocked(listFeatureAnalyses).mockResolvedValue(success([sampleList[1]!, second]))
+      mounted = await mountView()
+      const { wrapper } = mounted
+      const table = wrapper.getComponent({ name: 'AnalysisDataTable' })
+      const dialog = wrapper.getComponent({ name: 'AtlasDialog' })
+      table.vm.$emit('delete', sampleList[1])
+      await flushPromises()
+      const cancel = dialog.findAllComponents({ name: 'AtlasButton' }).find(b => b.text() === tr('common.cancel'))!
+      await cancel.trigger('click')
+      expect(dialog.props('modelValue')).toBe(false)
+
+      table.vm.$emit('delete', second)
+      await flushPromises()
+      resolveFirst(success([{ id: 60, name: 'Old design' }]))
+      await flushPromises()
+      const alert = wrapper.findComponent('[data-testid="feature-analyses-delete-usage"]')
+      expect(alert.findAll('li').map(li => li.text())).toEqual(['Current design'])
+      dialog.vm.$emit('update:modelValue', false)
+      dialog.vm.$emit('close')
+      await flushPromises()
+      expect(dialog.props('modelValue')).toBe(false)
+      expect(useFeatureAnalysesStore().featureAnalyses).toHaveLength(2)
+    })
+
+    it('allows retrying after a rejected deletion and ignores duplicate confirmation after success', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValueOnce(success([]))
+      const wrapper = await openDelete()
+      const remove = vi.spyOn(useFeatureAnalysesStore(), 'remove')
+        .mockRejectedValueOnce(new Error('Disconnected'))
+        .mockResolvedValueOnce(true)
+      const dialog = wrapper.getComponent({ name: 'AtlasDialog' })
+      const button = dialog.findAllComponents({ name: 'AtlasButton' }).find(b => b.props('variant') === 'danger')!
+      await button.trigger('click')
+      await flushPromises()
+      expect(dialog.props('modelValue')).toBe(true)
+      expect(button.props('loading')).toBe(false)
+      await button.trigger('click')
+      await flushPromises()
+      expect(dialog.props('modelValue')).toBe(false)
+      await (wrapper.vm as unknown as { confirmDelete(): Promise<void> }).confirmDelete()
+      expect(remove.mock.calls).toEqual([[2], [2]])
+    })
+
+    it('names the characterizations that use the feature analysis', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValue(
+        success([
+          { id: 10, name: 'Diabetes baseline' },
+          { id: 11, name: 'Heart failure baseline' },
+        ])
+      )
+
+      const wrapper = await openDelete()
+
+      expect(listCharacterizationsUsingFeatureAnalysis).toHaveBeenCalledWith(2)
+      const alert = wrapper.findComponent('[data-testid="feature-analyses-delete-usage"]')
+      expect(alert.exists()).toBe(true)
+      expect(alert.text()).toContain(tr('featureAnalyses.list.deleteInUse', { count: 2 }))
+      expect(alert.findAll('li').map(li => li.text())).toEqual(['Diabetes baseline', 'Heart failure baseline'])
+    })
+
+    it('shows no usage warning when no characterization uses it', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValue(success([]))
+
+      const wrapper = await openDelete()
+
+      expect(wrapper.findComponent('[data-testid="feature-analyses-delete-usage"]').exists()).toBe(false)
+      expect(wrapper.findComponent('[data-testid="feature-analyses-delete-usage-unknown"]').exists()).toBe(false)
+    })
+
+    it('says the usage is unknown when the check fails, and still allows the delete', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockResolvedValue(failure(new ApiError('boom', 500, null)))
+
+      const wrapper = await openDelete()
+      const store = useFeatureAnalysesStore()
+      vi.spyOn(store, 'remove').mockResolvedValue(true)
+
+      expect(wrapper.findComponent('[data-testid="feature-analyses-delete-usage-unknown"]').exists()).toBe(true)
+      await (wrapper.vm as unknown as { confirmDelete(): Promise<void> }).confirmDelete()
+      expect(store.remove).toHaveBeenCalledWith(2)
+    })
+
+    it('disables Delete until the usage check has answered', async () => {
+      vi.mocked(listCharacterizationsUsingFeatureAnalysis).mockReturnValue(new Promise(() => {}))
+
+      const wrapper = await openDelete()
+
+      expect(document.querySelector('[data-testid="feature-analyses-delete-usage-checking"]')).not.toBeNull()
+      const deleteButton = wrapper
+        .findAllComponents({ name: 'AtlasButton' })
+        .find(button => button.props('variant') === 'danger')
+      expect(deleteButton?.props('disabled')).toBe(true)
+    })
+  })
+
   it('shows empty state when there are no items', async () => {
     vi.mocked(listFeatureAnalyses).mockResolvedValue(success([]))
     mounted = await mountView()
 
     // After i18n migration the empty-state label uses generic "No data" (common.noData)
     expect(mounted.wrapper.text()).toContain(tr('featureAnalyses.list.empty'))
+    const state = mounted.wrapper.vm as unknown as { rangeDisplay: string; deleteMessage: string }
+    expect(state.rangeDisplay).toBe('0-0 of 0')
+    expect(state.deleteMessage).toBe('')
   })
 
   it('search box narrows the visible rows', async () => {
@@ -261,6 +435,15 @@ describe('FeatureAnalysesView', () => {
 
     expect(rows()).toHaveLength(1)
     expect(rows()[0]!.text()).toContain('Demographics PRESET')
+  })
+
+  it.each(['prevalence', 'distribution'])('opens a %s criteria editor from the create menu', async kind => {
+    vi.mocked(listFeatureAnalyses).mockResolvedValue(success([]))
+    mounted = await mountView()
+    const { wrapper, router } = mounted
+    await wrapper.get(`[data-testid="feature-analyses-create-${kind}"]`).trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/feature-analyses/new'))
+    expect(router.currentRoute.value.query).toEqual({ type: 'CRITERIA_SET', statType: kind.toUpperCase() })
   })
 
   it('clicking Create opens a menu; choosing Custom SQL navigates to /feature-analyses/new', async () => {

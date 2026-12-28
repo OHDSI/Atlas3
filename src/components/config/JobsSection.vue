@@ -6,7 +6,7 @@
         <AtlasSpacer />
 
         <!-- Status Filter -->
-        <v-btn-toggle
+        <AtlasButtonToggle
           v-model="statusFilter"
           mandatory
           density="compact"
@@ -78,7 +78,7 @@
             </AtlasIcon>
             {{ t('ir.results.failed') }}
           </AtlasButton>
-        </v-btn-toggle>
+        </AtlasButtonToggle>
 
         <AtlasIconButton
           :icon="pollingEnabled ? 'mdi-sync' : 'mdi-sync-off'"
@@ -304,7 +304,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasChip, AtlasDataTable, AtlasDivider, AtlasFacetFilterBar, AtlasIcon, AtlasIconButton, AtlasProgressCircular, AtlasSpacer, AtlasSwitch } from '@/components/ui'
+import { AtlasButtonToggle, AtlasAlert, AtlasButton, AtlasChip, AtlasDataTable, AtlasDivider, AtlasFacetFilterBar, AtlasIcon, AtlasIconButton, AtlasProgressCircular, AtlasSpacer, AtlasSwitch } from '@/components/ui'
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useJobs } from '@/composables/useJobs'

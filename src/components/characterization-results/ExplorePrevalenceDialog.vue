@@ -113,6 +113,7 @@
           </AtlasTab>
         </AtlasTabs>
         <AtlasTabs
+          :key="temporalViews.join('-')"
           v-model="selectedView"
           data-testid="char-results-explore-temporal-views"
         >

@@ -4,7 +4,8 @@
       <div class="end-strategy-selector__label">
         {{ tv('components.endStrategy.selector.label') }}
       </div>
-      <v-btn-toggle
+      <AtlasButtonToggle
+        chrome="tonal"
         :model-value="currentStrategyType"
         mandatory
         density="compact"
@@ -34,7 +35,7 @@
         >
           {{ tv('components.endStrategy.selector.customEra') }}
         </AtlasButton>
-      </v-btn-toggle>
+      </AtlasButtonToggle>
     </div>
 
     <ObservationEndStrategy v-if="currentStrategyType === 'observation'" />
@@ -57,7 +58,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasButton } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton } from '@/components/ui'
 import type { DateOffsetStrategy, CustomEraStrategy, EndStrategy } from '@/models/circe-types'
 import type { ConceptSetOption, ConceptSetSelectionTarget } from '@/components/circe/criteria/criteria-editor.types'
 import ObservationEndStrategy from './ObservationEndStrategy.vue'
@@ -131,53 +132,5 @@ function changeStrategy(type: EndStrategyType | null) {
   letter-spacing: 0.06em;
   color: rgb(var(--v-theme-on-surface-variant));
   white-space: nowrap;
-}
-
-.end-strategy-selector__toggle {
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.end-strategy-selector__toggle :deep(.v-btn-toggle > .v-btn) {
-  min-width: 0;
-  border-radius: 0 !important;
-  min-height: 28px;
-  padding-inline: 10px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.end-strategy-selector__toggle :deep(.v-btn-toggle .v-btn) {
-  border-radius: 999px !important;
-  border: 0 !important;
-  min-width: 0;
-  padding: 0 12px;
-  height: 26px !important;
-  background: transparent !important;
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-.end-strategy-selector__toggle :deep(.v-btn-toggle .v-btn:hover:not(.v-btn--active)) {
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.end-strategy-selector__toggle :deep(.v-btn-toggle .v-btn--active) {
-  background: rgb(var(--v-theme-surface)) !important;
-  color: rgb(var(--v-theme-primary)) !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-}
-
-.end-strategy-selector__toggle :deep(.v-btn-toggle > .v-btn:first-child) {
-  border-top-left-radius: 999px !important;
-  border-bottom-left-radius: 999px !important;
-}
-
-.end-strategy-selector__toggle :deep(.v-btn-toggle > .v-btn:last-child) {
-  border-top-right-radius: 999px !important;
-  border-bottom-right-radius: 999px !important;
 }
 </style>

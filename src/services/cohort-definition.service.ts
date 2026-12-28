@@ -64,6 +64,20 @@ export async function availableCohortName(name: string, id = 0): Promise<string>
   return `${name} (${Date.now()})`
 }
 
+// WebAPI answers a rename onto a taken name with a 500 rather than the 409 a
+// create gets, so a failed save asks whether the name is the cause.
+export async function isCohortNameTaken(name: string, id = 0): Promise<boolean> {
+  try {
+    const count = await httpGet<number>(
+      `/cohortdefinition/${id}/exists?name=${encodeURIComponent(name)}`
+    )
+    return count > 0
+  } catch (error) {
+    logger.warn(CONTEXT, 'Could not check whether the cohort name is taken', error)
+    return false
+  }
+}
+
 /**
  * WebAPI save payload format
  */
@@ -226,17 +240,20 @@ export async function deleteCohort(id: number): Promise<ApiResult<void>> {
  * Endpoint: POST /cohortdefinition/checkV2
  * @param name Cohort name
  * @param expression Cohort expression object
+ * @param tags Tags assigned to the cohort; WebAPI warns about each mandatory tag group none of them belongs to
  * @returns Validation response with warnings
  */
 export async function validateCohortDefinition(
   name: string,
-  expression: object
+  expression: object,
+  tags: readonly { id?: number }[] = []
 ): Promise<ApiResult<ValidationResponse>> {
   return unwrap(async () => {
     logger.debug(CONTEXT, 'Calling checkV2', { name })
     const data = await httpPostRead<ValidationResponse>('/cohortdefinition/checkV2', {
       name,
       expression,
+      tags: tags.flatMap(tag => (tag.id === undefined ? [] : [{ id: tag.id }])),
     })
     logger.debug(CONTEXT, 'checkV2 response', { warningCount: data.warnings?.length ?? 0 })
     return data

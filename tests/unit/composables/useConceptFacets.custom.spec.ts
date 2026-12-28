@@ -61,4 +61,36 @@ describe('useConceptFacets with custom definitions', () => {
     // ...while vocabulary options ignore their own selection
     expect(facetOptions.value.vocabularyId?.map(o => o.value)).toEqual(['RxNorm', 'SNOMED'])
   })
+
+  describe('multi-valued facets', () => {
+    interface Tagged {
+      id: number
+      tags: string[]
+    }
+    const tagged: Tagged[] = [
+      { id: 1, tags: ['Lexical', 'Patient context'] },
+      { id: 2, tags: ['Patient context'] },
+      { id: 3, tags: ['Lexical', 'Lexical'] },
+      { id: 4, tags: [] },
+    ]
+    const TAG_DEFS: FacetDefinition<Tagged>[] = [
+      { key: 'tags', label: 'Tags', display: r => r.tags.join(', '), values: r => r.tags },
+    ]
+
+    it('counts an item once under each of its values', () => {
+      const { facetOptions } = useConceptFacets(ref(tagged), TAG_DEFS)
+      expect(facetOptions.value.tags?.map(o => [o.value, o.count])).toEqual([
+        ['Lexical', 2],
+        ['Patient context', 2],
+      ])
+    })
+
+    it('keeps an item when any of its values is selected', () => {
+      const { setFacet, filteredConcepts } = useConceptFacets(ref(tagged), TAG_DEFS)
+      setFacet('tags', ['Lexical'])
+      expect(filteredConcepts.value.map(r => r.id)).toEqual([1, 3])
+      setFacet('tags', ['Lexical', 'Patient context'])
+      expect(filteredConcepts.value.map(r => r.id)).toEqual([1, 2, 3])
+    })
+  })
 })

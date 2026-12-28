@@ -18,7 +18,8 @@
               {{ cohortEntryOnLabel }}
             </div>
 
-            <v-btn-toggle
+            <AtlasButtonToggle
+              chrome="tonal"
               :model-value="primaryCriteriaLimitType"
               mandatory
               variant="outlined"
@@ -35,7 +36,7 @@
               <AtlasButton value="Last">
                 {{ latestLabel }}
               </AtlasButton>
-            </v-btn-toggle>
+            </AtlasButtonToggle>
           </div>
         </div>
 
@@ -179,7 +180,8 @@
                 {{ limitRestrictedEventsLabel }}
               </div>
 
-              <v-btn-toggle
+              <AtlasButtonToggle
+                chrome="tonal"
                 :model-value="qualifiedLimitType"
                 mandatory
                 variant="outlined"
@@ -196,7 +198,7 @@
                 <AtlasButton value="Last">
                   {{ latestLabel }}
                 </AtlasButton>
-              </v-btn-toggle>
+              </AtlasButtonToggle>
             </div>
 
             <CriteriaGroup
@@ -280,7 +282,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from '@/composables/useI18n'
-import {
+import { AtlasButtonToggle,
   AtlasButton,
   AtlasAlert,
   AtlasChip,
@@ -679,34 +681,5 @@ function removeAdditionalCriteria() {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: rgb(var(--v-theme-on-surface-variant));
-}
-
-.section-controls :deep(.v-btn-toggle) {
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.section-controls :deep(.v-btn-toggle > .v-btn) {
-  min-width: 0;
-  border-radius: 0 !important;
-}
-
-.section-controls :deep(.v-btn-toggle > .v-btn:first-child) {
-  border-top-left-radius: 999px !important;
-  border-bottom-left-radius: 999px !important;
-}
-
-.section-controls :deep(.v-btn-toggle > .v-btn:last-child) {
-  border-top-right-radius: 999px !important;
-  border-bottom-right-radius: 999px !important;
-}
-
-.section-controls :deep(.v-btn-toggle > .v-btn) {
-  min-height: 28px;
-  padding-inline: 10px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
 }
 </style>
