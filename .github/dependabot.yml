@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /plugins-dev/hello-world-plugin
+    schedule:
+      interval: weekly
+    groups:
+      compatible-updates:
+        update-types: [minor, patch]
+        # Update the two CI container tags in the separate Playwright PR.
+        exclude-patterns: ["@playwright/test"]

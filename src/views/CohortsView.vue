@@ -143,12 +143,10 @@
         v-if="!loading && !error && filteredCohorts.length > 0"
         class="cohorts-view__pagination"
       >
-        <cohort-pagination
+        <ListPagination
           :page="page"
           :items-per-page="itemsPerPage"
-          :items-per-page-options="itemsPerPageOptions"
           :total-items="totalItems"
-          :range-display="rangeDisplay"
           @update:page="setPage"
           @update:items-per-page="setItemsPerPage"
         />
@@ -346,9 +344,11 @@
 </template>
 
 <script setup lang="ts">
+import { pageItems } from '@/utils/page-items'
 import { ref, computed, onMounted, watch, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from '@/composables/useI18n'
+import { isNameTooLong, withNameSuffix } from '@/utils/asset-name'
 import { toggleTagFilter } from '@/utils/asset-tags'
 import { useCohorts } from '@/composables/useCohorts'
 import { usePagination } from '@/composables/usePagination'
@@ -366,7 +366,7 @@ import { AtlasButtonToggle, AtlasFileInput, AtlasAlert, AtlasButton, AtlasChip, 
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import CohortGrid from '@/components/cohort/CohortGrid.vue'
 import CohortTable from '@/components/cohort/CohortTable.vue'
-import CohortPagination from '@/components/cohort/CohortPagination.vue'
+import ListPagination from '@/components/shared/ListPagination.vue'
 import CohortFilters from '@/components/cohort/CohortFilters.vue'
 import type { CohortDefinitionSummary } from '@/models/webapi.types'
 import { sortCohorts, type CohortSortKey, type CohortSortOrder } from '@/utils/cohort-sort'
@@ -460,16 +460,14 @@ const sortedCohorts = computed(() => sortCohorts(filteredCohorts.value, sortKey.
 
 const totalItems = computed(() => sortedCohorts.value.length)
 
-const { page, itemsPerPage, itemsPerPageOptions, rangeDisplay, setPage, setItemsPerPage } =
+const { page, itemsPerPage, setPage, setItemsPerPage } =
   usePagination(totalItems)
 
 /**
  * Paginated cohorts (current page slice)
  */
 const paginatedCohorts = computed(() => {
-  const start = (page.value - 1) * itemsPerPage.value
-  const end = start + itemsPerPage.value
-  return sortedCohorts.value.slice(start, end)
+  return pageItems(sortedCohorts.value, page.value, itemsPerPage.value)
 })
 
 const countLabel = computed(() => {
@@ -548,6 +546,10 @@ const canImport = computed(() => {
 
 async function confirmImport() {
   importError.value = null
+  if (isNameTooLong(importName.value.trim())) {
+    importError.value = t('commonErrors.lengthValidation').value
+    return
+  }
   let parsed: unknown
   try {
     parsed = JSON.parse(importJson.value)
@@ -605,14 +607,14 @@ async function confirmImport() {
  */
 function buildCopyName(sourceName: string): string {
   const existingNames = new Set(cohorts.value.map(c => c.name))
-  const base = `${sourceName} (copy)`
+  const base = withNameSuffix(sourceName, ' (copy)')
   if (!existingNames.has(base)) return base
 
   let n = 2
-  while (existingNames.has(`${sourceName} (copy ${n})`)) {
+  while (existingNames.has(withNameSuffix(sourceName, ` (copy ${n})`))) {
     n += 1
   }
-  return `${sourceName} (copy ${n})`
+  return withNameSuffix(sourceName, ` (copy ${n})`)
 }
 
 /**
@@ -788,9 +790,7 @@ defineExpose({
 }
 
 .cohorts-view__pagination {
-  display: flex;
-  justify-content: center;
-  padding: 24px 0 8px;
+  padding-top: 4px;
 }
 
 @media (max-width: 599px) {

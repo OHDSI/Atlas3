@@ -18,6 +18,17 @@ function singleParam(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
+async function notifyVersionUnavailable(version: string): Promise<void> {
+  const [{ useNotifications }, { useI18n }] = await Promise.all([
+    import('@/stores/notifications'),
+    import('@/composables/useI18n'),
+  ])
+  const { tv } = useI18n()
+  useNotifications().warning(tv('versions.unavailable', { version }), {
+    message: tv('versions.showingCurrent'),
+  })
+}
+
 export const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -296,6 +307,7 @@ export const routes: RouteRecordRaw[] = [
             // render the current version with no banner and no error under a URL
             // still claiming /version/N. Drop to the plain editor so the URL
             // matches what is on screen.
+            await notifyVersionUnavailable(versionParam)
             next({
               name: 'cohort-edit',
               params: { id: to.params.id },
@@ -332,6 +344,7 @@ export const routes: RouteRecordRaw[] = [
             await conceptSetsStore.loadVersionPreview(versionNumber, Number(to.params.id))
           } catch (error) {
             logger.error('Router', 'Failed to load version preview', error)
+            await notifyVersionUnavailable(versionParam)
             next({
               name: 'conceptset-edit',
               params: { id: to.params.id },

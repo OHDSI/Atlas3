@@ -39,6 +39,7 @@ export async function searchConcepts(
     pageSize?: number
     domain?: string | string[]
     lexical?: boolean
+    signal?: AbortSignal
   }
 ): Promise<ApiResult<Concept[]>> {
   return unwrap(async () => {
@@ -65,7 +66,7 @@ export async function searchConcepts(
     if (options?.lexical) {
       body.IS_LEXICAL = true
     }
-    const data = await httpPostRead<unknown>(endpoint, body)
+    const data = await httpPostRead<unknown>(endpoint, body, { signal: options?.signal })
     const parsed = parseOrThrow(ConceptSearchResponseSchema, data, 'Invalid concept search response format')
 
     return parsed.map(mapConceptFromAPI)

@@ -40,7 +40,7 @@ import {
 const LOCALES_DIR = join(ROOT, 'src', 'locales')
 const MANIFEST_PATH = join(LOCALES_DIR, '.i18n-manifest.json')
 
-const log = (...a) => console.log(...a) // eslint-disable-line no-console
+const log = (...a) => console.log(...a)
 const readJson = async path => JSON.parse(await readFile(path, 'utf8'))
 const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
 

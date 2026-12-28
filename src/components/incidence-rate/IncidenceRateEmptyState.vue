@@ -1,32 +1,31 @@
 <template>
-  <div
+  <AtlasEmptyState
+    :title="title"
+    :hint="hint"
     class="ir-empty"
     :data-testid="`ir-empty-${variant}`"
   >
-    <div class="ir-empty__icon">
-      {{ icon }}
-    </div>
-    <h3>{{ title }}</h3>
-    <p>{{ hint }}</p>
     <p
       v-if="variant === 'run-failed' && errorMessage"
       class="ir-empty__error"
     >
       {{ errorMessage }}
     </p>
-    <AtlasButton
-      v-if="ctaLabel"
-      data-testid="ir-empty-cta"
-      @click="$emit('run')"
-    >
-      {{ ctaLabel }}
-    </AtlasButton>
-  </div>
+    <template #actions>
+      <AtlasButton
+        v-if="ctaLabel"
+        data-testid="ir-empty-cta"
+        @click="$emit('run')"
+      >
+        {{ ctaLabel }}
+      </AtlasButton>
+    </template>
+  </AtlasEmptyState>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasButton } from '@/components/ui'
+import { AtlasButton, AtlasEmptyState } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 
 type Variant = 'no-id' | 'no-runs' | 'run-pending' | 'run-failed' | 'select-to'
@@ -38,17 +37,6 @@ const props = defineProps<{
 defineEmits<{ run: [] }>()
 
 const { t } = useI18n()
-
-const icon = computed(() => {
-  switch (props.variant) {
-    case 'no-id':       return ''
-    case 'no-runs':     return ''
-    case 'run-pending': return ''
-    case 'run-failed':  return ''
-    case 'select-to':   return ''
-    default:            return ''
-  }
-})
 
 const title = computed(() => {
   switch (props.variant) {
@@ -82,28 +70,6 @@ const ctaLabel = computed(() => {
 </script>
 
 <style scoped>
-.ir-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  background: rgb(var(--v-theme-surface));
-  border: 1px dashed rgba(var(--v-theme-on-surface), 0.16);
-  border-radius: 8px;
-  padding: 32px;
-  color: rgba(var(--v-theme-on-surface), 0.62);
-  gap: 8px;
-}
-.ir-empty h3 {
-  margin: 0;
-  color: rgb(var(--v-theme-on-surface));
-  font-weight: 500;
-  font-size: 16px;
-}
-.ir-empty p { margin: 0; max-width: 360px; font-size: 13px; }
-.ir-empty__icon { font-size: 42px; opacity: 0.7; line-height: 1; }
 .ir-empty__error {
   color: rgb(var(--v-theme-error));
   font-size: 12px;

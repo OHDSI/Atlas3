@@ -67,11 +67,13 @@ import { tr } from '../../helpers/i18n-mock'
 
 const vuetify = createVuetify({ components, directives })
 
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}))
+global.ResizeObserver = vi.fn().mockImplementation(function () {
+  return {
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+  }
+})
 
 interface SetupState {
   handleTagsApply: (tags: { id: number; name: string }[]) => Promise<boolean>
@@ -578,7 +580,7 @@ describe('CharacterizationBuilderView behavior', () => {
       expect(dialogByTitle(mounted.wrapper, tr('cc.viewEdit.tabs.messages')).exists()).toBe(true)
     })
 
-    it('disables Save while a create is in flight and reports success afterwards', async () => {
+    it('disables Save while a create is in flight, reports success, and keeps Save off until the next edit', async () => {
       mounted = await mountAt('/characterizations/new')
       const store = useCharacterizationStore()
       let resolveCreate: (value: CharacterizationDefinition | null) => void = () => {}
@@ -597,6 +599,9 @@ describe('CharacterizationBuilderView behavior', () => {
 
       expect(snackbar(mounted.wrapper).props('text')).toBe(tr('characterizations.editor.saveSuccess'))
       expect(snackbar(mounted.wrapper).props('severity')).toBe('success')
+      // Saved: nothing left to save until the next edit (#645).
+      expect(saveButton(mounted.wrapper).disabled).toBe(true)
+      await mounted.wrapper.get('[data-testid="char-builder-name"]').setValue('Edited')
       expect(saveButton(mounted.wrapper).disabled).toBe(false)
     })
 
@@ -633,6 +638,7 @@ describe('CharacterizationBuilderView behavior', () => {
     it('reports a failed update with the save error', async () => {
       mounted = await mountAt('/characterizations/42')
       vi.spyOn(useCharacterizationStore(), 'update').mockResolvedValue(null)
+      await mounted.wrapper.get('[data-testid="char-builder-name"]').setValue('Edited')
 
       saveButton(mounted.wrapper).click()
       await flushPromises()
@@ -644,6 +650,7 @@ describe('CharacterizationBuilderView behavior', () => {
       mounted = await mountAt('/characterizations/42')
       const boom = new Error('network')
       vi.spyOn(useCharacterizationStore(), 'update').mockRejectedValue(boom)
+      await mounted.wrapper.get('[data-testid="char-builder-name"]').setValue('Edited')
 
       saveButton(mounted.wrapper).click()
       await flushPromises()
@@ -715,6 +722,14 @@ describe('CharacterizationBuilderView behavior', () => {
 
       expect(conceptSetsDialog(mounted.wrapper).props('conceptSets')).toEqual([{ id: 1, name: 'First', items: [] }])
       expect(conceptSetsDialog(mounted.wrapper).props('modelValue')).toBe(true)
+    })
+
+    it('marks the draft dirty when a concept set is applied, so it can be saved (#645)', async () => {
+      mounted = await mountAt('/characterizations/42')
+      expect(useCharacterizationStore().isDirty).toBe(false)
+      setupState(mounted.wrapper).handleConceptSetApplied({ name: 'First', items: [] })
+      await flushPromises()
+      expect(useCharacterizationStore().isDirty).toBe(true)
     })
 
     it('deletes an unused set immediately and marks the draft dirty', async () => {

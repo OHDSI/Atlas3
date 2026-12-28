@@ -1,11 +1,12 @@
 // tests/component/ui/AtlasActionToolbar.spec.ts
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
 
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 const vuetify = createVuetify({ components, directives })
 
 function mountWith(slots: Record<string, string> = {}) {
@@ -43,4 +44,11 @@ describe('AtlasActionToolbar', () => {
     expect(wrapper.find('.builder-action-toolbar__actions').exists()).toBe(true)
     expect(wrapper.find('.builder-action-toolbar__divider').exists()).toBe(true)
   })
+})
+
+it('offers sticky actions and a labelled overflow trigger', () => {
+  const w = mount(AtlasActionToolbar, { props: { sticky: true, overflowLabel: 'More options' }, slots: { overflow: '<div>Export</div>' }, global: { plugins: [vuetify] } })
+  expect(w.classes()).toContain('builder-action-toolbar--sticky')
+  expect(w.get('button').attributes('aria-label')).toBe('More options')
+  w.unmount()
 })

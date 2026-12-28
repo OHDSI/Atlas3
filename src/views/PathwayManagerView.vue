@@ -4,12 +4,17 @@
 
 <script setup lang="ts">
 import { onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useNotifications } from '@/stores/notifications'
 import { usePathwayStore } from '@/stores/pathway'
+import { useI18n } from '@/composables/useI18n'
 import PathwayBuilder from '@/components/pathway/PathwayBuilder.vue'
 
 const route = useRoute()
+const router = useRouter()
 const store = usePathwayStore()
+const notify = useNotifications()
+const { tv } = useI18n()
 
 async function loadFromRoute() {
   const id = Number(route.params.id)
@@ -24,7 +29,13 @@ async function loadFromRoute() {
       ) {
         return
       }
-      await store.loadVersionPreview(id, Number(version))
+      const loaded = await store.loadVersionPreview(id, Number(version))
+      if (!loaded && route.params.version === version && Number(route.params.id) === id) {
+        notify.warning(tv('versions.unavailable', { version }), {
+          message: tv('versions.showingCurrent'),
+        })
+        await router.replace({ name: 'pathway-edit', params: { id: String(id) } })
+      }
     } else {
       await store.loadPathway(id)
     }

@@ -154,6 +154,7 @@ describe('ConceptSearchEmbed search box and table wiring', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     store = useConceptSetSearchStore()
+    store.searchTerm = 'aspirin'
     mockSearchConcepts.mockResolvedValue({ success: true, data: RESULTS })
     mockGetConceptRecordCounts.mockResolvedValue(new Map())
     wrapper = mount(ConceptSearchEmbed, { global: { plugins: [vuetify] } })
@@ -291,7 +292,7 @@ describe('ConceptSearchEmbed selection mode', () => {
     await wrapper.vm.$nextTick()
 
     expect(store.allConcepts).toEqual([])
-    expect(wrapper.findComponent({ name: 'ConceptTable' }).props('concepts')).toEqual([])
+    expect(wrapper.find('[data-testid="concept-search-start"]').exists()).toBe(true)
   })
 
   it('enforces the requested domain and hides concept-set add options', async () => {
@@ -303,6 +304,7 @@ describe('ConceptSearchEmbed selection mode', () => {
     expect(store.concepts.map(concept => concept.conceptId)).toEqual([1])
     expect(mockSearchConcepts).toHaveBeenCalledWith('SYNPUF1K', 'diabetes', {
       domain: ['Condition'],
+      signal: expect.any(AbortSignal),
     })
     expect(wrapper.findComponent({ name: 'ConceptAddOptions' }).exists()).toBe(false)
   })
@@ -327,6 +329,7 @@ describe('ConceptSearchEmbed selection mode', () => {
 
     expect(mockSearchConcepts).toHaveBeenCalledWith('SYNPUF1K', 'diabetes', {
       domain: ['Drug'],
+      signal: expect.any(AbortSignal),
     })
   })
 
@@ -357,7 +360,7 @@ describe('ConceptSearchEmbed selection mode', () => {
     expect((wrapper.find('input').element as HTMLInputElement).value).toBe('')
     expect(store.searchTerm).toBe('')
     expect(store.allConcepts).toEqual([])
-    expect(wrapper.findComponent({ name: 'ConceptTable' }).props('concepts')).toEqual([])
+    expect(wrapper.find('[data-testid="concept-search-start"]').exists()).toBe(true)
   })
 
   it('emits cancellation without returning concepts', async () => {

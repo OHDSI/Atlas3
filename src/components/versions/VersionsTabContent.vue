@@ -163,7 +163,6 @@ async function handleCopy(versionNumber: number): Promise<void> {
         props.config.clearPreview()
       } else {
         // Fallback to direct mutation if callback not provided
-        // eslint-disable-next-line vue/no-mutating-props
         props.config.previewVersion.value = null
       }
     }

@@ -218,9 +218,13 @@
               {{ t('common.close') }}
             </AtlasButton>
 
+            <UnsavedChangesIndicator
+              v-if="showUnsavedIndicator"
+              data-testid="cs-editor-unsaved-indicator"
+            />
             <DisabledReasonTooltip :reason="isPreviewing && canWrite ? '' : saveDisabledReason">
               <AtlasButton
-                :disabled="loading || (isPreviewing ? !canWrite : !formValid || !canSubmit)"
+                :disabled="loading || (isPreviewing ? !canWrite : !formValid || !canSubmit || !hasChangesToSave)"
                 :loading="loading"
                 data-testid="cs-editor-primary-btn"
                 @click="embedded ? onApply() : isPreviewing ? requestSavePreviewAsCurrent() : onSave()"
@@ -441,7 +445,7 @@
   <TagSelectionDialog
     v-model="showTagsDialog"
     :selected-tags="selectedTags"
-    @update:selected-tags="selectedTags = $event"
+    @update:selected-tags="onTagsChanged"
   />
 
   <EntityAccessDialog
@@ -891,6 +895,7 @@ import { useNotifications } from '@/stores/notifications'
 import { usePermissions } from '@/composables/usePermissions'
 import { useEntityAccess } from '@/composables/useEntityAccess'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { isConceptMissing, type ConceptSet, type ConceptSetListItem, type Concept, type ConceptSetItem, type ConceptAddFlags } from '@/models/concept-set.types'
 import type { VersionsConfig, VersionsTableItem, User } from '@/components/versions/types'
@@ -950,6 +955,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   save: [conceptSet: ConceptSet]
   apply: [conceptSet: ConceptSet]
+  'created-copy': [conceptSet: ConceptSet]
   delete: [id: number | string]
   'back-to-current': []
 }>()
@@ -992,6 +998,13 @@ const notify = useNotifications()
 const formValid = ref(false)
 const loading = ref(false)
 const hasUnsavedChanges = ref(false)
+// Save and Create are offered only once there is something to save. Apply in
+// an embedded editor hands the set back to its parent, which saves it, so it
+// stays available.
+const hasChangesToSave = computed(() => props.embedded || hasUnsavedChanges.value)
+const showUnsavedIndicator = computed(
+  () => !props.embedded && !isPreviewing.value && hasUnsavedChanges.value
+)
 const editorScope = getCurrentScope()
 const editorClosed = () => editorScope?.active === false
 let editRevision = 0
@@ -1079,6 +1092,11 @@ const showSavePreviewConfirm = ref(false)
 const showTagsDialog = ref(false)
 const showAccessDialog = ref(false)
 const selectedTags = ref<Tag[]>([])
+function onTagsChanged(tags: Tag[]) {
+  selectedTags.value = tags
+  markEdited()
+}
+
 const loadedTags = ref<Tag[]>([])
 // Bulk paste (IDs) dialog state.
 const showPasteDialog = ref(false)
@@ -1347,7 +1365,8 @@ watch(
       form.value = {
         name: newSet.name || '',
       }
-      hasUnsavedChanges.value = false
+      // A name entered in the creation dialog is already an unsaved edit.
+      hasUnsavedChanges.value = isPagePresentation.value && !isEditMode.value && !!form.value.name.trim()
     } else {
       // Reset form for new concept set
       form.value = {
@@ -1375,30 +1394,25 @@ watch(
 // when the editor opened, which marked a freshly-opened set as
 // dirty before the user had touched anything.
 
+async function loadVersionCount(id: ConceptSet['id']): Promise<void> {
+  // An embedded id is a cohort-local CodesetId — querying /conceptset/{id}/version
+  // with it would fetch an unrelated repository set's history.
+  if (props.embedded || !id || typeof id !== 'number') {
+    versionCount.value = 0
+    return
+  }
+  try {
+    const versions = await getConceptSetVersions(id)
+    if (props.conceptSet?.id === id) versionCount.value = versions.length
+  } catch (err) {
+    if (props.conceptSet?.id !== id) return
+    logger.error('ConceptSetEditor', 'Failed to load version count', err)
+    versionCount.value = 0
+  }
+}
+
 // Load version count when concept set changes
-watch(
-  () => props.conceptSet?.id,
-  async id => {
-    // An embedded id is a cohort-local CodesetId — querying /conceptset/{id}/version
-    // with it would fetch an unrelated repository set's history.
-    if (props.embedded) {
-      versionCount.value = 0
-      return
-    }
-    if (id && typeof id === 'number') {
-      try {
-        const versions = await getConceptSetVersions(id)
-        versionCount.value = versions.length
-      } catch (err) {
-        logger.error('ConceptSetEditor', 'Failed to load version count', err)
-        versionCount.value = 0
-      }
-    } else {
-      versionCount.value = 0
-    }
-  },
-  { immediate: true }
-)
+watch(() => props.conceptSet?.id, loadVersionCount, { immediate: true })
 
 // ============================================================================
 // Methods
@@ -1438,6 +1452,7 @@ async function onSave() {
     if (editorClosed() || (!result && original !== store.currentSet)) return
     if (result) {
       const savedId = result?.id
+      if (updating) void loadVersionCount(savedId)
       if (savedId !== undefined && savedId !== null) {
         const savedEditor = store.currentSet
         const tagResult = await store.syncTags(savedId, tagsBeforeSave, tagsToPersist)
@@ -1462,6 +1477,7 @@ async function onSave() {
         return
       }
       hasUnsavedChanges.value = false
+      notify.success(tv(updating ? 'conceptSets.updated' : 'conceptSets.created'))
       emit('save', result)
       if (!isPagePresentation.value) {
         emit('update:modelValue', false)
@@ -1926,6 +1942,7 @@ async function onOptimizeCreate(payload: { name: string; items: ConceptSetItem[]
     notify.success(
       tv('cs.manager.optimizeCreated', { name: created.name })
     )
+    emit('created-copy', created)
   } finally {
     optimizeSaving.value = false
   }

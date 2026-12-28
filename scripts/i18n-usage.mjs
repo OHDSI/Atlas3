@@ -16,7 +16,7 @@ export const SCAN_DIRS = ['src', 'tests'].map(d => join(ROOT, d))
 const LOCALES_DIR = join(ROOT, 'src', 'locales')
 const SOURCE_EXT = /\.(vue|ts|js|mjs|json)$/
 
-const log = (...a) => console.log(...a) // eslint-disable-line no-console
+const log = (...a) => console.log(...a)
 
 export async function sourceFiles(dirs = SCAN_DIRS) {
   const out = []

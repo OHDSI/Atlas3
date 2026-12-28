@@ -101,6 +101,15 @@ watch(
   },
   { immediate: true }
 )
+
+// Back, Forward and links change the query without remounting the view. The
+// query of another page is ignored while this one is being left.
+watch(
+  () => route.query.tab,
+  tab => {
+    if (route.name === 'concepts') activeTab.value = tab === 'search' ? 'search' : 'sets'
+  }
+)
 </script>
 
 <style scoped>

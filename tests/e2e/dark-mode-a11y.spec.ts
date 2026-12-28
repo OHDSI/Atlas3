@@ -95,7 +95,6 @@ test.describe('dark mode colour contrast', () => {
 
       const incomplete = describeIncomplete(results)
       if (incomplete.length) {
-        // eslint-disable-next-line no-console
         console.log(`[dark-mode-a11y] ${route.name}: ${incomplete.length} incomplete colour-contrast node(s) — see KNOWN_INCOMPLETE_REASONS`)
       }
       const unexplained = incomplete.filter(

@@ -36,14 +36,14 @@ Extensible architecture allowing custom plugins to add new features and integrat
 ## Technology Stack
 
 - **Frontend Framework**: Vue 3.5+ (Composition API)
-- **UI Components**: Vuetify 3.5+ (Material Design)
+- **UI Components**: Vuetify 3.13+ (Material Design)
 - **Language**: TypeScript 5.9+ (strict mode)
-- **State Management**: Pinia 2.1+
-- **Routing**: Vue Router 4.2+
+- **State Management**: Pinia 3
+- **Routing**: Vue Router 4.6+
 
 ATLAS v3.0 uses hash-based client routing. Deep links and callback UI URLs should use the `#/...` form (for example `https://localhost/atlas/#/cohorts` or `https://localhost/atlas/#/oauth/callback`).
 - **Charting**: ECharts 6.0+ with vue-echarts
-- **Validation**: Zod (runtime validation)
+- **Validation**: Zod 4 (runtime validation)
 - **Build Tool**: Vite 7.3+
 - **Backend**: WebAPI 3.0 (Java 21, Spring Boot 3.5)
 - **Cache**: TrexSQL (DuckDB-backed query cache, loaded as a WebAPI plugin)
@@ -60,7 +60,7 @@ A working ATLAS v3.0 deployment has three independent components:
 
 ### Prerequisites
 
-- Docker and Docker Compose v2 (the fastest path), **or** for native installs: PostgreSQL 12+, JDK 21, Maven 3.9+, Node.js 20.19+ (or 22.12+) and `npm`, plus [Caddy](https://caddyserver.com/docs/install) to serve the prebuilt frontend.
+- Docker and Docker Compose v2 (the fastest path), **or** for native installs: PostgreSQL 12+, JDK 21, Maven 3.9+, Node.js 24 LTS and `npm`, plus [Caddy](https://caddyserver.com/docs/install) to serve the prebuilt frontend.
 - Git.
 - Roughly 4 GB of free disk for container images and the WebAPI Flyway baseline.
 - A WebAPI build from the v3.0 line: the released image `ohdsi/webapi:3.0.2`, the development image `ghcr.io/ohdsi/webapi:dev`, or a local build of the `master` branch.

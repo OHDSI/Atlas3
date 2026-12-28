@@ -80,9 +80,9 @@ vi.mock('@/components/cohort/CohortTable.vue', () => ({
   }
 }))
 
-vi.mock('@/components/cohort/CohortPagination.vue', () => ({
+vi.mock('@/components/shared/ListPagination.vue', () => ({
   default: {
-    name: 'CohortPagination',
+    name: 'ListPagination',
     template: '<div class="cohort-pagination-mock"></div>',
     props: ['page', 'itemsPerPage', 'itemsPerPageOptions', 'totalItems', 'canGoPrevious', 'canGoNext', 'rangeDisplay']
   }
@@ -201,7 +201,6 @@ describe('CohortsView default view mode', () => {
     vi.clearAllMocks()
     // Install a fresh shim so each test starts with empty storage.
     storageShim = makeStorageShim()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ;(globalThis as any).localStorage = storageShim
   })
 
@@ -210,7 +209,6 @@ describe('CohortsView default view mode', () => {
       wrapper.unmount()
     }
     // Restore to whatever it was (undefined on Node 26).
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     delete (globalThis as any).localStorage
   })
 

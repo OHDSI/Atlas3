@@ -1,3 +1,4 @@
+import { pageItems } from '@/utils/page-items'
 import { ref, computed } from 'vue'
 import { listPathways } from '@/services/pathway.service'
 import type { Pathway } from '@/models/pathway.types'
@@ -93,8 +94,7 @@ export function usePathways() {
   })
   const totalPages = computed(() => Math.max(1, Math.ceil(totalItems.value / itemsPerPage.value)))
   const paginatedPathways = computed(() => {
-    const start = page.value * itemsPerPage.value
-    return filteredPathways.value.slice(start, start + itemsPerPage.value)
+    return pageItems(filteredPathways.value, page.value + 1, itemsPerPage.value)
   })
 
   function clearFilters() {
