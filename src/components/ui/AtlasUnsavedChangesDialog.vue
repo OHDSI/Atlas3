@@ -9,12 +9,13 @@
   >
     <slot />
     <template #actions>
-      <AtlasButton
-        ref="stay"
-        @click="$emit('cancel')"
-      >
-        {{ stayLabel }}
-      </AtlasButton>
+      <span ref="stay">
+        <AtlasButton
+          @click="$emit('cancel')"
+        >
+          {{ stayLabel }}
+        </AtlasButton>
+      </span>
       <AtlasButton
         variant="ghost"
         tone="danger"
@@ -30,8 +31,8 @@
 import { ref } from 'vue'
 import AtlasButton from './AtlasButton.vue'
 import AtlasDialog from './AtlasDialog.vue'
-const stay = ref<{ $el: HTMLElement }>()
-function focusStay() { stay.value?.$el.focus() }
+const stay = ref<HTMLElement>()
+function focusStay() { stay.value?.querySelector('button')?.focus() }
 defineProps<{ modelValue: boolean; title: string; eyebrow?: string; stayLabel: string; discardLabel: string; discardTestId?: string }>()
 defineEmits<{ cancel: []; discard: [] }>()
 </script>

@@ -34,9 +34,9 @@ it('announces save status with a machine-readable timestamp', () => {
 
 it('separates stay and discard actions', async () => {
   const w = mount(AtlasUnsavedChangesDialog, { props: { modelValue: true, title: 'Leave?', stayLabel: 'Stay', discardLabel: 'Discard' }, global: { stubs: { AtlasDialog: { template: '<div><slot name="actions" /></div>' }, AtlasButton: { template: '<button><slot /></button>' } } } })
-  await w.get('button:first-child').trigger('click')
+  await w.get('span button').trigger('click')
   expect(w.emitted('cancel')).toHaveLength(1)
   expect(w.emitted('discard')).toBeUndefined()
-  await w.get('button:last-child').trigger('click')
+  await w.get('button[tone="danger"]').trigger('click')
   expect(w.emitted('discard')).toHaveLength(1)
 })
