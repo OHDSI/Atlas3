@@ -206,10 +206,14 @@
             data-testid="char-builder-import-input"
             @change="handleImportFileChange"
           />
+          <UnsavedChangesIndicator
+            v-if="store.isDirty && !isPreviewing"
+            data-testid="cc-builder-unsaved-indicator"
+          />
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
-              :disabled="!canSave"
+              :disabled="!canSave || (!isPreviewing && !store.isDirty)"
               :loading="saving"
               data-testid="char-builder-save"
               @click="handleSave"
@@ -450,6 +454,7 @@ import type { AtlasSnackbarSeverity } from '@/components/ui'
 import ExplorePrevalenceDialog from '@/components/characterization-results/ExplorePrevalenceDialog.vue'
 import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { isNameTooLong } from '@/utils/asset-name'
 import type { FeatureAnalysisCreateKind } from '@/utils/feature-analysis-create-kind'
@@ -729,6 +734,7 @@ function handleConceptSetApplied(set: { id?: number | string; name: string; item
   else next.push(updatedSet)
 
   draft.value.strataConceptSets = next
+  store.markDirty()
   conceptSetsStore.closeEditor()
   showConceptSetsDialog.value = true
 }

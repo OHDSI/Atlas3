@@ -1116,6 +1116,8 @@
     }
   },
   "profiles": {
+    "findAPerson": "환자 찾기",
+    "openFullProfile": "전체 프로필 열기",
     "personId": "사람(Person) ID",
     "highlightNone": "없음",
     "gender": "성별",

@@ -1116,6 +1116,8 @@
     }
   },
   "profiles": {
+    "findAPerson": "查找患者",
+    "openFullProfile": "打开完整档案",
     "personId": "病人ID",
     "highlightNone": "无",
     "gender": "性别",

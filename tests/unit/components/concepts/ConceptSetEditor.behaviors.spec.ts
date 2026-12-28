@@ -284,6 +284,11 @@ const setActiveTab = async (w: Editor, tab: string) => {
   await nextTick()
 }
 const primary = (w: Editor) => w.get('[data-testid="cs-editor-primary-btn"]')
+// Save and Create need something to save (#645), as they would after a real edit.
+const markEdited = async (w: Editor) => {
+  (w.vm as unknown as { hasUnsavedChanges: boolean }).hasUnsavedChanges = true
+  await nextTick()
+}
 const dialog = (w: Editor, title: string) => w.find(`.dialog-stub[data-title="${title}"]`)
 async function dismissDialog(w: Editor) {
   // AtlasDialog emits both events when its close button is clicked.
@@ -441,6 +446,7 @@ describe('ConceptSetEditor behaviors', () => {
       const store = useConceptSetsStore()
       vi.spyOn(store, 'update').mockResolvedValue(existingSet())
       vi.spyOn(store, 'syncTags').mockResolvedValue({ success: true })
+      await markEdited(w)
       await primary(w).trigger('click')
       await flushPromises()
       expect(w.emitted('save')).toHaveLength(1)
@@ -488,6 +494,7 @@ describe('ConceptSetEditor behaviors', () => {
   describe('name validation', () => {
     it('disables saving while the form is invalid', async () => {
       const w = await mountReady()
+      await markEdited(w)
       const form = w.getComponent({ name: 'VForm' })
       form.vm.$emit('update:modelValue', false)
       await nextTick()
@@ -537,11 +544,35 @@ describe('ConceptSetEditor behaviors', () => {
   })
 
   describe('primary button', () => {
+
+    it('lets a named draft from the creation dialog be saved without another edit', async () => {
+      const w = await mountReady({ presentation: 'page', conceptSet: { name: 'Draft', items: [] } })
+      expect(primary(w).attributes('disabled')).toBeUndefined()
+      expect(w.find('[data-testid="cs-editor-unsaved-indicator"]').exists()).toBe(true)
+    })
+
+    it('stays disabled until there is something to save (#645)', async () => {
+      const w = await mountReady({ presentation: 'page' })
+      expect(primary(w).attributes('disabled')).toBeDefined()
+      expect(w.find('[data-testid="cs-editor-unsaved-indicator"]').exists()).toBe(false)
+      await typeTitle(w, 'Edited')
+      expect(primary(w).attributes('disabled')).toBeUndefined()
+      const dot = w.get('[data-testid="cs-editor-unsaved-indicator"]')
+      expect(dot.attributes('aria-label')).toBe('Unsaved changes')
+    })
+
+    it('keeps Apply available in an embedded editor, without the indicator (#645)', async () => {
+      const w = await mountReady({ embedded: true })
+      expect(primary(w).attributes('disabled')).toBeUndefined()
+      expect(w.find('[data-testid="cs-editor-unsaved-indicator"]').exists()).toBe(false)
+    })
+
     it('save race: rapid submissions send only one create and one close', async () => {
       const w = await mountReady({ conceptSet: { name: 'New', items: [] } })
       const store = useConceptSetsStore()
       const create = vi.spyOn(store, 'create').mockResolvedValue(existingSet())
       vi.spyOn(store, 'syncTags').mockResolvedValue({ success: true })
+      await markEdited(w)
       const button = primary(w)
       await Promise.all([button.trigger('click'), button.trigger('click')])
       await flushPromises()
@@ -558,6 +589,7 @@ describe('ConceptSetEditor behaviors', () => {
       const sync = vi.spyOn(store, 'syncTags').mockImplementationOnce(
         () => new Promise(resolve => { finish = () => resolve({ success: true }) })
       ).mockResolvedValue({ success: true })
+      await markEdited(w)
       await primary(w).trigger('click')
       await flushPromises()
       expect(sync).toHaveBeenCalledOnce()
@@ -586,6 +618,7 @@ describe('ConceptSetEditor behaviors', () => {
         return { success: false, error: 'Offline' }
       }).mockResolvedValue({ success: true })
       w.getComponent({ name: 'TagSelectionDialog' }).vm.$emit('update:selected-tags', [a, b])
+      await nextTick()
       await primary(w).trigger('click')
       await flushPromises()
       expect(w.emitted('save')).toBeUndefined()
@@ -619,6 +652,7 @@ describe('ConceptSetEditor behaviors', () => {
       const w = await mountReady({ conceptSet: { name: 'New', items: [] }, currentSet: null })
       const store = useConceptSetsStore()
       const createSpy = vi.spyOn(store, 'create').mockResolvedValue(null)
+      await markEdited(w)
       await primary(w).trigger('click')
       await flushPromises()
       expect(createSpy).toHaveBeenCalledWith({ name: 'New', items: [] })
@@ -646,6 +680,7 @@ describe('ConceptSetEditor behaviors', () => {
       const w = await mountReady({ conceptSet: set, currentSet: null })
       const store = useConceptSetsStore()
       const updateSpy = vi.spyOn(store, 'update').mockResolvedValue(null)
+      await markEdited(w)
       await primary(w).trigger('click')
       await flushPromises()
       expect(updateSpy).toHaveBeenCalledWith({ ...set, items: [] })
@@ -657,6 +692,7 @@ describe('ConceptSetEditor behaviors', () => {
       const store = useConceptSetsStore()
       const updateSpy = vi.spyOn(store, 'update')
       const createSpy = vi.spyOn(store, 'create').mockResolvedValue(null)
+      await markEdited(w)
       await primary(w).trigger('click')
       await flushPromises()
       expect(updateSpy).not.toHaveBeenCalled()
@@ -686,6 +722,7 @@ describe('ConceptSetEditor behaviors', () => {
         return null
       })
       const danger = vi.spyOn(useNotifications(), 'danger')
+      await markEdited(w)
       await primary(w).trigger('click')
       await flushPromises()
 
@@ -717,6 +754,7 @@ describe('ConceptSetEditor behaviors', () => {
       const store = useConceptSetsStore()
       vi.spyOn(store, 'create').mockResolvedValue({ name: 'New', items: [] })
       const syncSpy = vi.spyOn(store, 'syncTags')
+      await markEdited(w)
       await primary(w).trigger('click')
       await flushPromises()
       expect(syncSpy).not.toHaveBeenCalled()
@@ -751,6 +789,7 @@ describe('ConceptSetEditor behaviors', () => {
       expect(tags.props('modelValue')).toBe(false)
       await primary(w).trigger('click')
       await flushPromises()
+      await markEdited(w)
       await primary(w).trigger('click')
       await flushPromises()
       expect(syncSpy.mock.calls[0]).toEqual([123, [], [tag]])
@@ -762,6 +801,7 @@ describe('ConceptSetEditor behaviors', () => {
       const store = useConceptSetsStore()
       let resolve!: (v: ConceptSet | null) => void
       vi.spyOn(store, 'update').mockReturnValue(new Promise(r => (resolve = r)))
+      await markEdited(w)
       await primary(w).trigger('click')
       await nextTick()
       expect(primary(w).classes()).toContain('v-btn--loading')
@@ -1885,6 +1925,7 @@ describe('ConceptSetEditor behaviors', () => {
     it('is disabled while a save is in flight', async () => {
       const w = await mountReady({ conceptSet: twoItems() })
       vi.spyOn(useConceptSetsStore(), 'update').mockReturnValue(new Promise(() => {}))
+      await markEdited(w)
       await primary(w).trigger('click')
       await nextTick()
       expect(optimize(w).classes()).toContain('v-list-item--disabled')

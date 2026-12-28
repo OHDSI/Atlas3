@@ -1988,6 +1988,7 @@
     }
   },
   "profiles": {
+    "openFullProfile": "Открыть полный профиль",
     "personId": "ID пациента",
     "searchConceptsToHighlight": "Поиск концептов для подсветки",
     "highlightNone": "Нет",

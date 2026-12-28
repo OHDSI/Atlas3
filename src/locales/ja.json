@@ -1426,6 +1426,8 @@
     }
   },
   "profiles": {
+    "findAPerson": "人物を検索",
+    "openFullProfile": "プロフィール全体を開く",
     "personId": "人ID",
     "highlightNone": "なし",
     "gender": "性別",
