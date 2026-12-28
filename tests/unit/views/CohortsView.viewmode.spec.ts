@@ -201,7 +201,6 @@ describe('CohortsView default view mode', () => {
     vi.clearAllMocks()
     // Install a fresh shim so each test starts with empty storage.
     storageShim = makeStorageShim()
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ;(globalThis as any).localStorage = storageShim
   })
 
@@ -210,7 +209,6 @@ describe('CohortsView default view mode', () => {
       wrapper.unmount()
     }
     // Restore to whatever it was (undefined on Node 26).
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     delete (globalThis as any).localStorage
   })
 

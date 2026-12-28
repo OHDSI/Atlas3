@@ -129,7 +129,7 @@ function mapCacheStatusResponse(
   sourceKey: string,
   data: Record<string, unknown>
 ): TrexSQLCacheStatus {
-  let status: 'ready' | 'building' | 'not_built' | 'error' | 'stale' = 'not_built'
+  let status: 'ready' | 'building' | 'not_built' | 'error' | 'stale'
 
   if (data.activeJob) {
     status = 'building'

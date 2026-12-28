@@ -62,7 +62,7 @@ The `npm run build` command:
 - Global auto-import via `vite-plugin-vuetify`
 - Responsive grid system
 
-**Important**: Atlas is migrating to custom wrapper components (`AtlasButton`, `AtlasCard`, etc.) to standardize and reduce direct Vuetify dependency. See [.eslintrc.cjs](../.eslintrc.cjs) for restricted HTML elements.
+**Important**: Atlas is migrating to custom wrapper components (`AtlasButton`, `AtlasCard`, etc.) to standardize and reduce direct Vuetify dependency. See [eslint.config.mjs](../eslint.config.mjs) for restricted HTML elements.
 
 **Docs**: https://vuetifyjs.com/
 
@@ -142,7 +142,7 @@ npm run lint     # Lint and auto-fix issues
 
 **Git Hook**: Linting runs automatically before every commit via Husky (blocks commits with lint errors)
 
-**See**: [.eslintrc.cjs](../.eslintrc.cjs)
+**See**: [eslint.config.mjs](../eslint.config.mjs)
 
 ### Prettier 3.1+
 **Purpose**: Code formatter (enforces consistent style)  
@@ -424,7 +424,7 @@ npm run prepare               # Install git hooks (runs on npm install)
 | [tsconfig.json](../tsconfig.json) | TypeScript compiler settings |
 | [vitest.config.ts](../vitest.config.ts) | Unit test configuration |
 | [playwright.config.ts](../playwright.config.ts) | E2E test configuration |
-| [.eslintrc.cjs](../.eslintrc.cjs) | ESLint rules |
+| [eslint.config.mjs](../eslint.config.mjs) | ESLint rules |
 | [.prettierrc](../.prettierrc) | Prettier formatter config |
 | [.husky/](../.husky/) | Git hook definitions |
 | [Caddyfile](../Caddyfile) | Web server config |

@@ -48,7 +48,7 @@ async function writeJson(path, value) {
   await writeFile(path, JSON.stringify(value, null, 2) + '\n', 'utf8')
 }
 
-const log = (...a) => console.log(...a) // eslint-disable-line no-console
+const log = (...a) => console.log(...a)
 
 async function loadCommon(code) {
   const en = await readJson(localePath(SOURCE_LOCALE))
@@ -238,7 +238,7 @@ function requireCode(code) {
 }
 
 function fail(msg) {
-  console.error(`✗ ${msg}`) // eslint-disable-line no-console
+  console.error(`✗ ${msg}`)
   process.exit(1)
 }
 

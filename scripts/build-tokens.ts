@@ -8,5 +8,4 @@ import { generateTokensCss } from '../src/ui/build-tokens'
 const here = dirname(fileURLToPath(import.meta.url))
 const out = resolve(here, '../src/ui/tokens.css')
 writeFileSync(out, generateTokensCss(tokens), 'utf8')
-// eslint-disable-next-line no-console
 console.log(`wrote ${out}`)

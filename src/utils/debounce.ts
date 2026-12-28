@@ -99,12 +99,10 @@ export function throttle<T extends (...args: Parameters<T>) => ReturnType<T>>(
   }
 
   const throttled = function (this: unknown, ...args: Parameters<T>): void {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
     lastCall = { context: this, args }
 
     if (!inThrottle) {
       // Execute immediately on first call
-      // eslint-disable-next-line @typescript-eslint/no-this-alias
       executeThrottled(this, args)
     }
   }
