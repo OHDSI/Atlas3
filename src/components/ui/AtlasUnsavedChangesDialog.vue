@@ -30,7 +30,7 @@
 import { ref } from 'vue'
 import AtlasButton from './AtlasButton.vue'
 import AtlasDialog from './AtlasDialog.vue'
-const stay = ref<InstanceType<typeof AtlasButton>>()
+const stay = ref<{ $el: HTMLElement }>()
 function focusStay() { stay.value?.$el.focus() }
 defineProps<{ modelValue: boolean; title: string; eyebrow?: string; stayLabel: string; discardLabel: string; discardTestId?: string }>()
 defineEmits<{ cancel: []; discard: [] }>()
