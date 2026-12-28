@@ -43,6 +43,7 @@ const expectedVersionPreviewRoute: Record<VersionsConfig['assetType'], string> =
   'pathway-analysis': 'pathway-version-preview',
   ir: 'incidence-rate-version-preview',
   characterization: 'characterization-version-preview',
+  reusable: 'reusable-version-preview',
 }
 
 describe('version-preview navigation targets resolve to real routes', () => {
@@ -70,6 +71,7 @@ const expectedDetailRoute: Partial<Record<VersionsConfig['assetType'], string>> 
   'pathway-analysis': 'pathway-edit',
   ir: 'incidence-rate-edit',
   characterization: 'characterization-edit',
+  reusable: 'reusable-edit',
 }
 
 describe('post-copy navigation targets resolve to real routes', () => {

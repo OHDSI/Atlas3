@@ -44,6 +44,7 @@ import { getVersions as getConceptSetVersions } from '@/services/concept-set-ver
 import { getPathwayVersions } from '@/services/pathway-versions.service'
 import { getIncidenceRateVersions } from '@/services/incidence-rate-versions.service'
 import { getVersions as getCharacterizationVersions } from '@/services/characterization-versions.service'
+import { getReusableVersions } from '@/services/reusable-versions.service'
 import { logger } from '@/utils/logger'
 import { useI18n } from '@/composables/useI18n'
 
@@ -73,7 +74,9 @@ export function useVersions(config: VersionsConfig) {
           ? getIncidenceRateVersions
           : config.assetType === 'characterization'
             ? getCharacterizationVersions
-            : getConceptSetVersions
+            : config.assetType === 'reusable'
+              ? getReusableVersions
+              : getConceptSetVersions
 
   /**
    * Load versions from API and prepend current version row

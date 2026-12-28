@@ -28,6 +28,7 @@ const copyConceptSet = vi.fn()
 const copyPathway = vi.fn()
 const copyIR = vi.fn()
 const copyCharacterization = vi.fn()
+const copyReusable = vi.fn()
 const getPathwayVersions = vi.fn()
 
 vi.mock('@/services/cohort-definition-versions.service', () => ({
@@ -55,6 +56,12 @@ vi.mock('@/services/characterization-versions.service', () => ({
   getVersions: vi.fn().mockResolvedValue([]),
   updateVersion: vi.fn(),
   copyVersion: (...args: unknown[]) => copyCharacterization(...args),
+}))
+
+vi.mock('@/services/reusable-versions.service', () => ({
+  getReusableVersions: vi.fn().mockResolvedValue([]),
+  updateReusableVersion: vi.fn(),
+  copyReusableVersion: (...args: unknown[]) => copyReusable(...args),
 }))
 
 const VersionsTableStub = defineComponent({
@@ -111,6 +118,7 @@ const copyServices = {
   'pathway-analysis': copyPathway,
   ir: copyIR,
   characterization: copyCharacterization,
+  reusable: copyReusable,
 } as const
 
 async function flushAsync() {
@@ -127,6 +135,7 @@ describe('VersionsTabContent handleCopy dispatch', () => {
     copyPathway.mockResolvedValue({ id: 103 })
     copyIR.mockResolvedValue({ id: 104 })
     copyCharacterization.mockResolvedValue({ id: 105 })
+    copyReusable.mockResolvedValue({ id: 106 })
     getPathwayVersions.mockResolvedValue([])
   })
 
