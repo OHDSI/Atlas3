@@ -1,5 +1,8 @@
 <template>
-  <div class="builder-action-toolbar">
+  <div
+    class="builder-action-toolbar"
+    :class="{ 'builder-action-toolbar--sticky': sticky }"
+  >
     <div
       v-if="$slots.status"
       class="builder-action-toolbar__status"
@@ -7,20 +10,34 @@
       <slot name="status" />
     </div>
     <span
-      v-if="$slots.status && $slots.actions"
+      v-if="$slots.status && ($slots.actions || $slots.overflow)"
       class="builder-action-toolbar__divider"
       aria-hidden="true"
     />
     <div
-      v-if="$slots.actions"
+      v-if="($slots.actions || $slots.overflow)"
       class="builder-action-toolbar__actions"
     >
       <slot name="actions" />
+      <AtlasMenu v-if="$slots.overflow && overflowLabel">
+        <template #activator="{ props }">
+          <AtlasIconButton
+            v-bind="props"
+            :aria-label="overflowLabel"
+            icon="mdi-dots-vertical"
+            variant="text"
+          />
+        </template>
+        <slot name="overflow" />
+      </AtlasMenu>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import AtlasMenu from './AtlasMenu.vue'
+import AtlasIconButton from './AtlasIconButton.vue'
+defineProps<{ sticky?: boolean; overflowLabel?: string }>()
 // Shared action-row layout for every builder/editor page (cohort, pathway,
 // incidence rate, characterization, feature analysis). Two slots, with a
 // 1px vertical divider auto-inserted between them when both are present.
@@ -53,12 +70,14 @@
 <style scoped lang="scss">
 .builder-action-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
 .builder-action-toolbar__status {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -73,7 +92,18 @@
 
 .builder-action-toolbar__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+.builder-action-toolbar--sticky {
+  position: sticky;
+  top: var(--atlas-toolbar-offset, 0);
+  z-index: 2;
+  background: rgb(var(--v-theme-surface));
+}
+@media (max-width: 600px) {
+  .builder-action-toolbar__divider { display: none; }
+  .builder-action-toolbar__actions { margin-inline-start: auto; }
 }
 </style>
