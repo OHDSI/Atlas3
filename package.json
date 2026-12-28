@@ -46,7 +46,7 @@
     "prebuild": "npm run tokens:build && npm run vendor:build -- --production && npm run generate:routes",
     "ui:dev": "histoire dev",
     "ui:build": "histoire build",
-    "lib:build": "npm run tokens:build && vite build --config vite.lib.config.ts"
+    "lib:build": "npm run tokens:build && vite build --config vite.lib.config.ts && node scripts/check-ui-declarations.mjs"
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",
