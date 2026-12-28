@@ -46,6 +46,9 @@ function mountComponent(props = {}) {
     global: {
       plugins: [vuetify],
       stubs: {
+        AtlasMenu: {
+          template: '<div><slot name="activator" :props="{}" /><slot /></div>'
+        },
         VTooltip: {
           template: '<div><slot name="activator" :props="{}" /><slot /></div>'
         }
@@ -156,50 +159,17 @@ describe('CohortFilters', () => {
     })
   })
 
-  describe('Date Change Handlers', () => {
-    it('should update created from date and close picker', () => {
-      const wrapper = mountComponent()
-      const testDate = new Date('2024-01-15')
-
-      wrapper.vm.showCreatedFromPicker = true
-      wrapper.vm.handleCreatedFromChange(testDate)
-
-      expect(wrapper.vm.localFilters.createdDateRange.from).toEqual(testDate)
-      expect(wrapper.vm.showCreatedFromPicker).toBe(false)
-    })
-
-    it('should update created to date and close picker', () => {
-      const wrapper = mountComponent()
-      const testDate = new Date('2024-02-20')
-
-      wrapper.vm.showCreatedToPicker = true
-      wrapper.vm.handleCreatedToChange(testDate)
-
-      expect(wrapper.vm.localFilters.createdDateRange.to).toEqual(testDate)
-      expect(wrapper.vm.showCreatedToPicker).toBe(false)
-    })
-
-    it('should update modified from date and close picker', () => {
-      const wrapper = mountComponent()
-      const testDate = new Date('2024-03-10')
-
-      wrapper.vm.showModifiedFromPicker = true
-      wrapper.vm.handleModifiedFromChange(testDate)
-
-      expect(wrapper.vm.localFilters.modifiedDateRange.from).toEqual(testDate)
-      expect(wrapper.vm.showModifiedFromPicker).toBe(false)
-    })
-
-    it('should update modified to date and close picker', () => {
-      const wrapper = mountComponent()
-      const testDate = new Date('2024-04-25')
-
-      wrapper.vm.showModifiedToPicker = true
-      wrapper.vm.handleModifiedToChange(testDate)
-
-      expect(wrapper.vm.localFilters.modifiedDateRange.to).toEqual(testDate)
-      expect(wrapper.vm.showModifiedToPicker).toBe(false)
-    })
+  it.each([
+    ['createdDateRange', 'from', 0],
+    ['createdDateRange', 'to', 1],
+    ['modifiedDateRange', 'from', 2],
+    ['modifiedDateRange', 'to', 3],
+  ] as const)('binds the %s %s picker', async (range, end, index) => {
+    const wrapper = mountComponent()
+    await wrapper.get('.cohort-filters__menu-btn').trigger('click')
+    const date = new Date(2024, 2, 10)
+    wrapper.findAllComponents({ name: 'AtlasDatePicker' })[index]!.vm.$emit('update:modelValue', date)
+    expect(wrapper.vm.localFilters[range][end]).toEqual(date)
   })
 
   describe('removeTag', () => {
@@ -225,6 +195,26 @@ describe('CohortFilters', () => {
       wrapper.vm.removeTag('nonexistent')
 
       expect(wrapper.vm.localFilters.selectedTags).toEqual(['tag1', 'tag2'])
+    })
+  })
+
+  describe('author field', () => {
+    it('emits an empty author, not null, when the field is cleared', async () => {
+      const wrapper = mountComponent({ filters: { ...defaultFilters, author: 'John Doe' } })
+      ;(wrapper.vm as unknown as { filtersMenuOpen: boolean }).filtersMenuOpen = true
+      await wrapper.vm.$nextTick()
+
+      const author = wrapper
+        .findAllComponents({ name: 'VAutocomplete' })
+        .find(c => (c.props('items') as string[]).includes('John Doe'))
+      expect(author).toBeTruthy()
+      author!.vm.$emit('update:modelValue', null)
+      await wrapper.vm.$nextTick()
+
+      const events = wrapper.emitted('update:filters')
+      expect(events).toBeTruthy()
+      const last = events![events!.length - 1][0] as FilterState
+      expect(last.author).toBe('')
     })
   })
 

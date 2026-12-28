@@ -1,3 +1,4 @@
+import { ConceptSetCreateError } from '@/services/concept-set-create-error'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import type {
@@ -7,6 +8,7 @@ import type {
   ConceptSetItem,
   ConceptSetListItem,
 } from '@/models/concept-set.types'
+import { ApiError } from '@/services/api-error'
 
 vi.mock('@/services/concept-set.service', () => ({
   getAllConceptSets: vi.fn(),
@@ -230,6 +232,68 @@ describe('concept-sets store behaviors', () => {
   })
 
   describe('create / update / copy / remove', () => {
+    it('retains the created id and live rows on a partial save', async () => {
+      const store = useConceptSetsStore()
+      store.openCreateEditor()
+      const draft = store.currentSet!
+      const reply = deferred<ConceptSet>()
+      vi.mocked(createConceptSet).mockReturnValueOnce(reply.promise)
+      const pending = store.create({ name: 'Submitted', items: draft.items })
+      store.addConceptToSet(concept(2))
+      reply.reject(new ConceptSetCreateError(17, new Error('Offline')))
+      expect(await pending).toBeNull()
+      expect(store.error).toBe('Offline')
+      expect(store.currentSet).toBe(draft)
+      expect(draft).toMatchObject({ id: 17, name: 'Submitted', items: [{ conceptId: 2 }] })
+    })
+
+    it('does not adopt a partial save from a different draft', async () => {
+      const store = useConceptSetsStore()
+      store.openCreateEditor()
+      const reply = deferred<ConceptSet>()
+      vi.mocked(createConceptSet).mockReturnValueOnce(reply.promise)
+      const pending = store.create(store.currentSet!)
+      store.openCreateEditor(undefined, 'Other')
+      reply.reject(new ConceptSetCreateError(17, new Error('Offline')))
+      expect(await pending).toBeNull()
+      expect(store.currentSet?.id).toBeUndefined()
+      expect(store.error).toBeNull()
+    })
+
+    it.each(['create', 'update'] as const)('save race: %s freezes the submitted flags and retains newer edits', async action => {
+      const store = useConceptSetsStore()
+      const original = [item(1), item(1, { isExcluded: true })]
+      store.currentSet = { id: action === 'create' ? undefined : 7, name: 'Edited', items: original }
+      const api = action === 'create' ? createConceptSet : updateConceptSet
+      const reply = deferred<ConceptSet>()
+      vi.mocked(api).mockReturnValueOnce(reply.promise)
+      const pending = store[action](store.currentSet)
+      store.toggleConceptItemFlag(store.currentSet.items[0]!, 'includeMapped')
+      store.addConceptToSet(concept(2))
+      reply.resolve(set(7, [item(1), item(1, { isExcluded: true })], 'Edited'))
+      await pending
+      expect(vi.mocked(api).mock.calls[0]![0].items).toEqual([item(1), item(1, { isExcluded: true })])
+      expect(store.currentSet?.id).toBe(7)
+      expect(store.currentSet?.items).toMatchObject([
+        { conceptId: 1, includeMapped: true }, { conceptId: 1, isExcluded: true }, { conceptId: 2 },
+      ])
+    })
+
+    it.each(['create', 'update'] as const)('save race: %s cannot replace another editor during list refresh', async action => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(7)
+      const refresh = deferred<ConceptSetListItem[]>()
+      vi.mocked(getAllConceptSets).mockReturnValueOnce(refresh.promise)
+      vi.mocked(action === 'create' ? createConceptSet : updateConceptSet).mockResolvedValueOnce(set(7))
+      const pending = store[action](store.currentSet)
+      await Promise.resolve()
+      expect(getAllConceptSets).toHaveBeenCalledOnce()
+      store.currentSet = set(88)
+      refresh.resolve([])
+      await pending
+      expect(store.currentSet).toEqual(set(88))
+    })
+
     it('create shows loading while pending and clears it after a failure', async () => {
       const store = useConceptSetsStore()
       const pending = deferred<ConceptSet>()
@@ -298,6 +362,38 @@ describe('concept-sets store behaviors', () => {
       expect(store.error).toBe('quota')
     })
 
+    it('create reports a duplicate name instead of the raw 409 server text', async () => {
+      const store = useConceptSetsStore()
+      vi.mocked(createConceptSet).mockRejectedValueOnce(
+        new ApiError('HTTP 409: Key (concept_set_name)=(Taken) already exists.', 409, null)
+      )
+
+      await expect(store.create({ name: 'Taken', items: [] })).resolves.toBeNull()
+      expect(store.error).toBe(
+        'A concept set with this name already exists. Choose a different name.'
+      )
+    })
+
+    it('update reports a duplicate name instead of the raw 409 server text', async () => {
+      const store = useConceptSetsStore()
+      vi.mocked(updateConceptSet).mockRejectedValueOnce(
+        new ApiError('HTTP 409: Key (concept_set_name)=(Taken) already exists.', 409, null)
+      )
+
+      await expect(store.update(set(1))).resolves.toBeNull()
+      expect(store.error).toBe(
+        'A concept set with this name already exists. Choose a different name.'
+      )
+    })
+
+    it('create keeps the server message for errors other than a name conflict', async () => {
+      const store = useConceptSetsStore()
+      vi.mocked(createConceptSet).mockRejectedValueOnce(new ApiError('HTTP 500: boom', 500, null))
+
+      await expect(store.create({ name: 'New', items: [] })).resolves.toBeNull()
+      expect(store.error).toBe('HTTP 500: boom')
+    })
+
     it('remove drops only the deleted set and keeps an unrelated open set', async () => {
       const store = useConceptSetsStore()
       store.conceptSets = [{ id: 1, name: 'a' }, { id: 2, name: 'b' }] as ConceptSetListItem[]
@@ -326,6 +422,15 @@ describe('concept-sets store behaviors', () => {
   })
 
   describe('syncTags', () => {
+    it('save race: ignores old tag responses when the same set is reopened', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(7)
+      const pending = store.syncTags(7, [], [])
+      store.currentSet = { ...set(7), tags: [{ id: 2, name: 'Newer tag' }] }
+      await pending
+      expect(store.currentSet.tags).toEqual([{ id: 2, name: 'Newer tag' }])
+    })
+
     it('leaves another open set untouched', async () => {
       const store = useConceptSetsStore()
       store.currentSet = { ...set(8), tags: [{ id: 1, name: 'mine' }] } as ConceptSet
@@ -556,6 +661,47 @@ describe('concept-sets store behaviors', () => {
       await expect(store.savePreviewAsCurrent()).resolves.toBe(true)
       expect(store.isDirty).toBe(false)
       expect(store.previewVersion).toBeNull()
+      expect(store.latestSavedSet).toBeNull()
+    })
+
+    it('keeps the latest saved set aside while a version is previewed', async () => {
+      const store = useConceptSetsStore()
+      const latest = set(1, [item(1)], 'Latest')
+      store.currentSet = latest
+      vi.mocked(getVersion).mockResolvedValue(versioned)
+
+      await store.loadVersionPreview(3)
+      expect(store.currentSet?.name).toBe('Historic')
+      expect(store.latestSavedSet).toEqual(latest)
+
+      vi.mocked(getVersion).mockResolvedValueOnce({ ...versioned, versionDTO: { version: 2 } as never })
+      await store.loadVersionPreview(2)
+      expect(store.latestSavedSet).toEqual(latest)
+    })
+
+    it('takes the freshly loaded set as the latest when previewing another set', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1, [item(1)], 'First')
+      vi.mocked(getVersion).mockResolvedValue(versioned)
+      await store.loadVersionPreview(3)
+
+      vi.mocked(getConceptSetById).mockResolvedValueOnce(set(2, [item(2)], 'Second'))
+      vi.mocked(getVersion).mockResolvedValueOnce({ ...versioned, entityDTO: { id: 2, name: 'Old second' } })
+      await store.loadVersionPreview(3, 2)
+
+      expect(store.latestSavedSet?.name).toBe('Second')
+    })
+
+    it('forgets the latest saved set when the preview is cleared', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1)
+      vi.mocked(getVersion).mockResolvedValueOnce(versioned)
+      await store.loadVersionPreview(3)
+      vi.mocked(getConceptSetById).mockResolvedValueOnce(set(1))
+
+      await store.clearPreviewVersion()
+
+      expect(store.latestSavedSet).toBeNull()
     })
   })
 
@@ -751,6 +897,74 @@ describe('concept-sets store behaviors', () => {
       await store.resolveIncluded('K')
       expect(store.includedError).toBe('Failed to resolve concept set')
       expect(store.includedLoading).toBe(false)
+    })
+  })
+
+  describe('sourceCodesResolved (#509)', () => {
+    async function resolveBoth(store: ReturnType<typeof useConceptSetsStore>) {
+      await store.resolveIncluded('K')
+      await store.resolveSourceCodes('K')
+    }
+
+    beforeEach(() => {
+      vi.mocked(resolveConceptSetExpression).mockResolvedValue([concept(1), concept(2)])
+      vi.mocked(getMappedSourceCodes).mockResolvedValue([concept(10), concept(11), concept(12)])
+    })
+
+    it('is unknown until source codes are resolved for the open expression', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1, [item(1)])
+      expect(store.sourceCodesResolved).toBe(false)
+
+      await store.resolveIncluded('K')
+      expect(store.sourceCodesResolved).toBe(false)
+
+      await store.resolveSourceCodes('K')
+      expect(store.sourceCodesResolved).toBe(true)
+      expect(store.sourceCodeItems).toHaveLength(3)
+    })
+
+    it('becomes unknown again when the expression changes', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1, [item(1)])
+      await resolveBoth(store)
+      expect(store.sourceCodesResolved).toBe(true)
+
+      store.currentSet!.items[0].includeDescendants = true
+      expect(store.sourceCodesResolved).toBe(false)
+
+      store.currentSet!.items[0].includeDescendants = false
+      expect(store.sourceCodesResolved).toBe(true)
+
+      store.currentSet!.items.push(item(2))
+      expect(store.sourceCodesResolved).toBe(false)
+    })
+
+    it('stays unknown when source codes resolve against stale included concepts', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1, [item(1)])
+      await store.resolveIncluded('K')
+      store.currentSet!.items.push(item(2))
+
+      await store.resolveSourceCodes('K')
+
+      expect(store.sourceCodesResolved).toBe(false)
+    })
+
+    it('is known (zero) for an empty set', () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1, [])
+      expect(store.sourceCodesResolved).toBe(true)
+    })
+
+    it('is unknown again after a reset', async () => {
+      const store = useConceptSetsStore()
+      store.currentSet = set(1, [item(1)])
+      await resolveBoth(store)
+
+      store.resetIncluded()
+
+      expect(store.sourceCodesResolved).toBe(false)
     })
   })
 

@@ -55,8 +55,10 @@ import {
   getConceptById,
   getConceptsByIds,
   getMappedSourceCodes,
+  getStandardConceptMappings,
   getConceptsBySourceCodes,
   getConceptRecordCounts,
+  fetchConceptRecordCounts,
   getRecommendedConcepts,
   findSeedConceptForSearchTerms,
   NoMatchingConceptError,
@@ -378,6 +380,73 @@ describe('ConceptSearchService', () => {
     })
   })
 
+  describe('getStandardConceptMappings', () => {
+    const standardConcept = (id: number, mappedFrom: Array<number | string>) => ({
+      CONCEPT_ID: id,
+      CONCEPT_NAME: `Standard ${id}`,
+      DOMAIN_ID: 'Condition',
+      VOCABULARY_ID: 'SNOMED',
+      CONCEPT_CLASS_ID: 'Clinical Finding',
+      STANDARD_CONCEPT: 'S',
+      STANDARD_CONCEPT_CAPTION: 'Standard',
+      CONCEPT_CODE: String(id),
+      INVALID_REASON: 'V',
+      INVALID_REASON_CAPTION: 'Valid',
+      RELATIONSHIPS: [{ RELATIONSHIP_NAME: 'Maps to', RELATIONSHIP_DISTANCE: 1 }],
+      mapped_from: mappedFrom,
+    })
+
+    it('POSTs the concept-id array to related-standard and maps the response', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () =>
+          Promise.resolve(JSON.stringify([standardConcept(201826, [45542738, '44824073'])])),
+      })
+
+      const result = await getStandardConceptMappings('SYNPUF1K', [45542738, 44824073])
+
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/vocabulary/SYNPUF1K/related-standard'),
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify([45542738, 44824073]),
+        })
+      )
+      expect(result).toHaveLength(1)
+      expect(result[0].concept).toMatchObject({
+        conceptId: 201826,
+        conceptName: 'Standard 201826',
+        vocabularyId: 'SNOMED',
+        standardConcept: 'S',
+      })
+      expect(result[0].mappedFromIds).toEqual([45542738, 44824073])
+    })
+
+    it('returns [] without a request when no concept ids are given', async () => {
+      await expect(getStandardConceptMappings('SYNPUF1K', [])).resolves.toEqual([])
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('rejects an invalid source key', async () => {
+      await expect(getStandardConceptMappings('', [1])).rejects.toThrow('Invalid vocabulary source')
+    })
+
+    it('throws and logs when the response is malformed', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify([{ CONCEPT_ID: 'nope' }])),
+      })
+
+      await expect(getStandardConceptMappings('SYNPUF1K', [1])).rejects.toThrow(
+        'Invalid standard concept mapping response format'
+      )
+      expect(logger.error).toHaveBeenCalled()
+    })
+  })
+
   describe('getMappedSourceCodes', () => {
     const sourceConcept = (id: number, code: string, vocab: string) => ({
       CONCEPT_ID: id,
@@ -657,6 +726,79 @@ describe('ConceptSearchService', () => {
     })
   })
 
+
+  describe('fetchConceptRecordCounts', () => {
+    it('returns the parsed counts on success', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify([{ '123': [1, 2, 3, 4] }])),
+      })
+
+      const result = await fetchConceptRecordCounts('TEST', [123])
+
+      expect(result.get(123)).toEqual({
+        recordCount: 1,
+        descendantRecordCount: 2,
+        personCount: 3,
+        descendantPersonCount: 4,
+      })
+    })
+
+    it('keeps the record counts when person counts are disabled in WebAPI', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify([{ '123': [800, 1200] }])),
+      })
+
+      const result = await fetchConceptRecordCounts('TEST', [123])
+
+      expect(result.get(123)).toStrictEqual({
+        recordCount: 800,
+        descendantRecordCount: 1200,
+        personCount: undefined,
+        descendantPersonCount: undefined,
+      })
+    })
+
+    it('keeps explicit zero counts', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify([{ '123': [0, 5, 0, 2] }, { '456': [0, 0] }])),
+      })
+
+      const result = await fetchConceptRecordCounts('TEST', [123, 456])
+
+      expect(result.get(123)).toStrictEqual({
+        recordCount: 0,
+        descendantRecordCount: 5,
+        personCount: 0,
+        descendantPersonCount: 2,
+      })
+      expect(result.get(456)).toMatchObject({ recordCount: 0, descendantRecordCount: 0 })
+    })
+
+    it('skips the request for an empty id list', async () => {
+      const result = await fetchConceptRecordCounts('TEST', [])
+
+      expect(result.size).toBe(0)
+      expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it('rejects when the request fails so callers can tell failure from no counts', async () => {
+      mockFetch.mockRejectedValueOnce(new Error('Network error'))
+
+      await expect(fetchConceptRecordCounts('TEST', [123])).rejects.toThrow()
+    })
+
+    it('rejects on an HTTP error status', async () => {
+      mockFetch.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Server Error' })
+
+      await expect(fetchConceptRecordCounts('TEST', [123])).rejects.toThrow()
+    })
+  })
   describe('findSeedConceptForSearchTerms', () => {
     const row = (id: number, name: string) => ({
       CONCEPT_ID: id,
@@ -790,7 +932,7 @@ describe('ConceptSearchService', () => {
       expect(mapConceptFromAPI).toHaveBeenCalledWith(mockResponse[0], 0, mockResponse)
     })
 
-    it('should map results without RELATIONSHIPS when not provided', async () => {
+    it('should map results without RELATIONSHIPS to an empty derivation list', async () => {
       const mockResponse = [
         {
             CONCEPT_ID: 1000,
@@ -818,7 +960,7 @@ describe('ConceptSearchService', () => {
 
       expect(result.available).toBe(true)
       expect(result.concepts).toHaveLength(1)
-      expect(result.concepts[0].relationships).toBeUndefined()
+      expect(result.concepts[0].relationships).toEqual([])
     })
 
     it('should accept the WebAPI RecommendedConcept shape, which omits validity dates and null fields', async () => {

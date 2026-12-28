@@ -10,6 +10,7 @@ Boolean checkbox wrapping Vuetify's `VCheckbox` with brand label/required/error 
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
+| `standalone` | `boolean` | `false` | Render a compact checkbox for table rows and flags. Provide a label or accessible name. |
 | `modelValue` | `boolean` | `false` | Checked state. Use v-model. |
 | `label` | `string` | — | Checkbox label. |
 | `disabled` | `boolean` | `false` | Disables the checkbox. |

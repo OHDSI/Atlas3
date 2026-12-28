@@ -48,6 +48,8 @@ const emit = defineEmits<{
 const store = props.selectionMode
   ? useConceptPickerSearchStore()
   : useConceptSetSearchStore()
+// The picker store outlives each dialog opening, while the search box always starts empty.
+if (props.selectionMode) store.clearSearch()
 const conceptSetsStore = useConceptSetsStore()
 const search = ref<InstanceType<typeof ConceptSearch>>()
 const conceptsInSet = computed(() => {

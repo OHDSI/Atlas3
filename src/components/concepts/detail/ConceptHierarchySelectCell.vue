@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AtlasCheckbox } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 
 defineProps<{
@@ -15,8 +16,9 @@ const { tv } = useI18n()
 
 <template>
   <td>
-    <v-checkbox-btn
+    <AtlasCheckbox
       v-if="canAdd"
+      standalone
       :model-value="selected"
       :aria-label="tv('components.conceptTable.selectConcept', { name: conceptName })"
       density="compact"

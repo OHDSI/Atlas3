@@ -2,8 +2,8 @@ name: Publish @ohdsi/atlas-ui
 
 on:
   push:
-    branches: [develop]
-    tags: ['atlas-ui-v*']
+    branches: [main, develop, 'release/*']
+    tags: ['v*']
   workflow_dispatch:
 
 jobs:
@@ -12,31 +12,37 @@ jobs:
     permissions: { contents: read, packages: write }
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: '24.x'
           registry-url: 'https://npm.pkg.github.com'
           scope: '@ohdsi'
           cache: 'npm'
+
+      - name: Set build version and publishing tags
+        id: version
+        if: github.event_name != 'pull_request'
+        run: bash .github/scripts/set-build-version.sh >> "$GITHUB_OUTPUT"
+
       - run: npm ci
       - run: npm run lib:build
-      - name: Stamp prerelease version on develop
-        if: github.ref == 'refs/heads/develop'
-        run: |
-          cd packages/atlas-ui
-          TS=$(date +%Y%m%d%H%M%S); SHA=$(git rev-parse --short HEAD)
-          npm version --no-git-tag-version "$(node -p "require('./package.json').version")-$TS-$SHA"
       - name: Publish
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.ref_type == 'branch' || startsWith(github.ref, 'refs/tags/v')
         working-directory: packages/atlas-ui
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/develop" ]; then npm publish --tag next; else npm publish; fi
+          if [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            npm publish --tag "${NPM_TAG:?Missing branch tag}"
+          else
+            npm publish
+          fi
         env:
+          NPM_TAG: ${{ steps.version.outputs.npm_tag }}
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Published unscoped on npmjs as atlas3-ui; GitHub Packages only accepts the @ohdsi name.
       - name: Pack for npmjs
-        if: startsWith(github.ref, 'refs/tags/atlas-ui-v')
+        if: startsWith(github.ref, 'refs/tags/v')
         working-directory: packages/atlas-ui
         run: |
           npm pkg delete publishConfig
@@ -45,7 +51,7 @@ jobs:
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/npmjs"
 
       - name: Upload npmjs package
-        if: startsWith(github.ref, 'refs/tags/atlas-ui-v')
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
           name: npmjs-package
@@ -54,7 +60,7 @@ jobs:
 
   publish-npmjs:
     needs: publish
-    if: startsWith(github.ref, 'refs/tags/atlas-ui-v')
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     environment: npmjs
     permissions:
@@ -72,4 +78,4 @@ jobs:
       - name: Publish to npmjs
         run: npm publish ./*.tgz --access public
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPMJS }}

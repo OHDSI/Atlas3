@@ -4,6 +4,8 @@ import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import { computed } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
 import NavBar from '@/components/shared/NavBar.vue'
 import { generatePluginMenuItems } from '@/plugins/navigation/PluginMenuIntegration.ts'
 import { usePluginMounts } from '@/composables/usePluginMounts'
@@ -199,6 +201,7 @@ function pluginItem(overrides: Record<string, unknown> = {}) {
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   vi.clearAllMocks()
   h.currentPath.value = '/cohorts'
   h.afterEachCallbacks.length = 0
@@ -256,6 +259,21 @@ describe('NavBar core navigation', () => {
     h.currentPath.value = '/datasources'
     wrapper = await mountNav()
     expect(activeLabels(wrapper)).toEqual([tr('navigation.datasources')])
+  })
+
+  it('marks only the current page link with aria-current', async () => {
+    h.currentPath.value = '/concepts/123'
+    wrapper = await mountNav()
+    const current = wrapper
+      .findAll('.nav-bar__nav-list .nav-bar__nav-link')
+      .filter(link => link.attributes('aria-current') === 'page')
+      .map(link => link.text())
+    expect(current).toEqual([tr('navigation.conceptsets')])
+  })
+
+  it('does not add a focus stop on the toolbar container', async () => {
+    wrapper = await mountNav()
+    expect(wrapper.get('.nav-bar__right').attributes('tabindex')).toBeUndefined()
   })
 
   it('moves the active marker to a clicked item', async () => {
@@ -354,6 +372,21 @@ describe('NavBar admin and panels', () => {
     const surfaces = vi.mocked(usePluginMounts).mock.calls.map(c => c[0])
     expect(surfaces).toEqual(['admin-tabs', 'account-menu'])
   })
+
+  it.each(['read:source', 'READ', 'WRITE'] as const)(
+    'opens configuration with only %s source access',
+    async grant => {
+      h.hasPermission.mockReturnValue(false)
+      h.hasAnyPermission.mockReturnValue(false)
+      const auth = useAuthStore()
+      if (grant === 'read:source') auth.permissions = { read: [grant] }
+      else auth.entityAccess.source['7'] = [grant]
+
+      wrapper = await mountNav()
+      await wrapper.get('[data-testid="nav-config"]').trigger('click')
+      expect(h.ui.openConfigPanel).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('closes the config panel when it is open', async () => {
     h.ui.configPanelState.isOpen = true

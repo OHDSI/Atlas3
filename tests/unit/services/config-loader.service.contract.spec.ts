@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { ValidationResult } from '@/models/config.types'
 
 vi.mock('@/config/atlas-config.json', () => ({
@@ -51,6 +51,36 @@ describe('ConfigLoaderService loading and query contract', () => {
     vi.clearAllMocks()
     vi.mocked(validateAtlasConfig).mockReturnValue(validation(['plain', 'grouped', 'blocked']))
     service = new ConfigLoaderService()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('continues notifying subscribers when an earlier subscriber fails', async () => {
+    const failure = new Error('subscriber failed')
+    const listener = vi.fn()
+    service.onConfigurationChange(() => { throw failure })
+    service.onConfigurationChange(listener)
+
+    const result = await service.reload()
+    expect(result.valid).toBe(true)
+    expect(logger.error).toHaveBeenCalledWith('ConfigLoader', 'Error in configuration change callback', failure)
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ criteriaTypes: expect.any(Object) }))
+  })
+
+  it('limits production diagnostics to a count of validation issues and usable filters', async () => {
+    vi.stubEnv('DEV', false)
+    await service.loadConfiguration()
+    expect(logger.warn).not.toHaveBeenCalled()
+    vi.mocked(validateAtlasConfig).mockReturnValueOnce({
+      ...validation(['plain'], ['blocked']),
+      errors: [{ code: 'INVALID_ATTRIBUTE', message: 'internal details' }],
+    })
+
+    await service.reload()
+    expect(logger.warn).toHaveBeenCalledWith('ConfigLoader', 'Configuration validation: 1 errors, 1 valid filters')
+    expect(logger.warn).toHaveBeenCalledTimes(1)
   })
 
   it('turns a keyed sections record into an array carrying each key as id', async () => {

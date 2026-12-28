@@ -272,6 +272,23 @@ describe('CohortsView cohort import', () => {
     expect(mockPush).not.toHaveBeenCalled()
   })
 
+  it('says the name is taken when the server rejects it as a duplicate', async () => {
+    vi.mocked(saveCohortDefinition).mockResolvedValue({
+      success: false,
+      error: new ApiError('HTTP 409: Key (name)=(My Cohort) already exists.', 409, null),
+    })
+    const wrapper = mount(CohortsView, { global: { plugins: [vuetify] } })
+    wrapper.vm.handleImportCohort()
+    wrapper.vm.importName = 'My Cohort'
+    wrapper.vm.importJson = '{"ConceptSets":[]}'
+
+    await wrapper.vm.confirmImport()
+
+    expect(wrapper.vm.importError).toBe(tr('cohortDefinitions.nameExists'))
+    expect(wrapper.vm.showImportDialog).toBe(true)
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+
   it('reports failure when the save resolves without an id', async () => {
     vi.mocked(saveCohortDefinition).mockResolvedValue({
       success: true,

@@ -19,6 +19,17 @@ const baseProps = () => ({
 describe('CharacterizationCanvasToolbar', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  it('emits numeric thresholds and resets to zero when cleared', async () => {
+    const w = mount(CharacterizationCanvasToolbar, {
+      global: { plugins: [vuetify] }, props: baseProps(),
+    })
+    const input = w.get('[data-testid="char-toolbar-threshold"] input')
+    await input.setValue('3.5')
+    expect(w.emitted('update:threshold')?.at(-1)).toEqual([3.5])
+    await input.setValue('')
+    expect(w.emitted('update:threshold')?.at(-1)).toEqual([0])
+  })
+
   it('emits update:mode when toggle changes', async () => {
     const w = mount(CharacterizationCanvasToolbar, {
       global: { plugins: [vuetify] }, props: baseProps(),
@@ -64,9 +75,11 @@ describe('CharacterizationCanvasToolbar', () => {
     const w = mount(CharacterizationCanvasToolbar, {
       global: { plugins: [vuetify] },
       props: { ...baseProps(),
-        activeRun: { id: 7, sourceKey: 'CCAE', personCount: 2275 } },
+        activeRun: { id: 7, sourceKey: 'CCAE', resultCount: 2275 } },
     })
     expect(w.text()).toContain('#7')
     expect(w.text()).toContain('CCAE')
+    expect(w.text()).toContain('2,275 results')
+    expect(w.text()).not.toContain('persons')
   })
 })

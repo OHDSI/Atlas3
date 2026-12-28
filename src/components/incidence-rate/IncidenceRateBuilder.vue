@@ -12,7 +12,8 @@
       v-if="store.currentIR"
       #title
     >
-      <input
+      <AtlasInlineField
+        kind="title"
         :value="store.currentIR.name"
         :placeholder="t('home.newEntityNames.incidenceRate').value"
         :aria-label="t('columns.name').value"
@@ -20,13 +21,14 @@
         class="ir-builder__title-input"
         data-testid="ir-builder-name"
         @input="(e: Event) => store.updateMeta({ name: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template
       v-if="store.currentIR"
       #subtitle
     >
-      <input
+      <AtlasInlineField
+        kind="subtitle"
         :value="store.currentIR.description ?? ''"
         :placeholder="t('cc.viewEdit.descriptionPlaceholder').value"
         :aria-label="t('columns.description').value"
@@ -34,7 +36,7 @@
         class="ir-builder__subtitle-input"
         data-testid="ir-builder-description"
         @input="(e: Event) => store.updateMeta({ description: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template #actions>
       <AtlasActionToolbar>
@@ -171,15 +173,14 @@
               />
             </template>
           </AtlasTooltip>
-          <input
+          <AtlasFileInput
             ref="importFileInput"
-            type="file"
+            hidden
             accept="application/json,.json"
             :aria-label="t('components.incidenceRate.importInputAria').value"
-            style="display: none"
             data-testid="ir-builder-import-input"
             @change="handleImportFileChange"
-          >
+          />
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
@@ -256,6 +257,31 @@
       />
     </AtlasDialog>
 
+    <AtlasDialog
+      v-model="showUnsavedDialog"
+      :eyebrow="t('navigation.incidenceRates').value"
+      :title="t('common.unsavedChanges').value"
+      max-width="440"
+      @close="cancelLeaveUnsaved"
+    >
+      {{ t('common.unsavedWarning').value }}
+      <template #actions>
+        <AtlasButton
+          variant="ghost"
+          @click="cancelLeaveUnsaved"
+        >
+          {{ t('common.cancel').value }}
+        </AtlasButton>
+        <AtlasButton
+          variant="danger"
+          data-testid="ir-builder-discard-changes"
+          @click="confirmLeaveUnsaved"
+        >
+          {{ t('common.discard').value }}
+        </AtlasButton>
+      </template>
+    </AtlasDialog>
+
     <TagSelectionDialog
       v-if="store.currentIR?.id"
       v-model="showTagsDialog"
@@ -300,8 +326,9 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useI18n } from '@/composables/useI18n'
+import { useBeforeUnloadWarning } from '@/composables/useUnsavedChangesGuard'
 import { useIncidenceRateStore } from '@/stores/incidence-rate'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { useIncidenceRateBuilder } from '@/composables/useIncidenceRateBuilder'
@@ -310,7 +337,7 @@ import { useEntityAccess } from '@/composables/useEntityAccess'
 import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
-import { AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
+import { AtlasFileInput, AtlasInlineField, AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import IncidenceRateWorkbench from '@/components/incidence-rate/IncidenceRateWorkbench.vue'
 import IncidenceRateVersionsPanel from '@/components/incidence-rate/IncidenceRateVersionsPanel.vue'
@@ -341,9 +368,10 @@ const showConceptSetsDialog = ref(false)
 const showVersionsDialog = ref(false)
 const showTagsDialog = ref(false)
 const showAccessDialog = ref(false)
+const showUnsavedDialog = ref(false)
 const importing = ref(false)
 const exporting = ref(false)
-const importFileInput = ref<HTMLInputElement | null>(null)
+const importFileInput = ref<InstanceType<typeof AtlasFileInput> | null>(null)
 
 const canEdit = computed(() => !store.isPreviewMode && !store.isReadOnly)
 
@@ -607,6 +635,49 @@ function handleBack() {
   router.push('/analysis/incidence-rates')
 }
 
+// next(false) aborts the original navigation for good, so the confirmed
+// target is re-pushed instead (same pattern as CohortBuilder.vue).
+let navigationConfirmed = false
+let pendingNavigation: (() => void) | null = null
+const isConfirmingNavigation = ref(false)
+
+useBeforeUnloadWarning(() => store.isDirty)
+
+onBeforeRouteLeave((to, _from, next) => {
+  if (!store.isDirty || navigationConfirmed) {
+    navigationConfirmed = false
+    next()
+    return
+  }
+
+  if (isConfirmingNavigation.value) {
+    next(false)
+    return
+  }
+
+  isConfirmingNavigation.value = true
+  pendingNavigation = () => {
+    navigationConfirmed = true
+    isConfirmingNavigation.value = false
+    router.push(to.fullPath)
+  }
+  showUnsavedDialog.value = true
+  next(false)
+})
+
+function confirmLeaveUnsaved() {
+  showUnsavedDialog.value = false
+  const resume = pendingNavigation
+  pendingNavigation = null
+  if (resume) resume()
+}
+
+function cancelLeaveUnsaved() {
+  showUnsavedDialog.value = false
+  pendingNavigation = null
+  isConfirmingNavigation.value = false
+}
+
 async function onSave() {
   saving.value = true
   try {
@@ -616,56 +687,3 @@ async function onSave() {
   }
 }
 </script>
-
-<style scoped>
-.ir-builder__title-input {
-  width: 100%;
-  font-size: 26px;
-  font-weight: 300;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.ir-builder__title-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-  font-weight: 300;
-}
-.ir-builder__title-input:hover:not(:read-only) {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.16);
-}
-.ir-builder__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
-
-.ir-builder__subtitle-input {
-  width: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgb(var(--v-theme-on-surface-variant));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.ir-builder__subtitle-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-}
-.ir-builder__subtitle-input:hover:not(:read-only) {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.12);
-}
-.ir-builder__subtitle-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
-</style>

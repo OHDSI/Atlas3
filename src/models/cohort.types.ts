@@ -131,6 +131,11 @@ export interface CohortEvent {
   dateAdjustment?: DateAdjustment
   typeExclude?: boolean
   firstOccurrence?: boolean
+  /**
+   * Circe criterion fields set on the event itself (Age, Gender,
+   * OccurrenceStartDate, ValueAsNumber), merged into the criterion as given.
+   */
+  criteriaFields?: Record<string, unknown>
 }
 
 /** @deprecated Use circe.types.ts InclusionRule */
@@ -165,6 +170,7 @@ export interface ExitCriteria {
   conceptSet?: ConceptSetReference
   persistenceWindow?: number
   surveillanceWindow?: number
+  daysSupplyOverride?: number
   censoringEvents?: CohortEvent[]
 }
 

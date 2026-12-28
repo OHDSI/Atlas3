@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { diffConceptLists } from '@/utils/concept-compare'
+import { diffConceptLists, sourceCodeKey } from '@/utils/concept-compare'
 import type { Concept } from '@/models/concept-set.types'
 
 const c = (id: number, name = `C${id}`): Concept => ({
@@ -38,5 +38,25 @@ describe('diffConceptLists', () => {
 
   it('returns an empty array for two empty lists', () => {
     expect(diffConceptLists([], [])).toEqual([])
+  })
+
+  it('keeps source-to-concept-map codes apart when matching by source code key', () => {
+    const stcm = (code: string, vocab = 'LOCAL'): Concept => ({
+      ...c(0, code),
+      conceptCode: code,
+      vocabularyId: vocab,
+    })
+    const rows = diffConceptLists(
+      [stcm('A1'), stcm('B2'), c(5)],
+      [stcm('B2'), stcm('A1', 'OTHER')],
+      sourceCodeKey
+    )
+    expect(rows).toHaveLength(4)
+    const find = (code: string, vocab: string) =>
+      rows.find(r => r.conceptCode === code && r.vocabularyId === vocab)
+    expect(find('A1', 'LOCAL')?.conceptIn1Only).toBe(1)
+    expect(find('A1', 'OTHER')?.conceptIn2Only).toBe(1)
+    expect(find('B2', 'LOCAL')?.conceptIn1And2).toBe(1)
+    expect(find('code5', 'SNOMED')?.conceptIn1Only).toBe(1)
   })
 })

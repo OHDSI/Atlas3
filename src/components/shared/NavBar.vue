@@ -56,6 +56,7 @@
               <a
                 href="#"
                 class="nav-bar__nav-link"
+                :aria-current="item.active ? 'page' : undefined"
                 @click.prevent="handleNavClick(item)"
               >
                 {{ getNavTitle(item.titleKey) }}
@@ -88,6 +89,7 @@
                 <AtlasListItem
                   v-if="item.visible"
                   :active="item.active"
+                  :aria-current="item.active ? 'page' : undefined"
                   @click="handleNavClick(item)"
                 >
                   <v-list-item-title>
@@ -99,10 +101,7 @@
           </AtlasMenu>
         </div>
       </nav>
-      <div
-        class="nav-bar__right"
-        tabindex="0"
-      >
+      <div class="nav-bar__right">
         <!-- Feedback Button -->
         <AtlasButton
           v-if="showFeedbackButton"
@@ -164,9 +163,9 @@
           </template>
         </AtlasTooltip>
 
-        <!-- Configuration Panel Icon: hidden when user has no admin perms -->
+        <!-- Configuration panel -->
         <AtlasTooltip
-          v-if="showConfigButton && hasAnyAdminAccess"
+          v-if="showConfigButton && canOpenConfigPanel"
           :text="t('config.accessibility.openPanel').value"
           location="bottom"
         >
@@ -296,6 +295,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { useI18n } from '@/composables/useI18n'
+import { useSourceAccessFor } from '@/composables/useEntityAccess'
 import { usePermissions } from '@/composables/usePermissions'
 import { useUIStore } from '@/stores/ui'
 import { usePluginMounts } from '@/composables/usePluginMounts'
@@ -329,19 +329,17 @@ const router = useRouter()
 const auth = useAuth()
 const { t } = useI18n()
 const { hasPermission, hasAnyPermission } = usePermissions()
+const { canReadAny: canReadAnySource } = useSourceAccessFor()
 const uiStore = useUIStore()
 
 const { items: adminTabMounts } = usePluginMounts('admin-tabs')
 const { items: accountMenuItems } = usePluginMounts('account-menu')
 
-// Hide the cog icon entirely for users without any admin permission. Mirrors
-// the per-tab gating in ConfigPanel — if every section would be hidden, the
-// entry point shouldn't be visible at all. Jobs now has its own nav entry
-// Plugin-contributed admin tabs also keep the cog visible, even with no core
-// admin permission.
-const hasAnyAdminAccess = computed(
+// Source readers can choose session defaults in Data Sources without admin permissions.
+const canOpenConfigPanel = computed(
   () =>
     hasAnyPermission(['admin:cache', 'admin:source', 'admin:tags', 'admin:security']) ||
+    canReadAnySource() ||
     adminTabMounts.value.length > 0
 )
 

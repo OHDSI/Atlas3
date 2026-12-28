@@ -1,13 +1,13 @@
 <template>
   <AtlasDialog
-    v-model="isOpen"
+    :model-value="modelValue"
     eyebrow="VERSIONS"
     :title="t('components.versions.editComment').value"
     max-width="600"
     persistent
     @close="handleClose"
   >
-    <v-form
+    <AtlasForm
       ref="formRef"
       @submit.prevent="handleSave"
     >
@@ -32,7 +32,7 @@
       >
         {{ error }}
       </AtlasAlert>
-    </v-form>
+    </AtlasForm>
     <template #actions>
       <AtlasButton
         variant="ghost"
@@ -52,21 +52,22 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/components/ui'
+import { AtlasForm, AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { logger } from '@/utils/logger'
-import type { Version, CommentUpdatePayload } from './types'
+import type { Version, CommentUpdatePayload, VersionsConfig } from './types'
 import { updateVersion as updateCohortVersion } from '@/services/cohort-definition-versions.service'
 import { updateVersion as updateConceptSetVersion } from '@/services/concept-set-versions.service'
 import { updatePathwayVersion } from '@/services/pathway-versions.service'
 import { updateIncidenceRateVersion } from '@/services/incidence-rate-versions.service'
+import { updateVersion as updateCharacterizationVersion } from '@/services/characterization-versions.service'
 
 // Props
 const props = defineProps<{
   modelValue: boolean
   version: Version | null
-  assetType: 'cohortdefinition' | 'conceptset' | 'pathway-analysis' | 'ir'
+  assetType: VersionsConfig['assetType']
   assetId: number
 }>()
 
@@ -87,11 +88,6 @@ const error = ref<string | null>(null)
 const formRef = ref<HTMLFormElement | null>(null)
 
 // Computed
-const isOpen = computed({
-  get: () => props.modelValue,
-  set: value => emit('update:modelValue', value),
-})
-
 const isCommentChanged = computed(() => {
   return commentText.value !== originalComment.value
 })
@@ -133,7 +129,9 @@ const updateVersionAPI =
               comment: payload.comment,
               archived: payload.archived,
             })
-        : updateConceptSetVersion
+        : props.assetType === 'characterization'
+          ? updateCharacterizationVersion
+          : updateConceptSetVersion
 
 /**
  * Handle save button click
@@ -179,7 +177,7 @@ function handleClose(): void {
   error.value = null
 
   // Close dialog
-  isOpen.value = false
+  emit('update:modelValue', false)
 }
 </script>
 

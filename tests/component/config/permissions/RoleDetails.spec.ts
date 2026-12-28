@@ -1,9 +1,8 @@
 /**
  * RoleDetails tests
  *
- * Covers the display + edit templates for name/description, the validation
- * rules, formatDate, and the update-failure/exception branches of saveName
- * and saveDescription.
+ * Covers the display + edit templates for the name, the validation
+ * rules, formatDate, and the update-failure/exception branches of saveName.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -35,7 +34,6 @@ const vuetify = createVuetify({ components, directives })
 const baseRole: Role = {
   id: 1,
   name: 'Administrator',
-  description: 'Full access',
   createdDate: '2024-01-15T10:30:00Z',
   modifiedDate: '2024-02-20T14:45:00Z',
 }
@@ -95,19 +93,19 @@ describe('RoleDetails', () => {
     rolesRef.value = []
   })
 
-  it('renders the name, description and formatted metadata dates', () => {
+  it('renders the name and formatted metadata dates', () => {
     const wrapper = mountIt()
     expect(wrapper.text()).toMatch(/Administrator/)
-    expect(wrapper.text()).toMatch(/Full access/)
     expect(wrapper.text()).toMatch(/Created/)
     expect(wrapper.text()).toMatch(/Modified/)
     // formatDate renders a human month name
     expect(wrapper.text()).toMatch(/January|February/)
   })
 
-  it('shows the placeholder when no description is provided', () => {
-    const wrapper = mountIt({ description: null })
-    expect(wrapper.text()).toMatch(/No description provided/)
+  it('has no description field, as WebAPI does not store one', () => {
+    const wrapper = mountIt()
+    expect(wrapper.text()).not.toMatch(/Description/)
+    expect(findIconBtnByTitle(wrapper, 'Edit Description')).toBeFalsy()
   })
 
   it('toggles into name edit mode and renders the edit field + actions', async () => {
@@ -119,15 +117,8 @@ describe('RoleDetails', () => {
     expect(findBtnByText(wrapper, 'Cancel')).toBeTruthy()
   })
 
-  it('toggles into description edit mode', async () => {
-    const wrapper = mountIt()
-    await findIconBtnByTitle(wrapper, 'Edit Description')!.trigger('click')
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find('.stub-textfield').exists()).toBe(true)
-  })
-
   it('nameRules cover required/empty/too-long/duplicate and valid inputs', () => {
-    rolesRef.value = [{ id: 2, name: 'Existing', description: null } as Role]
+    rolesRef.value = [{ id: 2, name: 'Existing' } as Role]
     const wrapper = mountIt()
     const rules = (wrapper.vm as unknown as { nameRules: Array<(v: string) => boolean | string> })
       .nameRules
@@ -201,61 +192,5 @@ describe('RoleDetails', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.stub-textfield').exists()).toBe(false)
     expect(updateRole).not.toHaveBeenCalled()
-  })
-
-  it('saveDescription success closes edit mode', async () => {
-    updateRole.mockResolvedValueOnce(true)
-    const wrapper = mountIt()
-    await findIconBtnByTitle(wrapper, 'Edit Description')!.trigger('click')
-    await wrapper.vm.$nextTick()
-    await wrapper.find('.stub-textfield').setValue('New description')
-    await findBtnByText(wrapper, 'Save')!.trigger('click')
-    await flushPromises()
-    expect(updateRole).toHaveBeenCalledWith(1, { description: 'New description' })
-    expect(wrapper.find('.stub-textfield').exists()).toBe(false)
-  })
-
-  it('cancel exits description edit mode without saving', async () => {
-    const wrapper = mountIt()
-    await findIconBtnByTitle(wrapper, 'Edit Description')!.trigger('click')
-    await wrapper.vm.$nextTick()
-    await findBtnByText(wrapper, 'Cancel')!.trigger('click')
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find('.stub-textfield').exists()).toBe(false)
-    expect(updateRole).not.toHaveBeenCalled()
-  })
-
-  it('saveDescription catch branch uses the fallback message for a non-Error throw', async () => {
-    updateRole.mockRejectedValueOnce('plain failure')
-    const wrapper = mountIt()
-    await findIconBtnByTitle(wrapper, 'Edit Description')!.trigger('click')
-    await wrapper.vm.$nextTick()
-    await wrapper.find('.stub-textfield').setValue('New description')
-    await findBtnByText(wrapper, 'Save')!.trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toMatch(/An unexpected error occurred/)
-  })
-
-  it('saveDescription shows error when updateRole returns false', async () => {
-    updateRole.mockResolvedValueOnce(false)
-    const wrapper = mountIt()
-    await findIconBtnByTitle(wrapper, 'Edit Description')!.trigger('click')
-    await wrapper.vm.$nextTick()
-    await wrapper.find('.stub-textfield').setValue('New description')
-    await findBtnByText(wrapper, 'Save')!.trigger('click')
-    await flushPromises()
-    expect(updateRole).toHaveBeenCalledWith(1, { description: 'New description' })
-    expect(wrapper.text()).toMatch(/Failed to update description/)
-  })
-
-  it('saveDescription catch branch surfaces the thrown Error message', async () => {
-    updateRole.mockRejectedValueOnce(new Error('desc boom'))
-    const wrapper = mountIt()
-    await findIconBtnByTitle(wrapper, 'Edit Description')!.trigger('click')
-    await wrapper.vm.$nextTick()
-    await wrapper.find('.stub-textfield').setValue('New description')
-    await findBtnByText(wrapper, 'Save')!.trigger('click')
-    await flushPromises()
-    expect(wrapper.text()).toMatch(/desc boom/)
   })
 })

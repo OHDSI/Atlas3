@@ -11,6 +11,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import VocabularySchemaSection from '@/components/config/VocabularySchemaSection.vue'
+import { logger } from '@/utils/logger'
 import { useConfigStore } from '@/stores/config'
 
 const vuetify = createVuetify({ components, directives })
@@ -27,9 +28,11 @@ const configUndoMock = vi.hoisted(() => ({
   performUndo: vi.fn()
 }))
 
-vi.mock('@/composables/useConfigUndo', () => ({
-  useConfigUndo: () => configUndoMock
-}))
+vi.mock('@/composables/useConfigUndo', async () => {
+  const { ref } = await import('vue')
+  configUndoMock.isSaving = ref(false)
+  return { useConfigUndo: () => configUndoMock }
+})
 
 describe('VocabularySchemaSection.vue', () => {
   let wrapper: VueWrapper
@@ -56,9 +59,25 @@ describe('VocabularySchemaSection.vue', () => {
       wrapper.unmount()
     }
     vi.clearAllTimers()
+    vi.useRealTimers()
   })
 
   describe('Mounting and initialization', () => {
+    it('logs a failed schema lookup without overwriting the last known value', async () => {
+      const failure = new Error('Settings unavailable')
+      vi.mocked(configStore.fetchVocabularySchema).mockRejectedValueOnce(failure)
+      const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+      try {
+        wrapper = mount(VocabularySchemaSection, { global: { plugins: [vuetify] } })
+        await flushPromises()
+        expect(log).toHaveBeenCalledWith('VocabularySchema', 'Failed to load vocabulary schema', failure)
+        expect(configStore.vocabularySchema).toBe('public')
+        expect(configStore.updateVocabularySchema).not.toHaveBeenCalled()
+      } finally {
+        log.mockRestore()
+      }
+    })
+
     it('should mount successfully', () => {
       wrapper = mount(VocabularySchemaSection, {
         global: {
@@ -188,6 +207,27 @@ describe('VocabularySchemaSection.vue', () => {
       vi.useRealTimers()
     })
 
+    it('rejects invalid edits, skips a restored value and saves only the next valid change', async () => {
+      vi.useFakeTimers()
+      wrapper = mount(VocabularySchemaSection, { global: { plugins: [vuetify] } })
+      await flushPromises()
+      const input = wrapper.get('input')
+      await input.setValue('invalid-name')
+      await vi.advanceTimersByTimeAsync(500)
+      expect(wrapper.getComponent({ name: 'AtlasAlert' }).text()).toContain('underscores')
+      expect(configStore.vocabularySchema).toBe('public')
+      await input.setValue('public')
+      await vi.advanceTimersByTimeAsync(500)
+      expect(wrapper.findComponent({ name: 'AtlasAlert' }).exists()).toBe(false)
+      expect(configStore.updateVocabularySchema).not.toHaveBeenCalled()
+      expect(configUndoMock.pushUndo).not.toHaveBeenCalled()
+
+      await input.setValue('vocab_2')
+      await vi.advanceTimersByTimeAsync(500)
+      expect(configStore.updateVocabularySchema).toHaveBeenCalledExactlyOnceWith('vocab_2')
+      expect(configUndoMock.pushUndo).toHaveBeenCalledWith('vocabularySchema', 'public', 'vocab_2')
+    })
+
     it('should debounce schema updates', async () => {
       wrapper = mount(VocabularySchemaSection, {
         global: {
@@ -247,29 +287,23 @@ describe('VocabularySchemaSection.vue', () => {
       vi.useRealTimers()
     })
 
-    it('should display undo button in success toast', async () => {
+    it('ignores an expired undo operation and accepts snackbar dismissal', async () => {
       vi.useFakeTimers()
-
-      wrapper = mount(VocabularySchemaSection, {
-        global: {
-          plugins: [vuetify]
-        }
-      })
-
+      configUndoMock.undoStack.value = [{ id: 'op1', previousValue: 'public' }]
+      wrapper = mount(VocabularySchemaSection, { global: { plugins: [vuetify] } })
       await flushPromises()
-
-      const textField = wrapper.findComponent({ name: 'VTextField' })
-      await textField.setValue('new_schema')
+      await wrapper.get('input').setValue('new_schema')
+      await vi.advanceTimersByTimeAsync(500)
+      const toast = wrapper.getComponent({ name: 'AtlasSnackbar' })
+      expect(toast.props('modelValue')).toBe(true)
+      const undo = toast.findAllComponents({ name: 'AtlasButton' }).find(button => button.text() === 'Undo')!
+      configUndoMock.undoStack.value = []
+      await undo.trigger('click')
+      expect(configUndoMock.performUndo).not.toHaveBeenCalled()
+      expect(configStore.vocabularySchema).toBe('new_schema')
+      toast.vm.$emit('update:modelValue', false)
       await wrapper.vm.$nextTick()
-
-      await vi.advanceTimersByTimeAsync(600)
-      await flushPromises()
-
-      // Check that snackbars exist
-      const snackbars = wrapper.findAllComponents({ name: 'VSnackbar' })
-      expect(snackbars.length).toBeGreaterThan(0)
-
-      vi.useRealTimers()
+      expect(toast.props('modelValue')).toBe(false)
     })
   })
 
@@ -353,8 +387,11 @@ describe('VocabularySchemaSection.vue', () => {
       await vi.advanceTimersByTimeAsync(600)
       await wrapper.vm.$nextTick()
 
-      // Note: The actual loading prop comes from useConfigUndo mock
-      // which we've set to false by default in our mock
+      expect(textField.props('loading')).toBe(true)
+      expect(textField.props('disabled')).toBe(true)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(textField.props('loading')).toBe(false)
+      expect(textField.props('disabled')).toBe(false)
 
       vi.useRealTimers()
     })
@@ -398,8 +435,9 @@ describe('VocabularySchemaSection.vue', () => {
       const successSnackbar = snackbars.find(s => s.props('severity') === 'success')
       expect(successSnackbar?.props('modelValue')).toBe(true)
 
-      // Close by emitting update:modelValue (snackbar content is teleported to body)
-      await successSnackbar?.vm.$emit('update:modelValue', false)
+      const close = successSnackbar!.findAllComponents({ name: 'AtlasButton' })
+        .find(button => button.text() === 'Close')
+      await close!.trigger('click')
       await wrapper.vm.$nextTick()
 
       expect(successSnackbar?.props('modelValue')).toBe(false)
@@ -451,6 +489,11 @@ describe('VocabularySchemaSection.vue', () => {
         .setupState
       expect(setup.errorMessage).toBe('Failed to update schema. Please try again.')
       expect(setup.showErrorToast).toBe(true)
+      const toast = wrapper.findAllComponents({ name: 'AtlasSnackbar' })
+        .find(snackbar => snackbar.props('severity') === 'danger')!
+      toast.vm.$emit('update:modelValue', false)
+      await wrapper.vm.$nextTick()
+      expect(toast.props('modelValue')).toBe(false)
 
       vi.useRealTimers()
     })

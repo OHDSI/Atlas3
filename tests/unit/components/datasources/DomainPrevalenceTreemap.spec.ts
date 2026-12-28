@@ -152,6 +152,42 @@ describe('DomainPrevalenceTreemap', () => {
     expect(data[0]!.value).toBe(50)
   })
 
+  it('combines duplicate leaves and preserves their color and drill-down metadata', async () => {
+    const leaf = {
+      name: 'A', conceptPath: 'Group||A', conceptId: 10,
+      value: 12, colorValue: 1.5, itemStyle: { color: 'blue' },
+    }
+    const standalone = { name: 'Other', conceptPath: 'Other', value: 10, conceptId: 11 }
+    const data = [
+      leaf, { ...leaf, value: 8 }, standalone, standalone,
+      ...['', 'NA', 'null', 'undefined', ' || NA || null || undefined'].map(conceptPath =>
+        ({ name: 'Invalid', conceptPath, value: 20 })),
+    ]
+    await wrapper.setProps({ data })
+    const chart = wrapper.getComponent({ name: 'AtlasTreemapChart' })
+    expect(chart.props('data')).toEqual([
+      { name: 'Group', value: 20, children: [{ ...leaf, value: 20 }] },
+      { ...standalone, value: 20 },
+    ])
+    const toggle = wrapper.getComponent({ name: 'AtlasSwitch' })
+    await toggle.setValue(false)
+    expect(chart.props('data')).toEqual(data)
+    expect(leaf.value).toBe(12)
+    await toggle.setValue(true)
+    expect(chart.props('data')).toHaveLength(2)
+  })
+
+  it('groups descendants even when their parent also has a standalone record', async () => {
+    await wrapper.setProps({ data: [
+      { name: 'Group', conceptPath: 'Group', value: 10 },
+      { name: 'A', conceptPath: 'Group||A', value: 4 },
+      { name: 'B', conceptPath: 'Group||B', value: 6 },
+    ] })
+    expect(wrapper.getComponent({ name: 'AtlasTreemapChart' }).props('data')).toMatchObject([
+      { name: 'Group', value: 10, children: [{ name: 'A', value: 4 }, { name: 'B', value: 6 }] },
+    ])
+  })
+
   it('should have controls section for better layout', () => {
     const controls = wrapper.find('.treemap-controls')
     expect(controls.exists()).toBe(true)

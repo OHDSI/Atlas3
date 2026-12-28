@@ -44,7 +44,7 @@ function validCohort() {
     },
     QualifiedLimit: { Type: 'First' },
     ExpressionLimit: { Type: 'First' },
-    InclusionRules: [{ name: 'Female', expression: femaleExpression }],
+    InclusionRules: [{ name: 'Female', expression: structuredClone(femaleExpression) }],
     CensoringCriteria: [],
     CollapseSettings: { CollapseType: 'ERA', EraPad: 0 },
     CensorWindow: {},
@@ -194,6 +194,48 @@ describe('validateCohortExpression', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.problems[0]?.path).toBe('InclusionRules[0].expression.DemographicCriteriaList[0].Gender[0].CONCEPT_NAEM')
+  })
+
+  it('derives missing captions from legacy concept codes without mutating the input', () => {
+    const concept = {
+      ...femaleGender[0],
+      STANDARD_CONCEPT: 'S',
+      INVALID_REASON: 'D',
+      STANDARD_CONCEPT_CAPTION: null,
+      INVALID_REASON_CAPTION: null,
+    }
+    const cohort = {
+      ...validCohort(),
+      ConceptSets: [{ id: 0, name: 'Gender', expression: { items: [{ concept }] } }],
+    }
+    expect(validateCohortExpression(cohort)).toMatchObject({
+      ok: true,
+      expression: {
+        ConceptSets: [{ expression: { items: [{ concept: {
+          STANDARD_CONCEPT_CAPTION: 'Standard', INVALID_REASON_CAPTION: 'Invalid',
+        } }] } }],
+      },
+    })
+    expect(concept.STANDARD_CONCEPT_CAPTION).toBeNull()
+    expect(concept.INVALID_REASON_CAPTION).toBeNull()
+  })
+
+  it.each([
+    [{ InclusionRules: 'wrong' }, 'InclusionRules'],
+    [{ PrimaryCriteria: { CriteriaList: [42] } }, 'PrimaryCriteria.CriteriaList[0]'],
+    [{ PrimaryCriteria: [] }, 'PrimaryCriteria'],
+  ] as const)('reports the path for malformed nested data in %j', (patch, path) => {
+    expect(validateCohortExpression({ ...validCohort(), ...patch })).toMatchObject({
+      ok: false,
+      problems: expect.arrayContaining([expect.objectContaining({ path })]),
+    })
+  })
+
+  it('formats root and nested errors without adding empty hints or prefixes', () => {
+    expect(describeImportProblems([
+      { path: '', message: 'Not a cohort' },
+      { path: 'ConceptSets[0]', message: 'Not a concept set' },
+    ])).toEqual(['Not a cohort', 'ConceptSets[0]: Not a concept set'])
   })
 
   it('rejects a non-object payload', () => {

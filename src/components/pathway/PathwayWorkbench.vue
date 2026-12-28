@@ -5,31 +5,56 @@
   >
     <aside
       v-show="railOpen"
+      :id="railId"
       class="workbench__design"
       data-testid="workbench-design-rail"
     >
       <PathwayDesignForm />
     </aside>
 
-    <main
+    <div
       class="workbench__canvas"
       data-testid="workbench-canvas"
     >
-      <button
-        class="rail-toggle"
-        :title="
-          railOpen
-            ? t('components.workbench.hideDesignPanel').value
-            : t('components.workbench.showDesignPanel').value
-        "
-        @click="railOpen = !railOpen"
-      >
-        {{
-          railOpen
-            ? '◂ ' + t('components.workbench.hideAnalysisDesign').value
-            : '▸ ' + t('components.workbench.showAnalysisDesign').value
-        }}
-      </button>
+      <div class="workbench__canvas-controls">
+        <button
+          type="button"
+          class="rail-toggle"
+          :aria-expanded="railOpen"
+          :aria-controls="railId"
+          :title="
+            railOpen
+              ? t('components.workbench.hideDesignPanel').value
+              : t('components.workbench.showDesignPanel').value
+          "
+          @click="railOpen = !railOpen"
+        >
+          <span aria-hidden="true">{{ railOpen ? '◂' : '▸' }}</span>
+          {{
+            railOpen
+              ? t('components.workbench.hideAnalysisDesign').value
+              : t('components.workbench.showAnalysisDesign').value
+          }}
+        </button>
+        <AtlasTooltip
+          v-if="validationErrors.length"
+          :text="t('components.incidenceRate.viewValidationMessages').value"
+          location="bottom"
+        >
+          <template #activator="{ props: tooltipProps }">
+            <AtlasIconButton
+              v-bind="{ ...tooltipProps, ariaLabel: t('components.incidenceRate.viewValidationMessages').value }"
+              icon="mdi-alert"
+              variant="text"
+              size="sm"
+              tone="danger"
+              class="workbench__validation-toggle"
+              data-testid="pathway-validation-messages-toggle"
+              @click="showValidationDialog = true"
+            />
+          </template>
+        </AtlasTooltip>
+      </div>
       <AtlasCollapsibleSection
         v-if="pathwayId"
         :title="t('cohortDefinitions.generation.section.title').value"
@@ -117,7 +142,7 @@
           />
         </template>
       </div>
-    </main>
+    </div>
     <PreviousRunsDialog
       v-model="historyOpen"
       :source-name="historySourceName"
@@ -126,13 +151,41 @@
       :selected-id="selectedExecutionId ?? null"
       @select="onHistorySelect"
     />
+    <AtlasDialog
+      v-if="validationErrors.length"
+      v-model="showValidationDialog"
+      :eyebrow="t('components.incidenceRate.analysisDesign').value"
+      :title="t('components.incidenceRate.validationMessages').value"
+      :close-label="t('common.close').value"
+      max-width="560"
+    >
+      <ul class="workbench__validation-list">
+        <li
+          v-for="validationError in validationErrors"
+          :key="`${validationError.field}-${validationError.message}`"
+          :class="`workbench__validation-message--${validationError.severity}`"
+        >
+          <AtlasIcon>{{ validationError.severity === 'error' ? 'mdi-alert-circle' : 'mdi-alert' }}</AtlasIcon>
+          <span>{{ validationError.message }}</span>
+        </li>
+      </ul>
+      <template #actions>
+        <AtlasButton
+          variant="secondary"
+          @click="showValidationDialog = false"
+        >
+          {{ t('common.close') }}
+        </AtlasButton>
+      </template>
+    </AtlasDialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, shallowRef, useId, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from '@/composables/useI18n'
+import { AtlasButton, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasTooltip } from '@/components/ui'
 import AtlasCollapsibleSection from '@/components/ui/AtlasCollapsibleSection.vue'
 import AtlasSwitch from '@/components/ui/AtlasSwitch.vue'
 import { usePathwayResults } from '@/composables/usePathwayResults'
@@ -182,7 +235,8 @@ const { t, tv } = useI18n()
 const { design, results, load } = usePathwayResults()
 const pathwayStore = usePathwayStore()
 const dsStore = useDataSourcesStore()
-const { canGenerate } = storeToRefs(pathwayStore)
+const { canGenerate, validationErrors } = storeToRefs(pathwayStore)
+const showValidationDialog = ref(false)
 
 type Generation = ReturnType<typeof usePathwayGeneration>
 const generation = shallowRef<Generation | null>(null)
@@ -197,6 +251,7 @@ watch(
 )
 
 const railOpen = ref(props.pathwayId === null)
+const railId = useId()
 const mode = ref<'visual' | 'tabular'>('visual')
 const onlyGenerated = ref(false)
 const executions = ref<PathwayExecution[]>([])
@@ -214,7 +269,7 @@ const colorMap = computed(() => buildColorMap({
 }))
 const colors = (key: string): string => colorMap.value.get(key) ?? '#ccc'
 
-const activeRunSummary = computed(() => resolveActiveRunSummary(props.selectedExecutionId))
+const activeRunSummary = computed(() => resolveActiveRunSummary(props.selectedExecutionId, executions.value))
 
 const coverageProps = computed(() => buildCoverageProps(results.value?.pathwayGroups[0] ?? null))
 
@@ -237,7 +292,7 @@ const historySourceName = computed(() => resolveHistorySourceName({
   sources: dsStore.sources,
 }))
 
-async function refreshExecutions() {
+async function refreshExecutions(followNewest = false) {
   await refreshPathwayExecutions({
     pathwayId: props.pathwayId,
     selectedExecutionId: props.selectedExecutionId,
@@ -246,6 +301,7 @@ async function refreshExecutions() {
     onLoading: value => { executionsLoading.value = value },
     onSelectExecution: id => emit('execution:select', id),
     logError: (message, error) => logger.error('PathwayWorkbench', message, error),
+    followNewest,
   })
 }
 
@@ -287,12 +343,12 @@ watch(
   { immediate: true }
 )
 
-watch(() => props.pathwayId, refreshExecutions, { immediate: true })
+watch(() => props.pathwayId, () => refreshExecutions(), { immediate: true })
 
 watch(
   () => generation.value?.polling.value,
   (now, prev) => {
-    if (prev && !now) refreshExecutions()
+    if (prev && !now) refreshExecutions(true)
   }
 )
 
@@ -314,7 +370,9 @@ function pollExecutionsUntil(isSettled: () => boolean) {
   listPollTimer = setInterval(async () => {
     ticks += 1
     await refreshExecutions()
-    if (isSettled() || ticks >= LIST_POLL_MAX) stopListPolling()
+    const settled = isSettled()
+    if (settled || ticks >= LIST_POLL_MAX) stopListPolling()
+    if (settled) await refreshExecutions(true)
   }, LIST_POLL_MS)
 }
 
@@ -439,11 +497,30 @@ onBeforeUnmount(() => {
   font-weight: 600;
   color: var(--atlas-color-on-primary);
   cursor: pointer;
-  align-self: flex-start;
 }
 .rail-toggle:hover {
   opacity: 0.9;
 }
+.workbench__canvas-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.workbench__validation-toggle { color: rgb(var(--v-theme-warning)); }
+.workbench__validation-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workbench__validation-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.workbench__validation-message--error { color: rgb(var(--v-theme-error)); }
+.workbench__validation-message--warning { color: rgb(var(--v-theme-warning)); }
 @media (max-width: 1280px) {
   .workbench {
     grid-template-columns: 50% minmax(0, 1fr);

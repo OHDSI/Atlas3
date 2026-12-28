@@ -147,7 +147,7 @@ describe('useTimelineFilters axis extent + isRange', () => {
     const store = useProfileStore()
     store.person = personWith(
       [{ conceptId: 1, conceptName: 'A', domain: 'Drug', startDate: null, endDate: null, startDay: 0, endDay: 1 }],
-      [{ startDate: null, endDate: null, startDays: -365, endDays: 730 }],
+      [{ startDate: null, endDate: null, x1: -365, x2: 730 }],
     )
     const { axisExtent } = useTimelineFilters()
     expect(axisExtent.value.min).toBeLessThanOrEqual(-365)

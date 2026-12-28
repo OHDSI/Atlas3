@@ -95,7 +95,7 @@ const componentRoutes: ComponentRoute[] = [
   { path: '/incidence-rates/:id(\\d+)', name: 'incidence-rate-edit', view: 'IncidenceRateManagerView', props: true, meta: auth('route.incidenceRates.title', 'Incidence rate editor') },
   { path: '/incidence-rates/:id(\\d+)/version/:version', name: 'incidence-rate-version-preview', view: 'IncidenceRateManagerView', props: true, meta: auth(undefined, 'Incidence rate version preview') },
   { path: '/datasources/:sourceKey?/:reportType?', name: 'datasources', view: 'DataSourcesView', props: true, meta: auth('route.dataSources.title', 'Data sources') },
-  { path: '/docs', name: 'docs', view: 'DocsView', meta: { requiresAuth: false, agentVisible: true, agentLabel: 'Documentation' } },
+  { path: '/docs', name: 'docs', view: 'DocsView', meta: { requiresAuth: false, titleKey: 'route.docs.title', agentVisible: true, agentLabel: 'Documentation' } },
   { path: '/config/roles', name: 'role-management', view: 'RoleManagementView', meta: { requiresAuth: true, titleKey: 'route.roleManagement.title', agentVisible: false } },
   { path: '/config/roles/:id', name: 'role-details', view: 'RoleDetailsView', props: true, meta: { requiresAuth: true, titleKey: 'route.roleManagement.title', agentVisible: false } },
   { path: '/oauth/callback', name: 'oauth-callback', view: 'LandingView', meta: { isOAuthCallback: true, agentVisible: false } },

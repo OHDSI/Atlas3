@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import * as funnelExport from '@/utils/attrition-funnel-export'
+import { logger } from '@/utils/logger'
 import { mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
@@ -52,7 +54,10 @@ function makeReport(overrides: Partial<InclusionRuleReport> = {}): InclusionRule
 
 interface FunnelInternals {
   steps: Array<{ label: string; remaining: number; percentOfInitial: number }>
-  chartOption: { series: Array<{ data: Array<{ name: string; value: number; itemStyle: { color: string } }> }> }
+  chartOption: {
+    tooltip: { formatter: (point: { dataIndex: number }) => string }
+    toolbox: { feature: { myExportPng: { onclick: () => void } } }
+    series: Array<{ label: { formatter: (point: { dataIndex: number }) => string }; data: Array<{ name: string; value: number; itemStyle: { color: string } }> }> }
   retentionColor: (pct: number) => string
 }
 
@@ -132,6 +137,61 @@ describe('InclusionRuleAttritionFunnel', () => {
     const colors = vm.chartOption.series[0]!.data.map(d => d.itemStyle.color as string)
     expect(colors[0]).toMatch(SUCCESS_RX) // Initial population: 100% retention → success fill
     expect(colors[2]).not.toMatch(SUCCESS_RX) // Final ~19% retention is in the amber→red zone
+  })
+
+  it('uses readable fallback colors before theme variables are available', () => {
+    const wrapper = mount(InclusionRuleAttritionFunnel, { global, props: { report: makeReport() } })
+    const style = vi.spyOn(window, 'getComputedStyle').mockReturnValue(document.createElement('div').style)
+    try {
+      const vm = wrapper.vm as unknown as FunnelInternals
+      expect(vm.retentionColor(85)).toBe('rgba(52, 199, 89, 0.85)')
+      expect(vm.retentionColor(60)).toBe('rgba(255, 149, 0, 0.85)')
+      expect(vm.retentionColor(10)).toBe('rgba(255, 59, 48, 0.85)')
+    } finally {
+      style.mockRestore()
+    }
+  })
+
+  it('formats counts and exclusions, escaping HTML only in tooltips', () => {
+    const report = makeReport()
+    report.inclusionRuleStats[0]!.name = 'A < B & C'
+    const wrapper = mount(InclusionRuleAttritionFunnel, { global, props: { report } })
+    const { chartOption } = wrapper.vm as unknown as FunnelInternals
+    const label = chartOption.series[0]!.label.formatter
+    const tooltip = chartOption.tooltip.formatter
+    expect(label({ dataIndex: 0 })).toContain('100.0%')
+    expect(label({ dataIndex: 0 })).not.toContain('▼')
+    expect(label({ dataIndex: 1 })).toContain('A < B & C')
+    expect(label({ dataIndex: 1 })).toContain('▼' + (1953).toLocaleString())
+    expect(tooltip({ dataIndex: 1 })).toContain('<strong>A &lt; B &amp; C</strong>')
+    expect(tooltip({ dataIndex: 1 })).toContain((1953).toLocaleString())
+    expect(tooltip({ dataIndex: 0 }).split('<br/>')).toHaveLength(3)
+    expect(label({ dataIndex: 99 })).toBe('')
+    expect(tooltip({ dataIndex: 99 })).toBe('')
+  })
+
+  it('downloads the plotted steps and logs a failed PNG render without downloading again', () => {
+    const wrapper = mount(InclusionRuleAttritionFunnel, { global, props: { report: makeReport() } })
+    const { chartOption, steps } = wrapper.vm as unknown as FunnelInternals
+    const render = vi.spyOn(funnelExport, 'renderAttritionExportPng')
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const log = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    try {
+      const url = 'data:image/png;base64,AA=='
+      render.mockReturnValueOnce(url)
+      chartOption.toolbox.feature.myExportPng.onclick()
+      expect(render).toHaveBeenCalledWith(steps, expect.objectContaining({ formatCount: expect.any(Function) }))
+      expect(click.mock.contexts[0]).toMatchObject({ href: url, download: 'attrition_chart.png' })
+      const failure = new Error('Canvas unavailable')
+      render.mockImplementationOnce(() => { throw failure })
+      chartOption.toolbox.feature.myExportPng.onclick()
+      expect(log).toHaveBeenCalledWith('InclusionRuleAttritionFunnel', 'PNG export failed', failure)
+      expect(click).toHaveBeenCalledOnce()
+    } finally {
+      render.mockRestore()
+      click.mockRestore()
+      log.mockRestore()
+    }
   })
 
   describe('CSV export', () => {

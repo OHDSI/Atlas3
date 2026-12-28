@@ -32,12 +32,14 @@ async function load() {
 
   const idStr = props.id ?? (route.params.id as string | undefined)
   if (!idStr || idStr === 'new') {
-    // Only an unsaved draft (no id) may be reused here. A saved design left
-    // loaded by an earlier visit, and its polled execution info, must not
-    // leak into a freshly started design.
-    if (!store.currentIR || store.currentIR.id !== undefined) {
-      // Try draft first; otherwise empty.
-      if (!store.restoreFromDraft()) store.createNewIR()
+    // Only an unsaved design with edits (no id, dirty) may be reused here. A
+    // saved design left loaded by an earlier visit, and its polled execution
+    // info, must not leak into a freshly started design, and the blank design
+    // the list's "New" button starts must not hide the stored draft.
+    if (!store.currentIR || store.currentIR.id !== undefined || !store.isDirty) {
+      // The draft is also written while editing a saved design; that one
+      // must not open as a new incidence rate.
+      if (!store.restoreFromDraft() || store.currentIR?.id !== undefined) store.createNewIR()
     }
     return
   }

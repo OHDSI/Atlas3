@@ -76,9 +76,13 @@ export function buildColorMap(input: {
   return map
 }
 
-export function resolveActiveRunSummary(selectedExecutionId: number | null | undefined): { id: number; sourceKey: string; age?: string } | null {
+export function resolveActiveRunSummary(
+  selectedExecutionId: number | null | undefined,
+  executions: PathwayExecution[] = [],
+): { id: number; sourceKey: string; age?: string } | null {
   if (!selectedExecutionId) return null
-  return { id: selectedExecutionId, sourceKey: '—', age: undefined }
+  const execution = executions.find(e => e.id === selectedExecutionId)
+  return { id: selectedExecutionId, sourceKey: execution?.sourceKey ?? '—', age: undefined }
 }
 
 export function buildCoverageProps(targetGroup: { totalPathwaysCount: number; targetCohortCount: number } | null) {

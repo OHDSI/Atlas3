@@ -20,12 +20,13 @@
           color="primary"
           class="cohort-toolbar-status__badge"
         >
-          <AtlasIcon
-            :color="totalConceptSets > 0 ? 'primary' : 'grey'"
+          <AtlasIconButton
+            :aria-label="t('cohortDefinitions.cohortDefinitionManager.tabs.conceptSets').value"
             icon="mdi-shape"
-            size="small"
+            variant="text"
+            size="sm"
+            :tone="totalConceptSets > 0 ? 'primary' : 'neutral'"
             data-testid="concept-sets-icon"
-            style="cursor: pointer"
             @click="$emit('show-concept-sets')"
           />
         </AtlasBadge>
@@ -46,12 +47,14 @@
           color="primary"
           class="cohort-toolbar-status__badge"
         >
-          <AtlasIcon
-            :color="cohortId && !isPreviewingVersion ? 'primary' : 'grey'"
+          <AtlasIconButton
+            :aria-label="t('cohortDefinitions.cohortDefinitionManager.tabs.versions').value"
             icon="mdi-history"
-            size="small"
+            variant="text"
+            size="sm"
+            tone="primary"
+            :disabled="!cohortId || isPreviewingVersion"
             data-testid="versions-icon"
-            :style="cohortId && !isPreviewingVersion ? 'cursor: pointer' : 'cursor: default; opacity: 0.5'"
             @click="cohortId && !isPreviewingVersion && $emit('show-versions')"
           />
         </AtlasBadge>
@@ -70,12 +73,14 @@
           :color="tagCount && tagCount > 0 ? 'primary' : 'grey'"
           class="cohort-toolbar-status__badge"
         >
-          <AtlasIcon
-            :color="cohortId && !isPreviewingVersion ? 'primary' : 'grey'"
+          <AtlasIconButton
+            :aria-label="t('configuration.buttons.tagManagement').value"
             icon="mdi-tag-multiple"
-            size="small"
+            variant="text"
+            size="sm"
+            tone="primary"
+            :disabled="!cohortId || isPreviewingVersion"
             data-testid="tags-icon"
-            :style="cohortId && !isPreviewingVersion ? 'cursor: pointer' : 'cursor: default; opacity: 0.5'"
             @click="cohortId && !isPreviewingVersion && $emit('show-tags')"
           />
         </AtlasBadge>
@@ -122,13 +127,14 @@
             size="small"
             data-testid="validation-icon-loading"
           />
-          <AtlasIcon
+          <AtlasIconButton
             v-else
-            color="primary"
+            :aria-label="t('cc.viewEdit.tabs.messages').value"
             icon="mdi-message-text"
-            size="small"
+            variant="text"
+            size="sm"
+            tone="primary"
             data-testid="validation-icon"
-            style="cursor: pointer"
             @click="$emit('show-validation')"
           />
         </AtlasBadge>
@@ -198,10 +204,6 @@ const { t } = useI18n()
       outline-offset: 2px;
       border-bottom-color: rgb(var(--v-theme-primary));
     }
-  }
-
-  &__badge {
-    margin-left: 8px;
   }
 }
 

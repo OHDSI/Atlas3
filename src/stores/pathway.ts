@@ -67,6 +67,9 @@ export const usePathwayStore = defineStore('pathway', () => {
 
   function markDirty() {
     isDirty.value = true
+    // Errors come from the last refused save and would keep Save disabled;
+    // save() validates the edited design again.
+    validationErrors.value = []
   }
   function markClean() {
     isDirty.value = false
