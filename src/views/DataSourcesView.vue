@@ -30,6 +30,23 @@
             class="datasources-view__source-picker"
             @update:model-value="handleSourceChange"
           />
+          <AtlasTooltip
+            v-if="profileSourceKey"
+            :text="t('profiles.findAPerson').value"
+            location="bottom"
+          >
+            <template #activator="{ props: tipProps }">
+              <AtlasIconButton
+                v-bind="{ ...tipProps, ariaLabel: t('profiles.findAPerson').value }"
+                :to="{ name: 'profiles-source', params: { sourceKey: profileSourceKey } }"
+                icon="mdi-account-search-outline"
+                variant="text"
+                tone="primary"
+                size="sm"
+                data-testid="find-person"
+              />
+            </template>
+          </AtlasTooltip>
         </div>
 
         <!-- Error State: Sources -->
@@ -199,7 +216,7 @@ import { useDataSourcesStore } from '@/stores/datasources'
 import { usePluginMounts } from '@/composables/usePluginMounts'
 import { logger } from '@/utils/logger'
 import { REPORT_TYPE_LABELS, isPluginReportType, parsePluginReportType, type AnyReportType, type ReportType } from '@/models/datasource.types'
-import { AtlasAlert, AtlasButton, AtlasCard, AtlasIcon, AtlasPageShell, AtlasSkeleton } from '@/components/ui'
+import { AtlasAlert, AtlasButton, AtlasCard, AtlasIcon, AtlasIconButton, AtlasPageShell, AtlasSkeleton, AtlasTooltip } from '@/components/ui'
 import DataSourceSelector from '@/components/datasources/DataSourceSelector.vue'
 import DataSourceSidebar from '@/components/datasources/DataSourceSidebar.vue'
 import DashboardReport from '@/components/datasources/DashboardReport.vue'
@@ -223,6 +240,10 @@ interface Props {
 const props = defineProps<Props>()
 
 const selectedSource = computed(() => store.selectedSource)
+const profileSourceKey = computed(() => {
+  const source = selectedSource.value
+  return source?.daimons?.some(d => d.daimonType === 'CDM') ? source.sourceKey : null
+})
 
 const sourceNotFound = computed(
   () =>
@@ -486,6 +507,9 @@ onMounted(async () => {
   z-index: 2;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   padding-block: 8px;
   margin-block: -8px;
   background: rgb(var(--v-theme-surface));
@@ -494,7 +518,7 @@ onMounted(async () => {
 .datasources-view__source-picker {
   /* The DataSourceSelector is a v-select; constrain its width so it
    * doesn't stretch across the bar. */
-  min-width: 200px;
+  min-width: min(200px, 100%);
   max-width: 280px;
 }
 

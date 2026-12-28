@@ -2066,6 +2066,7 @@
     }
   },
   "profiles": {
+    "openFullProfile": "Open full profile",
     "personId": "Person Id",
     "searchConceptsToHighlight": "Search concepts to highlight",
     "highlightNone": "None",
