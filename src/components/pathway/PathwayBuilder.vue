@@ -215,30 +215,18 @@
       />
     </AtlasDialog>
 
-    <AtlasDialog
-      v-model="showLeaveDialog"
+    <AtlasUnsavedChangesDialog
+      :model-value="showLeaveDialog"
       :eyebrow="t('navigation.pathways').value"
       :title="t('common.unsavedChanges').value"
-      max-width="440"
-      @close="cancelLeave"
+      :stay-label="t('common.cancel').value"
+      :discard-label="t('common.discard').value"
+      discard-test-id="pathway-builder-discard-changes"
+      @cancel="cancelLeave"
+      @discard="confirmLeave"
     >
       {{ t('common.unsavedWarning').value }}
-      <template #actions>
-        <AtlasButton
-          variant="ghost"
-          @click="cancelLeave"
-        >
-          {{ t('common.cancel').value }}
-        </AtlasButton>
-        <AtlasButton
-          variant="danger"
-          data-testid="pathway-builder-discard-changes"
-          @click="confirmLeave"
-        >
-          {{ t('common.discard').value }}
-        </AtlasButton>
-      </template>
-    </AtlasDialog>
+    </AtlasUnsavedChangesDialog>
 
     <TagSelectionDialog
       v-if="currentPathway?.id"
@@ -269,7 +257,7 @@
 
 <script setup lang="ts">
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
-import { AtlasFileInput, AtlasInlineField, AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
+import { AtlasUnsavedChangesDialog, AtlasFileInput, AtlasInlineField, AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
