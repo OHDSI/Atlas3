@@ -35,20 +35,34 @@ describe('installChartA11y', () => {
     dom?.remove()
   })
 
-  it('describes a chart to screen readers through an aria-label', () => {
+  it('updates the screen reader description when chart data is cleared or replaced', () => {
     dom = document.createElement('div')
     document.body.appendChild(dom)
     chart = init(dom, null, { renderer: 'svg', width: 400, height: 300 })
-    chart.setOption({
+    const options = {
       title: { text: 'Gender' },
       xAxis: { type: 'category', data: ['Female', 'Male'] },
       yAxis: { type: 'value' },
       series: [{ name: 'Persons', type: 'bar', data: [120, 80] }],
-    })
+    }
+    chart.setOption(options)
 
     const label = dom.getAttribute('aria-label') ?? ''
     expect(label).toContain('Gender')
     expect(label).toContain('Female')
     expect(label).toContain('120')
+
+    chart.setOption({}, true)
+    expect(dom.hasAttribute('aria-label')).toBe(false)
+    expect(dom.hasAttribute('role')).toBe(false)
+
+    chart.setOption(options, true)
+    expect(dom.getAttribute('aria-label')).toBe(label)
+
+    chart.setOption({ aria: { label: { description: 'No observations' } } }, true)
+    expect(dom.getAttribute('aria-label')).toBe('No observations')
+
+    chart.setOption({ ...options, aria: { enabled: false } }, true)
+    expect(dom.hasAttribute('aria-label')).toBe(false)
   })
 })
