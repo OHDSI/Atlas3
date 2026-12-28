@@ -52,6 +52,7 @@ const props = withDefaults(
     height?: number
     showExport?: boolean
     exportFilename?: string
+    colorByCategory?: boolean
   }>(),
   {
     title: undefined,
@@ -59,6 +60,7 @@ const props = withDefaults(
     height: 400,
     showExport: true,
     exportFilename: 'boxplot-chart',
+    colorByCategory: false,
   }
 )
 
@@ -91,7 +93,7 @@ const chartOption = computed(() => {
     return {}
   }
 
-  return boxPlotChartOptions(props.data, props.title)
+  return boxPlotChartOptions(props.data, props.title, { colorByCategory: props.colorByCategory })
 })
 
 /**

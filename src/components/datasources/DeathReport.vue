@@ -18,6 +18,7 @@
               t('dataSources.deathReport.ageAtDeath').value
             "
             :height="400"
+            color-by-category
             data-testid="age-at-death-chart"
           />
         </ChartSection>
