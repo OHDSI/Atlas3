@@ -12,7 +12,7 @@
     @update:model-value="$emit('update:modelValue', $event)"
     @close="handleClose"
   >
-    <v-form
+    <AtlasForm
       ref="formRef"
       v-model="formValid"
       @submit.prevent="handleSubmit"
@@ -27,7 +27,7 @@
         class="mb-2"
         :disabled="saving"
       />
-    </v-form>
+    </AtlasForm>
 
     <AtlasAlert
       v-if="serverError"
@@ -62,7 +62,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/components/ui'
+import { AtlasForm, AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { useRoles } from '@/composables/useRoles'

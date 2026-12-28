@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { ref } from 'vue'
+import { tr } from '../../helpers/i18n-mock'
 import { useVersions } from '@/composables/useVersions'
 import type { VersionsConfig, Version } from '@/components/versions/types'
 import * as cohortVersionsService from '@/services/cohort-definition-versions.service'
@@ -74,6 +75,46 @@ describe('useVersions', () => {
       expect(versions.value[0].displayVersion).toBe('Current')
       expect(versions.value[1].version).toBe(2)
       expect(versions.value[2].version).toBe(1)
+    })
+
+    it('normalizes timestamps and missing metadata for the active preview', async () => {
+      const snapshot: Version = {
+        version: 3,
+        assetId: 123,
+        createdDate: Date.UTC(2025, 0, 15),
+        archived: false,
+      }
+      vi.mocked(cohortVersionsService.getVersions).mockResolvedValueOnce([snapshot])
+      const history = useVersions({ ...mockConfig, previewVersion: ref(snapshot) })
+      await history.loadVersions()
+
+      expect(history.versions.value[1]).toMatchObject({
+        version: 3,
+        createdDate: '2025-01-15T00:00:00.000Z',
+        createdBy: { id: 0, name: 'Unknown' },
+        comment: null,
+        isPreviewing: true,
+      })
+      expect(history.availableAuthors.value).toEqual(['Unknown'])
+    })
+
+    it('clears stale rows on a non-Error rejection and recovers on retry', async () => {
+      vi.mocked(cohortVersionsService.getVersions)
+        .mockResolvedValueOnce(mockVersions)
+        .mockRejectedValueOnce('offline')
+        .mockResolvedValueOnce([mockVersions[0]])
+      const history = useVersions(mockConfig)
+      await history.loadVersions()
+      expect(history.versions.value).toHaveLength(3)
+
+      await history.loadVersions()
+      expect(history.error.value).toBe(tr('versions.loadError'))
+      expect(history.versions.value).toEqual([])
+      expect(history.loading.value).toBe(false)
+
+      await history.loadVersions()
+      expect(history.error.value).toBeNull()
+      expect(history.versions.value.map(row => row.version)).toEqual([-1, 2])
     })
 
     it('should use concept set service for concept sets', async () => {

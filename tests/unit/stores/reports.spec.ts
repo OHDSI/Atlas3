@@ -150,6 +150,92 @@ describe('Reports Store', () => {
       expect(store.error).toContain('Failed to fetch person report')
     })
 
+    it.each([
+      ['condition-eras', 'getConditionErasReport'],
+      ['condition', 'getConditionReport'],
+      ['drug-eras', 'getDrugErasReport'],
+      ['cohort-specific', 'getCohortSpecificReport'],
+      ['persons-exposure-baseline', 'getPersonsExposureBaselineReport'],
+      ['persons-exposure-cohort', 'getPersonsExposureCohortReport'],
+      ['visits-baseline', 'getVisitsBaselineReport'],
+      ['visit-dates-baseline', 'getVisitDatesBaselineReport'],
+      ['care-site-visit-dates-baseline', 'getCareSiteVisitDatesBaselineReport'],
+      ['visits-cohort', 'getVisitsCohortReport'],
+      ['visit-dates-cohort', 'getVisitDatesCohortReport'],
+      ['care-site-visit-dates-cohort', 'getCareSiteVisitDatesCohortReport'],
+      ['drug-utilization-baseline', 'getDrugUtilizationBaselineReport'],
+      ['drug-utilization-cohort', 'getDrugUtilizationCohortReport'],
+      ['heracles-heel', 'getHeraclesHeelReport'],
+      ['conditions-by-index', 'getConditionsByIndexReport'],
+      ['death', 'getDeathReport'],
+      ['drug-exposure', 'getDrugExposureReport'],
+      ['drugs-by-index', 'getDrugsByIndexReport'],
+      ['observation-periods', 'getObservationPeriodsReport'],
+      ['procedure', 'getProcedureReport'],
+      ['procedures-by-index', 'getProceduresByIndexReport'],
+      ['data-completeness', 'getDataCompletenessReport'],
+      ['entropy', 'getEntropyReport'],
+      ['tornado', 'getTornadoReport'],
+    ] as const)('surfaces %s service errors without caching a result', async (type, method) => {
+      const store = useReportsStore()
+      vi.mocked(webapi[method]).mockResolvedValueOnce({
+        success: false,
+        error: new ApiError('Report unavailable', 503, null),
+      })
+      await store.fetchReport(123, 'A', type)
+      expect(store.error).toContain('Report unavailable')
+      expect(store.loading).toBe(false)
+      expect(store.getReport(123, 'A', type)).toBeNull()
+    })
+
+    it.each(['success', 'failure'] as const)('keeps a cached selection after a late %s', async outcome => {
+      const store = useReportsStore()
+      const data = { yearOfBirth: [], demographics: { gender: [], race: [], ethnicity: [] } }
+      store.reportData.set('2-B-person', {
+        type: 'person', cohortId: 2, sourceKey: 'B', fetchedAt: new Date(), data,
+      })
+
+      // The cached selection happens synchronously before the first await resumes.
+      const service = vi.mocked(webapi.getConditionReport)
+      if (outcome === 'success') {
+        service.mockResolvedValueOnce({ success: true, data: { data: 'raw' } })
+      } else {
+        service.mockRejectedValueOnce(new Error('Late failure'))
+      }
+      const pending = store.fetchReport(1, 'A', 'condition')
+      expect(store.loading).toBe(true)
+      const cached = store.fetchReport(2, 'B', 'person')
+      const loadingAfterSelection = store.loading
+      await Promise.all([pending, cached])
+      expect(store.currentReport).toMatchObject({ cohortId: 2, sourceKey: 'B', data })
+      expect(store.getReport(1, 'A', 'condition')).toBeNull()
+      expect(store.error).toBeNull()
+      expect(loadingAfterSelection).toBe(false)
+    })
+
+    it('clears previous errors on a cache hit', async () => {
+      const store = useReportsStore()
+      store.reportData.set('1-A-person', {
+        type: 'person', cohortId: 1, sourceKey: 'A', fetchedAt: new Date(),
+        data: { yearOfBirth: [], demographics: { gender: [], race: [], ethnicity: [] } },
+      })
+      vi.mocked(webapi.getConditionReport).mockRejectedValueOnce(new Error('Unavailable'))
+      await store.fetchReport(2, 'B', 'condition')
+      expect(store.error).toContain('Unavailable')
+      await store.fetchReport(1, 'A', 'person')
+      expect(store.error).toBeNull()
+    })
+
+    it('finishes quietly when the service aborts a report request', async () => {
+      const store = useReportsStore()
+      const aborted = Object.assign(new Error('Cancelled'), { name: 'AbortError' })
+      vi.mocked(webapi.getConditionReport).mockRejectedValueOnce(aborted)
+      await store.fetchReport(1, 'A', 'condition')
+      expect(store.error).toBeNull()
+      expect(store.loading).toBe(false)
+      expect(store.currentReport).toBeNull()
+    })
+
     it('should handle API exceptions', async () => {
       const store = useReportsStore()
 

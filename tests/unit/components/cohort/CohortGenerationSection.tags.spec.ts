@@ -91,15 +91,12 @@ describe('CohortGenerationSection dataset visibility (task-9)', () => {
       [s1, s2]
     )
     await flushPromises()
-    const vm = wrapper.vm as unknown as {
-      onlyGenerated: boolean
-      visibleRunTableSources: { sourceKey: string }[]
-    }
-    // Before toggling: both sources visible
-    expect(vm.visibleRunTableSources.map(s => s.sourceKey)).toEqual(['S1', 'S2'])
-    // After toggling: only S1 (COMPLETE job)
-    vm.onlyGenerated = true
-    await wrapper.vm.$nextTick()
-    expect(vm.visibleRunTableSources.map(s => s.sourceKey)).toEqual(['S1'])
+    const table = wrapper.getComponent({ name: 'DataSourceRunTable' })
+    const toggle = wrapper.get('.atlas-switch input')
+    expect(table.props('sources')).toHaveLength(2)
+    await toggle.setValue(true)
+    expect(table.props('sources')).toEqual([expect.objectContaining({ sourceKey: 'S1' })])
+    await toggle.setValue(false)
+    expect(table.props('sources')).toHaveLength(2)
   })
 })

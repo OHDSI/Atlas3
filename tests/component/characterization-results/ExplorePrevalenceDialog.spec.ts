@@ -5,7 +5,9 @@
  * and a covariate (`stat`) is selected, plus the empty state when it is not.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
+import { useDataSourcesStore } from '@/stores/datasources'
+import { useConceptDetailDrawerStore } from '@/stores/concept-detail-drawer'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
@@ -111,6 +113,63 @@ describe('ExplorePrevalenceDialog', () => {
     expect(document.body.querySelector('.explore__table')).toBeFalsy()
   })
 
+  it('fetches the first source on demand and reuses it for subsequent concept clicks', async () => {
+    const wrapper = mountDialog({ stat: makeStat() })
+    const sources = useDataSourcesStore()
+    const fetch = vi.spyOn(sources, 'fetchDataSources').mockImplementation(async () => {
+      sources.sources = [{
+        sourceId: 1, sourceName: 'Registry', sourceKey: 'REG', sourceDialect: 'postgresql', daimons: [],
+      }]
+    })
+    const open = vi.spyOn(useConceptDetailDrawerStore(), 'open').mockImplementation(() => {})
+    const link = document.querySelector<HTMLAnchorElement>('.explore__link')!
+    link.click()
+    await flushPromises()
+    expect(open).toHaveBeenCalledWith('REG', 8527)
+    link.click()
+    await flushPromises()
+    expect(open).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+
+  it('leaves the drawer closed when no source can be loaded', async () => {
+    const wrapper = mountDialog({ stat: makeStat() })
+    const fetch = vi.spyOn(useDataSourcesStore(), 'fetchDataSources').mockRejectedValue(new Error('Offline'))
+    const open = vi.spyOn(useConceptDetailDrawerStore(), 'open')
+    document.querySelector<HTMLAnchorElement>('.explore__link')!.click()
+    await flushPromises()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(open).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('distinguishes missing results from zero in a non-default stratum', async () => {
+    const wrapper = mountDialog({ stat: makeStat({
+      conceptId: 0, conceptName: '', domainId: '', stdDiff: undefined,
+      count: { subgroup: { '1': 0 } }, pct: { subgroup: { '1': 0 } },
+    }) })
+    const values = () => Array.from(document.querySelectorAll('.explore__td-num'), cell => cell.textContent)
+    expect(values()).toEqual(['0', '0.00%', '—', '—'])
+    expect(document.querySelector('.explore__link')).toBeNull()
+    expect(document.querySelector('.explore__stddiff')).toBeNull()
+    expect(Array.from(document.querySelectorAll<HTMLElement>('.explore__bar'), el => el.style.width))
+      .toEqual(['0%', '0%'])
+    await wrapper.setProps({ stat: makeStat({ count: {}, pct: {} }) })
+    expect(values()).toEqual(['—', '—', '—', '—'])
+    wrapper.unmount()
+  })
+
+  it('forwards both dialog visibility changes and the footer close action', async () => {
+    const wrapper = mountDialog({ stat: makeStat() })
+    wrapper.getComponent({ name: 'AtlasDialog' }).vm.$emit('update:modelValue', false)
+    const close = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Close')
+    close!.click()
+    await flushPromises()
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false], [false]])
+    wrapper.unmount()
+  })
+
   describe('temporal distribution', () => {
     const q = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
     const temporalByCohort = {
@@ -144,6 +203,28 @@ describe('ExplorePrevalenceDialog', () => {
       expect(text).toContain('40.00%')
       expect(text).toContain('2020')
       expect(text).toContain('20.00%')
+    })
+
+    it('switches to an unlisted cohort and resets when a new covariate arrives', async () => {
+      const wrapper = mountDialog({ stat: makeStat({ temporalByCohort: {
+        '1': temporalByCohort['1'],
+        '9': { temporalAnnual: [], temporal: [{ startDay: 0, endDay: 1, count: 0, avg: 0 }] },
+      } }) })
+      const tab = q('char-results-explore-temporal-cohort-9')!
+      expect(tab.textContent?.trim()).toBe('9')
+      tab.click()
+      await flushPromises()
+      const daily = q('char-results-explore-temporal-daily-table')!
+      expect(daily.textContent).toContain('0.00%')
+      expect(daily.querySelector<HTMLElement>('.explore__bar')!.style.width).toBe('0%')
+      await wrapper.setProps({ stat: makeStat({ temporalByCohort: {
+        '1': { temporal: [], temporalAnnual: temporalByCohort['1'].temporalAnnual },
+      } }) })
+      await flushPromises()
+      expect(q('char-results-explore-temporal')?.textContent).toContain('2019')
+      expect(q('char-results-explore-temporal-annual-table')).not.toBeNull()
+      expect(q('char-results-explore-temporal-daily-table')).toBeNull()
+      wrapper.unmount()
     })
 
     it('switches to the daily series', async () => {

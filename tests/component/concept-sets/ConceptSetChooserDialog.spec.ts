@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { DOMWrapper, mount, flushPromises } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
@@ -20,6 +20,7 @@ vi.mock('@/services/concept-set.service', () => ({
 }))
 
 import ConceptSetChooserDialog from '@/components/concepts/ConceptSetChooserDialog.vue'
+import { getAllConceptSets } from '@/services/concept-set.service'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 
 const vuetify = createVuetify({ components, directives })
@@ -56,6 +57,89 @@ function makeWrapper(opts: { modelValue?: boolean; excludeId?: number | string; 
 describe('ConceptSetChooserDialog', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
+  })
+
+  it('fetches an empty repository on open and reuses the loaded rows on reopen', async () => {
+    vi.mocked(getAllConceptSets).mockResolvedValueOnce(sampleSets)
+    const { wrapper, store } = makeWrapper({ modelValue: false, sets: [] })
+    const fetch = vi.spyOn(store, 'fetchAll')
+    expect(store.loading).toBe(false)
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const body = new DOMWrapper(document.body)
+    await body.get('[data-testid="chooser-search"] input').setValue('missing')
+    expect(body.find('[data-testid="chooser-empty"]').exists()).toBe(true)
+    await wrapper.setProps({ modelValue: false })
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(body.findAll('[data-testid^="chooser-row-"]')).toHaveLength(3)
+  })
+
+  it('waits for a pending repository load without a duplicate request or empty message', async () => {
+    const { wrapper, store } = makeWrapper({ modelValue: false, sets: [] })
+    store.loading = true
+    const fetch = vi.spyOn(store, 'fetchAll')
+    await wrapper.setProps({ modelValue: true })
+    await flushPromises()
+    expect(fetch).not.toHaveBeenCalled()
+    expect(wrapper.findComponent({ name: 'AtlasProgressLinear' }).exists()).toBe(true)
+    expect(document.querySelector('[data-testid="chooser-empty"]')).toBeNull()
+    store.loading = false
+    await flushPromises()
+    expect(document.querySelector('[data-testid="chooser-empty"]')).not.toBeNull()
+  })
+
+  it('falls back to the author name or a blank cell when login is unavailable', async () => {
+    makeWrapper({ sets: [
+      { id: 1, name: 'A', createdBy: { id: 1, login: '', name: 'Jane Doe' } },
+      { id: 2, name: 'B', createdBy: { id: 2, login: '', name: null } },
+      { id: 3, name: 'C' },
+    ] })
+    await flushPromises()
+    const body = new DOMWrapper(document.body)
+    const author = (id: number) => body.get(`[data-testid="chooser-row-${id}"] td:nth-child(3)`).text()
+    expect(author(1)).toBe('Jane Doe')
+    expect(author(2)).toBe('')
+    expect(author(3)).toBe('')
+  })
+
+  it('restores all rows when the search field is cleared to null', async () => {
+    const { wrapper } = makeWrapper()
+    await flushPromises()
+    const field = wrapper.getComponent({ name: 'AtlasTextField' })
+    const body = new DOMWrapper(document.body)
+    await body.get('[data-testid="chooser-search"] input').setValue('Asthma')
+    expect(body.findAll('[data-testid^="chooser-row-"]')).toHaveLength(1)
+    field.vm.$emit('update:modelValue', null)
+    await flushPromises()
+    expect(body.findAll('[data-testid^="chooser-row-"]')).toHaveLength(3)
+  })
+
+  it('leaves the chooser open when a row lacks a numeric repository id', async () => {
+    // @ts-expect-error Exercise the selection guard against a malformed repository id.
+    const { wrapper } = makeWrapper({ sets: [{ id: 'local', name: 'Local set' }] })
+    await flushPromises()
+    await new DOMWrapper(document.body).get('[data-testid="chooser-select-local"]').trigger('click')
+    expect(wrapper.emitted('select')).toBeUndefined()
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
+
+  it('closes without selecting a row when Cancel is clicked', async () => {
+    const { wrapper } = makeWrapper()
+    await flushPromises()
+    await new DOMWrapper(document.body).get('[data-testid="chooser-cancel"]').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    expect(wrapper.emitted('select')).toBeUndefined()
+  })
+
+  it('passes through dialog visibility changes', async () => {
+    const { wrapper } = makeWrapper()
+    await flushPromises()
+    wrapper.getComponent({ name: 'AtlasDialog' }).vm.$emit('update:modelValue', false)
+    expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
+    expect(wrapper.emitted('select')).toBeUndefined()
   })
 
   it('renders all rows when the store is seeded with three concept sets', async () => {

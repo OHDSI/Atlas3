@@ -2,9 +2,9 @@ name: PhenotypeLibrary Integration Tests
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
 
 env:
   PHENOTYPE_SAMPLE_SIZE: 0   # 0 = all phenotypes

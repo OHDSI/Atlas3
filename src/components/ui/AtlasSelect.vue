@@ -1,6 +1,7 @@
 <!-- src/components/ui/AtlasSelect.vue -->
 <template>
   <v-select
+    :class="chrome && 'atlas-field-' + chrome"
     :model-value="modelValue"
     :items="items"
     :label="displayLabel"
@@ -26,6 +27,7 @@
 import { computed, useAttrs } from 'vue'
 
 interface Props {
+  chrome?: 'filter' | 'dense'
   modelValue?: unknown
   items: unknown[]
   label?: string
@@ -41,6 +43,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  chrome: undefined,
   modelValue: undefined,
   label: undefined,
   hint: undefined,

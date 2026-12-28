@@ -23,6 +23,7 @@
         clearable
         hide-details
         class="results-filter__select"
+        chrome="filter"
         data-testid="char-results-filter-domain"
         @update:menu="onDomainMenuChange"
         @update:model-value="(v) => onDomainChange(v as string[])"
@@ -40,6 +41,7 @@
         clearable
         hide-details
         class="results-filter__select"
+        chrome="filter"
         data-testid="char-results-filter-analysis"
         @update:menu="onAnalysisMenuChange"
         @update:model-value="(v) => onAnalysisChange(v as number[])"
@@ -57,6 +59,7 @@
         clearable
         hide-details
         class="results-filter__select"
+        chrome="filter"
         data-testid="char-results-filter-cohort"
         @update:menu="onCohortMenuChange"
         @update:model-value="(v) => onCohortChange(v as number[])"
@@ -69,6 +72,7 @@
         clearable
         hide-details
         class="results-filter__select"
+        chrome="filter"
         data-testid="char-results-filter-search"
         @update:model-value="(v) => emit('update:search', v == null ? '' : String(v))"
       />
@@ -226,13 +230,5 @@ function sameValues<T>(left: T[], right: T[]): boolean {
   flex: 1 1 200px;
   min-width: 200px;
   font-size: 12px;
-}
-.results-filter__select :deep(.v-field__input),
-.results-filter__select :deep(.v-label),
-.results-filter__select :deep(.v-chip) {
-  font-size: 12px;
-}
-.results-filter__select :deep(.v-chip) {
-  height: 22px;
 }
 </style>

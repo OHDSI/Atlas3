@@ -153,6 +153,13 @@ describe('RefreshManager', () => {
       expect(timeoutId).toBeDefined()
     })
 
+    it('does not schedule a refresh beyond the browser timer limit', () => {
+      vi.mocked(tokenManager.getExpirationDate).mockReturnValue(new Date(Date.now() + 30 * 86400000))
+      const refresh = vi.fn()
+      expect(manager.scheduleRefresh('long-lived', 30000, refresh)).toBeNull()
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
     it('should return null for expired token', () => {
       vi.mocked(tokenManager.getExpirationDate).mockReturnValue(null)
       const refreshFn = vi.fn()

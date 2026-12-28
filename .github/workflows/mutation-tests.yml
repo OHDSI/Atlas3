@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: '0 2 * * *'
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
   workflow_dispatch:
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
         run: npm run test:mutation:check
 
       - name: Run mutation tests on changed files (advisory)
-        run: npx stryker run --since=origin/${{ github.base_ref }} || true
+        run: npx stryker run --since="origin/$GITHUB_BASE_REF" || true
 
       - name: Post the advisory score
         run: |

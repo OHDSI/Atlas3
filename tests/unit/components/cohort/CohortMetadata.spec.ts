@@ -8,6 +8,7 @@ import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import CohortMetadata from '@/components/cohort/CohortMetadata.vue'
 import type { Tag } from '@/models/cohort.types'
+import { InlineAtlasMenuStub } from '../../../helpers/component-wrapper'
 import { tr } from '../../../helpers/i18n-mock'
 
 // Mock dependencies
@@ -18,7 +19,7 @@ vi.mock('@/composables/useI18n', async () => {
 
 const vuetify = createVuetify({ components, directives })
 
-function mountComponent(props = {}) {
+function mountComponent(props = {}, stubs = {}) {
   return mount(CohortMetadata, {
     props: {
       name: 'Test Cohort',
@@ -29,6 +30,7 @@ function mountComponent(props = {}) {
     global: {
       plugins: [vuetify],
       stubs: {
+        ...stubs,
         VTooltip: {
           template: '<div><slot name="activator" :props="{}" /><slot /></div>'
         }
@@ -129,7 +131,9 @@ describe('CohortMetadata', () => {
 
       const textField = wrapper.findComponent({ name: 'VTextField' })
       expect(textField.props('rules')).toBeDefined()
-      expect(textField.props('rules')).toHaveLength(1)
+      const [required] = textField.props('rules') as Array<(value: string) => true | string>
+      expect(required('')).toBe(tr('common.requiredField'))
+      expect(required('My cohort')).toBe(true)
     })
   })
 
@@ -232,6 +236,47 @@ describe('CohortMetadata', () => {
   })
 
   describe('Tag Addition', () => {
+    it('ignores blank and duplicate tags and trims new names on Enter', async () => {
+      const wrapper = mountComponent({ tags: undefined })
+      const input = wrapper.get('.metadata-tags__input input')
+      await input.setValue('   ')
+      await input.trigger('keyup.enter')
+      expect(wrapper.emitted('update:tags')).toBeUndefined()
+
+      await input.setValue('  Diabetes  ')
+      await input.trigger('keyup.enter')
+      expect(wrapper.emitted('update:tags')).toEqual([[[{ name: 'Diabetes', color: undefined }]]])
+      await input.setValue('Diabetes ')
+      await input.trigger('keyup.enter')
+      expect(wrapper.emitted('update:tags')).toHaveLength(1)
+      expect(wrapper.findAll('.metadata-tags__chip')).toHaveLength(1)
+      expect(wrapper.getComponent('.metadata-tags__input').props('modelValue')).toBe('')
+    })
+
+    it('uses the chosen color once and resets the picker after adding a tag', async () => {
+      const wrapper = mountComponent({}, { AtlasMenu: InlineAtlasMenuStub, VColorPicker: true })
+      const menu = wrapper.getComponent({ name: 'AtlasMenu' })
+      menu.vm.$emit('update:modelValue', true)
+      await wrapper.vm.$nextTick()
+      expect(menu.props('modelValue')).toBe(true)
+      const picker = wrapper.getComponent({ name: 'VColorPicker' })
+      picker.vm.$emit('update:modelValue', '#2196f3')
+      const input = wrapper.get('.metadata-tags__input input')
+      await input.setValue('Study')
+      await wrapper.get('.mdi-plus').trigger('click')
+      expect(wrapper.emitted('update:tags')).toEqual([[[{ name: 'Study', color: '#2196f3' }]]])
+      expect(menu.props('modelValue')).toBe(false)
+      expect(picker.props('modelValue')).toBe('#1f425a')
+      await input.setValue('New')
+      await input.trigger('keyup.enter')
+      expect(wrapper.props('tags')).toEqual([])
+      expect(wrapper.emitted('update:tags')?.[0]).toEqual([[{ name: 'Study', color: '#2196f3' }]])
+      expect(wrapper.emitted('update:tags')?.[1]).toEqual([[
+        { name: 'Study', color: '#2196f3' },
+        { name: 'New', color: undefined },
+      ]])
+    })
+
     it('should render tag input field', () => {
       const wrapper = mountComponent()
 
@@ -262,7 +307,7 @@ describe('CohortMetadata', () => {
       { name: 'Tag 2', color: '#2196f3' }
     ]
 
-    it('should have closable tags when tags are present', () => {
+    it('removes only the chosen chip and emits the remaining tags', async () => {
       const wrapper = mountComponent({ tags: mockTags })
 
       const chips = wrapper.findAllComponents({ name: 'VChip' })
@@ -271,6 +316,10 @@ describe('CohortMetadata', () => {
       // Tags should be closable
       const tag1Chip = chips.find(chip => chip.text() === 'Tag 1')
       expect(tag1Chip?.props('closable')).toBe(true)
+      await tag1Chip!.get('.v-chip__close').trigger('click')
+      expect(wrapper.emitted('update:tags')).toEqual([[[mockTags[1]]]])
+      expect(wrapper.get('.metadata-tags__list').text()).toBe('Tag 2')
+      expect(mockTags.map(tag => tag.name)).toEqual(['Tag 1', 'Tag 2'])
     })
   })
 
@@ -283,6 +332,10 @@ describe('CohortMetadata', () => {
       await wrapper.vm.$nextTick()
 
       expect(wrapper.text()).toContain('New Tag')
+      await wrapper.setProps({ tags: undefined, description: undefined })
+      expect(wrapper.find('.metadata-tags__list').exists()).toBe(false)
+      expect(wrapper.getComponent({ name: 'VTextarea' }).props('modelValue')).toBe('')
+      expect(wrapper.emitted('update:tags')).toBeUndefined()
     })
   })
 })
