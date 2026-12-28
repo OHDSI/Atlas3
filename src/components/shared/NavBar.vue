@@ -338,7 +338,7 @@ const { items: accountMenuItems } = usePluginMounts('account-menu')
 // Source readers can choose session defaults in Data Sources without admin permissions.
 const canOpenConfigPanel = computed(
   () =>
-    hasAnyPermission(['admin:cache', 'admin:source', 'admin:tags', 'admin:security']) ||
+    hasAnyPermission(['admin:cache', 'admin:source', 'admin:tags', 'admin:security', 'admin:apikeys']) ||
     canReadAnySource() ||
     adminTabMounts.value.length > 0
 )

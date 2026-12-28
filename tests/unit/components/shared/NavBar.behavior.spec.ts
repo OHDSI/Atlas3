@@ -368,6 +368,7 @@ describe('NavBar admin and panels', () => {
       'admin:source',
       'admin:tags',
       'admin:security',
+      'admin:apikeys',
     ])
     const surfaces = vi.mocked(usePluginMounts).mock.calls.map(c => c[0])
     expect(surfaces).toEqual(['admin-tabs', 'account-menu'])
