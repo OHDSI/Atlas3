@@ -53,24 +53,16 @@
     />
 
     <template
-      v-if="!loading && totalPages > 1"
+      v-if="!loading && totalItems > 0"
       #pagination
     >
-      <AtlasButton
-        variant="ghost"
-        :disabled="page === 0"
-        @click="updatePage(page - 1)"
-      >
-        {{ t('datatable.language.paginate.previous') }}
-      </AtlasButton>
-      <span class="pathways-view__range">{{ page + 1 }} / {{ totalPages }}</span>
-      <AtlasButton
-        variant="ghost"
-        :disabled="page + 1 >= totalPages"
-        @click="updatePage(page + 1)"
-      >
-        {{ t('configuration.userImport.wizard.buttons.next') }}
-      </AtlasButton>
+      <ListPagination
+        :page="page + 1"
+        :items-per-page="itemsPerPage"
+        :total-items="totalItems"
+        @update:page="updatePage($event - 1)"
+        @update:items-per-page="setItemsPerPage"
+      />
     </template>
   </AnalysisListLayout>
 
@@ -110,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { pageItems } from '@/utils/page-items'
 import { AtlasButton, AtlasDialog, AtlasSnackbar } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import { ref, onMounted, computed } from 'vue'
@@ -123,6 +116,7 @@ import { deletePathway, copyPathway, importPathway } from '@/services/pathway.se
 import { logger } from '@/utils/logger'
 import type { Pathway } from '@/models/pathway.types'
 import AnalysisListLayout from '@/components/analysis/AnalysisListLayout.vue'
+import ListPagination from '@/components/shared/ListPagination.vue'
 import AnalysisDataTable from '@/components/analysis/AnalysisDataTable.vue'
 import ConceptSetFilters from '@/components/concepts/ConceptSetFilters.vue'
 import EntityImportButton from '@/components/shared/EntityImportButton.vue'
@@ -137,6 +131,7 @@ const {
   itemsPerPage,
   fetchPathways,
   filteredPathways,
+  totalItems,
   totalPages,
   availableAuthors,
   availableTags,
@@ -185,8 +180,7 @@ const sortedPathways = computed(() => {
 })
 
 const paginatedPathways = computed(() => {
-  const start = page.value * itemsPerPage.value
-  return sortedPathways.value.slice(start, start + itemsPerPage.value)
+  return pageItems(sortedPathways.value, page.value + 1, itemsPerPage.value)
 })
 
 const headers = computed(() => [
@@ -201,6 +195,11 @@ const headers = computed(() => [
 ])
 
 onMounted(fetchPathways)
+
+function setItemsPerPage(size: number) {
+  itemsPerPage.value = size
+  page.value = 0
+}
 
 function updatePage(n: number) {
   page.value = Math.max(0, Math.min(n, totalPages.value - 1))
@@ -267,11 +266,4 @@ defineExpose({ importDesign, onImported })
   max-width: 360px;
   flex: 1 1 280px;
 }
-
-.pathways-view__range {
-  font-size: 0.875rem;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  padding: 0 12px;
-}
-
 </style>

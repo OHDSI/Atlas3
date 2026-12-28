@@ -452,19 +452,20 @@ describe('IncidenceRatesView', () => {
       wrapper = mountView()
       await flushPromises()
 
-      expect(wrapper.text()).toContain('1 / 2')
-
-      const buttons = wrapper.findAllComponents({ name: 'AtlasButton' })
-      const nextButton = buttons.find(b => b.text().includes(tr('configuration.userImport.wizard.buttons.next')))
-      await nextButton?.trigger('click')
-      await wrapper.vm.$nextTick()
-
+      const footer = wrapper.get('.v-data-table-footer')
+      expect(footer.text()).toContain('1-25 of 30')
+      await footer.get('.v-pagination__next button').trigger('click')
       expect(wrapper.vm.page).toBe(1)
-      expect(wrapper.text()).toContain('2 / 2')
-
-      const prevButton = wrapper.findAllComponents({ name: 'AtlasButton' }).find(b => b.text().includes(tr('datatable.language.paginate.previous')))
-      await prevButton?.trigger('click')
+      expect(footer.text()).toContain('26-30 of 30')
+      await footer.get('.v-pagination__prev button').trigger('click')
       expect(wrapper.vm.page).toBe(0)
+
+      await footer.get('.v-pagination__next button').trigger('click')
+      footer.getComponent({ name: 'VSelect' }).vm.$emit('update:modelValue', -1)
+      await flushPromises()
+      expect(wrapper.vm.page).toBe(0)
+      expect(footer.text()).toContain('1-30 of 30')
+      expect(wrapper.getComponent({ name: 'AnalysisDataTable' }).props('items')).toHaveLength(30)
     })
 
     it('clamps updatePage to the valid page range', async () => {
@@ -480,12 +481,12 @@ describe('IncidenceRatesView', () => {
       expect(wrapper.vm.page).toBe(1)
     })
 
-    it('does not render pagination controls for a single page', async () => {
+    it('keeps the size selector available for a single page', async () => {
       vi.mocked(listIncidenceRates).mockResolvedValue({ success: true, data: [mkIR(1)] })
       wrapper = mountView()
       await flushPromises()
 
-      expect(wrapper.text()).not.toContain('1 / 1')
+      expect(wrapper.get('.v-data-table-footer').text()).toContain('1-1 of 1')
     })
   })
 })
