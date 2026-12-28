@@ -17,7 +17,7 @@
     "@vitejs/plugin-vue": "^6.1.2",
     "single-spa-vue": "^3.0.0",
     "typescript": "^5.9.0",
-    "vite": "^7.3.8",
+    "vite": "^8.4.6",
     "vite-plugin-vuetify": "^2.1.3",
     "vue-tsc": "^3.4.5"
   }
