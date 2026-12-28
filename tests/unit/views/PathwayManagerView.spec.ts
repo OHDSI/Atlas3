@@ -7,13 +7,17 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { reactive } from 'vue'
-import { mount, VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import PathwayManagerView from '@/views/PathwayManagerView.vue'
+import { useNotifications } from '@/stores/notifications'
 
 const mockRoute = reactive<{ params: Record<string, string> }>({ params: {} })
+const mockReplace = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRoute: () => mockRoute,
+  useRouter: () => ({ replace: mockReplace }),
 }))
 
 vi.mock('@/components/pathway/PathwayBuilder.vue', () => ({
@@ -46,6 +50,7 @@ describe('PathwayManagerView.vue', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
     mockRoute.params = {}
     store.currentPathway = null
     store.isPreviewMode = false
@@ -89,6 +94,32 @@ describe('PathwayManagerView.vue', () => {
 
     expect(store.loadPathway).toHaveBeenCalledWith(5)
     expect(store.loadVersionPreview).not.toHaveBeenCalled()
+  })
+
+  it('reports a version that cannot be opened and shows the current pathway', async () => {
+    mockRoute.params = { id: '5', version: '99' }
+    store.loadVersionPreview.mockResolvedValue(false)
+
+    wrapper = mount(PathwayManagerView)
+    await flushPromises()
+
+    expect(useNotifications().liveItems).toEqual([expect.objectContaining({ severity: 'warning' })])
+    expect(mockReplace).toHaveBeenCalledWith({ name: 'pathway-edit', params: { id: '5' } })
+  })
+
+  it('stays quiet when another pathway was opened before the version failed to load', async () => {
+    mockRoute.params = { id: '5', version: '99' }
+    let fail = (_: boolean) => {}
+    store.loadVersionPreview.mockReturnValue(new Promise<boolean>(resolve => { fail = resolve }))
+
+    wrapper = mount(PathwayManagerView)
+    mockRoute.params = { id: '6' }
+    await flushPromises()
+    fail(false)
+    await flushPromises()
+
+    expect(useNotifications().liveItems).toEqual([])
+    expect(mockReplace).not.toHaveBeenCalled()
   })
 
   it('skips the refetch when the store already holds exactly this version preview', async () => {
