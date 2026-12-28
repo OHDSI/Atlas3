@@ -138,7 +138,10 @@
               </td>
               <td>
                 <div class="d-flex gap-2">
-                  <DisabledReasonTooltip :reason="denied(canManageAll())">
+                  <DisabledReasonTooltip
+                    :reason="denied(canManageAll())"
+                    :action="tv('common.edit')"
+                  >
                     <AtlasIconButton
                       icon="mdi-pencil"
                       v-bind="{ ariaLabel: tv('common.edit') }"
@@ -147,7 +150,10 @@
                       @click="openEditDialog(source)"
                     />
                   </DisabledReasonTooltip>
-                  <DisabledReasonTooltip :reason="denied(canManageAccess())">
+                  <DisabledReasonTooltip
+                    :reason="denied(canManageAccess())"
+                    :action="tv('components.access.configureAccess')"
+                  >
                     <EntityAccessLockButton
                       v-bind="{ ariaLabel: tv('components.access.configureAccess') }"
                       size="sm"
@@ -155,13 +161,18 @@
                       @click="openAccessDialog(source)"
                     />
                   </DisabledReasonTooltip>
-                  <AtlasIconButton
-                    icon="mdi-connection"
-                    v-bind="{ ariaLabel: tv('columns.checkConnection') }"
-                    size="sm"
-                    @click="checkConnection(source)"
-                  />
-                  <DisabledReasonTooltip :reason="cacheDisabledReason()">
+                  <DisabledReasonTooltip :action="tv('columns.checkConnection')">
+                    <AtlasIconButton
+                      icon="mdi-connection"
+                      v-bind="{ ariaLabel: tv('columns.checkConnection') }"
+                      size="sm"
+                      @click="checkConnection(source)"
+                    />
+                  </DisabledReasonTooltip>
+                  <DisabledReasonTooltip
+                    :reason="cacheDisabledReason()"
+                    :action="tv('columns.refreshCache')"
+                  >
                     <AtlasIconButton
                       icon="mdi-refresh"
                       v-bind="{ ariaLabel: tv('columns.refreshCache') }"
@@ -170,7 +181,10 @@
                       @click="refreshCache(source)"
                     />
                   </DisabledReasonTooltip>
-                  <DisabledReasonTooltip :reason="denied(canManageAll())">
+                  <DisabledReasonTooltip
+                    :reason="denied(canManageAll())"
+                    :action="tv('common.delete')"
+                  >
                     <AtlasIconButton
                       icon="mdi-delete"
                       v-bind="{ ariaLabel: tv('common.delete') }"
