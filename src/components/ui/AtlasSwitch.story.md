@@ -10,6 +10,7 @@ Boolean toggle wrapping Vuetify's VSwitch with a semantic tone, optional error, 
 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
+| `chrome` | `string` | — | Use `contrast` for a stronger track color. |
 | `modelValue` | `boolean` | `false` | On/off state (use v-model). |
 | `label` | `string` | — | Switch label text. |
 | `disabled` | `boolean` | `false` | Disables the switch. |

@@ -29,7 +29,7 @@ export const WEBAPI_BASE_URL = '/WebAPI'
  * @deprecated Use `useWebAPIStore().getValidVocabularySource()` and fall back
  * to this only when the store has no sources yet.
  */
-export function getSourceKey(): string {
+export function getSourceKey(fallback = DEFAULT_SOURCE_KEY): string {
   const selectedVocabulary = localStorage.getItem('selectedVocabulary')
 
   if (
@@ -41,5 +41,5 @@ export function getSourceKey(): string {
     return selectedVocabulary
   }
 
-  return DEFAULT_SOURCE_KEY
+  return fallback
 }

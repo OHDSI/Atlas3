@@ -110,7 +110,7 @@ describe('InclusionRuleReport', () => {
     expect(result()).toContain(fmt(511 + 1437 + 225))
     expect(wrapper.find('[data-testid="inclusion-attrition-table"]').exists()).toBe(false)
 
-    vm.intersectMode = 'all'
+    wrapper.findAllComponents({ name: 'InclusionChoiceMenu' })[0]!.vm.$emit('update:modelValue', 'all')
     await flushPromises()
     expect(result()).toContain(fmt(511))
 
@@ -121,7 +121,7 @@ describe('InclusionRuleReport', () => {
       'intersect-table__row--off'
     )
 
-    vm.intersectOutcome = 'failed'
+    wrapper.findAllComponents({ name: 'InclusionChoiceMenu' })[1]!.vm.$emit('update:modelValue', 'failed')
     await flushPromises()
     expect(result()).toContain(fmt(225 + 516))
   })
@@ -154,13 +154,22 @@ describe('InclusionRuleReport', () => {
   })
 
   it('talks about events, not persons, in By Event mode', async () => {
-    const { vm, result } = await openIntersect()
+    const { wrapper, result } = await openIntersect()
     expect(result()).toContain('persons')
 
-    vm.mode = 0
+    await wrapper.get('[data-testid=inclusion-mode-by-event]').trigger('click')
     await flushPromises()
     expect(result()).toContain('events')
     expect(result()).not.toContain('persons')
+    const map = wrapper.getComponent({ name: 'InclusionRuleTreemap' })
+    map.vm.$emit('leaf-hover', { bits: '11', size: 511 })
+    await flushPromises()
+    const summary = wrapper.get('[data-testid=inclusion-hover-summary]')
+    expect(summary.text()).toContain('511 events')
+    expect(summary.text()).toContain('2 rules passed')
+    map.vm.$emit('leaf-hover', null)
+    await flushPromises()
+    expect(summary.text()).toContain('Hover over a box')
   })
 
   it('describes the hovered treemap box and marks each rule passed / failed (Atlas 2)', async () => {

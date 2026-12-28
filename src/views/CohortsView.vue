@@ -7,7 +7,7 @@
     :subtitle="pageSubtitle"
   >
     <template #actions>
-      <v-btn-toggle
+      <AtlasButtonToggle
         v-model="viewMode"
         mandatory
         density="compact"
@@ -34,7 +34,7 @@
         >
           <AtlasIcon>mdi-view-list-outline</AtlasIcon>
         </AtlasButton>
-      </v-btn-toggle>
+      </AtlasButtonToggle>
     </template>
 
     <div class="cohorts-view">
@@ -177,13 +177,12 @@
           data-testid="import-name-field"
         />
 
-        <v-file-input
+        <AtlasFileInput
           v-model="importFile"
           :label="t('cohortDefinitions.uploadJsonLabel').value"
           accept="application/json,.json"
           prepend-icon=""
           prepend-inner-icon="mdi-paperclip"
-          variant="outlined"
           density="comfortable"
           show-size
           hide-details
@@ -363,7 +362,7 @@ import {
 import { logger } from '@/utils/logger'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
 import { describeImportProblems, validateCohortExpression } from '@/components/cohort-editor/import-validation'
-import { AtlasAlert, AtlasButton, AtlasChip, AtlasDialog, AtlasIcon, AtlasPageShell, AtlasProgressCircular, AtlasProgressLinear, AtlasSnackbar, AtlasTextField } from '@/components/ui'
+import { AtlasButtonToggle, AtlasFileInput, AtlasAlert, AtlasButton, AtlasChip, AtlasDialog, AtlasIcon, AtlasPageShell, AtlasProgressCircular, AtlasProgressLinear, AtlasSnackbar, AtlasTextField } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import CohortGrid from '@/components/cohort/CohortGrid.vue'
 import CohortTable from '@/components/cohort/CohortTable.vue'

@@ -1,13 +1,13 @@
 <template>
   <AtlasDialog
-    v-model="isOpen"
+    :model-value="modelValue"
     eyebrow="VERSIONS"
     :title="t('components.versions.editComment').value"
     max-width="600"
     persistent
     @close="handleClose"
   >
-    <v-form
+    <AtlasForm
       ref="formRef"
       @submit.prevent="handleSave"
     >
@@ -32,7 +32,7 @@
       >
         {{ error }}
       </AtlasAlert>
-    </v-form>
+    </AtlasForm>
     <template #actions>
       <AtlasButton
         variant="ghost"
@@ -52,7 +52,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/components/ui'
+import { AtlasForm, AtlasAlert, AtlasButton, AtlasDialog, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { logger } from '@/utils/logger'
@@ -88,11 +88,6 @@ const error = ref<string | null>(null)
 const formRef = ref<HTMLFormElement | null>(null)
 
 // Computed
-const isOpen = computed({
-  get: () => props.modelValue,
-  set: value => emit('update:modelValue', value),
-})
-
 const isCommentChanged = computed(() => {
   return commentText.value !== originalComment.value
 })
@@ -182,7 +177,7 @@ function handleClose(): void {
   error.value = null
 
   // Close dialog
-  isOpen.value = false
+  emit('update:modelValue', false)
 }
 </script>
 

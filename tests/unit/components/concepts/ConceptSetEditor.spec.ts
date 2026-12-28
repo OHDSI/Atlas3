@@ -1231,6 +1231,7 @@ describe('ConceptSetEditor', () => {
       await vm.onSave()
 
       expect(store.syncTags).toHaveBeenCalledWith(mockConceptSet.id, [], [newTag])
+      expect(vm.selectedTags).toEqual([newTag])
     })
   })
 

@@ -43,7 +43,6 @@ class TokenRefreshService {
     }
 
     this.state.isRefreshing = true
-    this.state.retryCount = retryCount
 
     const refreshPromise = this.executeRefresh(retryCount)
     this.state.refreshPromise = refreshPromise
@@ -59,6 +58,8 @@ class TokenRefreshService {
   }
 
   private async executeRefresh(retryCount: number): Promise<boolean> {
+    const state = this.state
+    state.retryCount = retryCount
     try {
       logger.debug(
         'TokenRefresh',
@@ -66,8 +67,10 @@ class TokenRefreshService {
       )
 
       const { authService } = await import('@/services/auth/authService')
+      if (state !== this.state) return false
       const success = await authService.refreshToken()
 
+      if (state !== this.state) return false
       if (success) {
         this.state.lastRefreshTime = new Date()
         this.state.lastError = null
@@ -78,6 +81,7 @@ class TokenRefreshService {
 
       throw new Error('No token in refresh response')
     } catch (error) {
+      if (state !== this.state) return false
       this.state.lastFailureTime = new Date()
       this.state.lastError = error as Error
 
@@ -88,7 +92,10 @@ class TokenRefreshService {
           `Refresh failed, retrying in ${delayMs}ms (attempt ${retryCount + 1}/${this.config.maxRetries})`
         )
         await new Promise(resolve => setTimeout(resolve, delayMs))
-        return this.refreshToken(retryCount + 1)
+        if (state !== this.state) return false
+        // Keep retries inside the shared request. Re-entering refreshToken
+        // would wait on the very promise this attempt needs to settle.
+        return this.executeRefresh(retryCount + 1)
       }
 
       logger.error('TokenRefresh', 'Token refresh failed after max retries', error)

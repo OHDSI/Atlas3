@@ -32,6 +32,7 @@ const {
   openTagsDialog,
   openAccessDialog,
   openJsonDialog,
+  openSqlDialog,
   openPrintFriendlyDialog,
   handleCancel,
   handleSave,
@@ -44,6 +45,7 @@ const {
   openTagsDialog: vi.fn(),
   openAccessDialog: vi.fn(),
   openJsonDialog: vi.fn(),
+  openSqlDialog: vi.fn(),
   openPrintFriendlyDialog: vi.fn(),
   handleCancel: vi.fn(),
   handleSave: vi.fn(),
@@ -63,7 +65,9 @@ vi.mock('@/components/cohort/CohortBuilder.vue', () => ({
       '<button class="stub-update-desc" @click="$emit(\'update:description\', \'Desc From Child\')" />' +
       '</div>',
     expose: [
-      'conceptSetCount',
+      'totalConceptSets',
+      'unusedConceptSetCount',
+      'authorship',
       'validationCount',
       'validationColor',
       'isValidating',
@@ -78,6 +82,7 @@ vi.mock('@/components/cohort/CohortBuilder.vue', () => ({
       'openTagsDialog',
       'openAccessDialog',
       'openJsonDialog',
+      'openSqlDialog',
       'openPrintFriendlyDialog',
       'handleCancel',
       'handleSave',
@@ -86,7 +91,9 @@ vi.mock('@/components/cohort/CohortBuilder.vue', () => ({
     ],
     data() {
       return {
-        conceptSetCount: 3,
+        totalConceptSets: 3,
+        unusedConceptSetCount: 1,
+        authorship: { createdBy: 'Alice' },
         validationCount: 1,
         validationColor: 'red',
         isValidating: false,
@@ -104,6 +111,7 @@ vi.mock('@/components/cohort/CohortBuilder.vue', () => ({
       openTagsDialog,
       openAccessDialog,
       openJsonDialog,
+      openSqlDialog,
       openPrintFriendlyDialog,
       handleCancel,
       handleSave,
@@ -116,7 +124,7 @@ vi.mock('@/components/cohort/CohortBuilder.vue', () => ({
 vi.mock('@/components/cohort/CohortToolbarStatus.vue', () => ({
   default: {
     name: 'CohortToolbarStatus',
-    props: ['conceptSetCount', 'validationCount', 'validationColor', 'isValidating', 'versionCount', 'tagCount', 'cohortId', 'isPreviewingVersion'],
+    props: ['totalConceptSets', 'unusedConceptSetCount', 'validationCount', 'validationColor', 'isValidating', 'versionCount', 'tagCount', 'cohortId', 'isPreviewingVersion'],
     emits: ['show-concept-sets', 'show-validation', 'show-versions', 'show-tags', 'show-access'],
     template:
       '<div class="stub-toolbar-status">' +
@@ -133,7 +141,7 @@ vi.mock('@/components/cohort/CohortToolbarActions.vue', () => ({
   default: {
     name: 'CohortToolbarActions',
     props: ['canSave', 'isPreviewingVersion'],
-    emits: ['cancel', 'save', 'export-download', 'export-copy', 'view-json', 'view-print-friendly'],
+    emits: ['cancel', 'save', 'export-download', 'export-copy', 'view-json', 'view-sql', 'view-print-friendly'],
     template:
       '<div class="stub-toolbar-actions">' +
       '<button class="actions-cancel" @click="$emit(\'cancel\')" />' +
@@ -141,6 +149,7 @@ vi.mock('@/components/cohort/CohortToolbarActions.vue', () => ({
       '<button class="actions-export-download" @click="$emit(\'export-download\')" />' +
       '<button class="actions-export-copy" @click="$emit(\'export-copy\')" />' +
       '<button class="actions-view-json" @click="$emit(\'view-json\')" />' +
+      '<button class="actions-view-sql" @click="$emit(\'view-sql\')" />' +
       '<button class="actions-view-print-friendly" @click="$emit(\'view-print-friendly\')" />' +
       '</div>',
   },
@@ -159,6 +168,7 @@ const stubs = {
       '<div class="shell-eyebrow">{{ eyebrow }}</div>' +
       '<div class="shell-title"><slot name="title" /></div>' +
       '<div class="shell-subtitle"><slot name="subtitle" /></div>' +
+      '<slot name="meta" />' +
       '<div class="shell-actions"><slot name="actions" /></div>' +
       '<slot />' +
       '</div>',
@@ -214,6 +224,15 @@ describe('CohortBuilderView interactions', () => {
     expect((input.element as HTMLInputElement).value).toBe('Desc From Child')
   })
 
+  it('shows the builder author and concept set counts in the header', async () => {
+    const wrapper = mountIt({ id: '99' })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="asset-authorship-created"]').text()).toContain('Alice')
+    expect(wrapper.getComponent({ name: 'CohortToolbarStatus' }).props()).toMatchObject({
+      totalConceptSets: 3, unusedConceptSetCount: 1, cohortId: 99,
+    })
+  })
+
   it('forwards toolbar status emits to the builder ref handles', async () => {
     const wrapper = mountIt()
     await wrapper.vm.$nextTick()
@@ -256,6 +275,14 @@ describe('CohortBuilderView interactions', () => {
     await wrapper.vm.$nextTick()
     await wrapper.find('.actions-view-json').trigger('click')
     expect(openJsonDialog).toHaveBeenCalled()
+  })
+
+  it('opens the SQL dialog independently of the JSON dialog', async () => {
+    const wrapper = mountIt()
+    await wrapper.vm.$nextTick()
+    await wrapper.get('.actions-view-sql').trigger('click')
+    expect(openSqlDialog).toHaveBeenCalledOnce()
+    expect(openJsonDialog).not.toHaveBeenCalled()
   })
 
   it('forwards toolbar view-print-friendly to the builder ref handle', async () => {

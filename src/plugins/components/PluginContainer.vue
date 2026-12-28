@@ -2,6 +2,8 @@
   <div class="plugin-container">
     <div
       :id="pluginContainerId"
+      :key="pluginContainerId"
+      data-plugin-host
       class="plugin-mount-point"
       :class="{ 'plugin-mount-point--hidden': hasError || isLoading }"
     />
@@ -50,6 +52,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted, onErrorCaptured } from 'vue'
+import { triggerAppChange } from 'single-spa'
 import { useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import type { NavigationGuardNext, RouteLocationNormalized } from 'vue-router'
 import { pluginRegistry, whenPluginFrameworkReady } from '@/plugins/index'
@@ -208,10 +211,16 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
   event.returnValue = ''
 }
 
+// Re-evaluate single-spa only once the corresponding DOM change is visible.
+function syncPluginHost() {
+  void triggerAppChange().catch(err => logger.error('PluginContainer', 'Plugin routing failed', err))
+}
+
 onMounted(() => {
   if (pluginId.value) attach(pluginId.value)
   window.addEventListener('single-spa:before-routing-event', onSingleSpaBeforeRouting)
   window.addEventListener('beforeunload', onBeforeUnload)
+  syncPluginHost()
 })
 
 // The route has already moved on by the time the container unmounts, so the
@@ -224,13 +233,15 @@ watch(pluginId, (id, previousId) => {
     lastPluginId = id
     attach(id)
   }
-})
+  syncPluginHost()
+}, { flush: 'post' })
 
 onUnmounted(() => {
   detach()
   window.removeEventListener('single-spa:before-routing-event', onSingleSpaBeforeRouting)
   window.removeEventListener('beforeunload', onBeforeUnload)
   if (lastPluginId) unsavedChanges.setDirty(lastPluginId, false)
+  syncPluginHost()
 })
 
 onErrorCaptured(err => {

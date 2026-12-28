@@ -70,6 +70,7 @@ vi.mock('@/services/auth/tokenRefresh', () => ({
   },
 }))
 
+import { logger } from '@/utils/logger'
 import { storageManager } from '@/services/auth/storageManager'
 import { tokenManager } from '@/services/auth/tokenManager'
 import { refreshManager } from '@/services/auth/refreshManager'
@@ -83,6 +84,8 @@ describe('Auth Store', () => {
   })
 
   afterEach(() => {
+    useAuthStore().dispose()
+    vi.useRealTimers()
     vi.restoreAllMocks()
   })
 
@@ -594,6 +597,129 @@ describe('Auth Store', () => {
       vi.mocked(tokenRefreshService.refreshToken).mockRejectedValue(new Error('Failed'))
 
       await expect(store.extendSession()).rejects.toThrow('Failed')
+    })
+  })
+
+  describe('session synchronization', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      vi.mocked(storageManager.getRunAsTokenStack).mockReturnValue([])
+      vi.mocked(tokenManager.parseToken).mockReturnValue({
+        expirationDate: new Date(Date.now() + 3600000),
+        isExpired: false,
+        payload: {},
+      })
+      vi.mocked(tokenManager.isTokenExpired).mockReturnValue(false)
+      vi.mocked(refreshManager.scheduleRefresh).mockReturnValue(null)
+    })
+
+    function notify(newValue: string | null, storageArea = localStorage, key = 'bearerToken') {
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue, storageArea }))
+    }
+
+    it('debounces local token changes and clears the session when another tab logs out', async () => {
+      const store = useAuthStore()
+      const user = { login: 'reader', displayName: 'Reader', permissionIdx: {} }
+      vi.mocked(authService.fetchUserInfo).mockResolvedValueOnce(user)
+      store.setupCrossTabSync()
+      notify('first')
+      await vi.advanceTimersByTimeAsync(50)
+      notify('second')
+      await vi.advanceTimersByTimeAsync(99)
+      expect(store.token).toBeNull()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(store.token).toBe('second')
+      expect(store.user).toEqual(user)
+
+      notify('second')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(authService.fetchUserInfo).toHaveBeenCalledTimes(1)
+      notify(null)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(store.user).toBeNull()
+      expect(store.token).toBeNull()
+      expect(storageManager.clearAll).toHaveBeenCalledTimes(1)
+    })
+
+    it('ignores unrelated storage events and isolates Run-As from shared token updates', async () => {
+      const store = useAuthStore()
+      store.setupCrossTabSync()
+      notify('unrelated', localStorage, 'other')
+      notify('private', sessionStorage)
+      await vi.advanceTimersByTimeAsync(100)
+      expect(store.token).toBeNull()
+
+      vi.mocked(storageManager.getRunAsTokenStack).mockReturnValueOnce(['parent', 'isolated'])
+      vi.mocked(storageManager.hasRunAsSession).mockReturnValueOnce(true)
+      vi.mocked(storageManager.getToken).mockReturnValueOnce('isolated')
+      store.hydrateAuth()
+      expect(store.isRunningAs).toBe(true)
+      notify('new')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(store.token).toBe('isolated')
+      expect(authService.fetchUserInfo).not.toHaveBeenCalled()
+      expect(storageManager.saveToken).not.toHaveBeenCalled()
+    })
+
+    it('skips expired tokens and reports failed user resolution on tab sync', async () => {
+      const store = useAuthStore()
+      store.setupCrossTabSync()
+      vi.mocked(tokenManager.isTokenExpired).mockReturnValueOnce(true)
+      notify('expired')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(authService.fetchUserInfo).not.toHaveBeenCalled()
+
+      const failure = new Error('unavailable')
+      vi.mocked(authService.fetchUserInfo).mockRejectedValueOnce(failure)
+      notify('fresh')
+      await vi.advanceTimersByTimeAsync(100)
+      expect(logger.error).toHaveBeenCalledWith('Auth', 'Failed to fetch user info on tab sync', failure)
+      expect(store.isRefreshingUser).toBe(false)
+    })
+
+    it('continues permission polling after a transient failure', async () => {
+      const store = useAuthStore()
+      const failure = new Error('offline')
+      vi.mocked(authService.fetchUserInfo)
+        .mockRejectedValueOnce(failure)
+        .mockResolvedValueOnce({ login: 'reader', displayName: 'Reader', permissionIdx: {} })
+      store.startPermissionRefreshPolling()
+      store.startPermissionRefreshPolling()
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(logger.warn).toHaveBeenCalledWith('Auth', 'Periodic permission refresh failed', failure)
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(store.user?.login).toBe('reader')
+      expect(authService.fetchUserInfo).toHaveBeenCalledTimes(2)
+    })
+
+    it('drops expired credentials before resolving an anonymous user', async () => {
+      const store = useAuthStore()
+      store.setToken('expired', 'memory')
+      vi.mocked(tokenManager.isTokenExpired).mockReturnValueOnce(true)
+      vi.mocked(authService.fetchUserInfo).mockResolvedValueOnce({
+        login: 'anonymous', displayName: 'Guest', permissionIdx: {},
+      })
+      await store.initializeFromStorage()
+      expect(store.token).toBeNull()
+      expect(store.user?.login).toBe('anonymous')
+      expect(storageManager.clearAll).toHaveBeenCalled()
+    })
+
+    it('runs the scheduled refresh and lets login supersede the expiry warning', async () => {
+      const store = useAuthStore()
+      vi.mocked(authService.refreshToken).mockResolvedValueOnce(true)
+      store.setToken('valid')
+      const refresh = vi.mocked(refreshManager.scheduleRefresh).mock.calls[0][2]
+      await expect(refresh()).resolves.toBe(true)
+      expect(authService.refreshToken).toHaveBeenCalledTimes(1)
+      store.closeLoginModal()
+      store.showSessionExpiryModal(new Date(Date.now() + 1000))
+      expect(store.sessionExpiryModalOpen).toBe(true)
+      store.openLoginModal()
+      store.showSessionExpiryModal(new Date(Date.now() + 2000))
+      expect(store.sessionExpiryModalOpen).toBe(false)
+      expect(store.loginModalOpen).toBe(true)
+      store.closeLoginModal()
     })
   })
 
