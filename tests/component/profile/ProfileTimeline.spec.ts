@@ -116,7 +116,6 @@ describe('ProfileTimeline', () => {
       global: { plugins: [vuetify], stubs: { 'v-chart': true } },
     })
     // Access the live computed option via script-setup internals exposed by Vue Test Utils
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const option = (w.vm as any).$.setupState.option
     const out = option.tooltip.formatter({
       data: { name: '<img src=x onerror=alert(1)>', value: [0, 1, 'DrugEra'], isRange: true },
@@ -136,7 +135,6 @@ describe('ProfileTimeline', () => {
   }
 
   function liveOption(w: ReturnType<typeof mount>) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (w.vm as any).$.setupState.option
   }
 
@@ -306,7 +304,6 @@ describe('ProfileTimeline', () => {
       const w = mount(ProfileTimeline, {
         global: { plugins: [vuetify], stubs: { 'v-chart': { template: '<div />' } } },
       })
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const series = (w.vm as any).$.setupState.option.series as Array<{
         name: string
         data: Array<{ name: string; itemStyle: { color: string } }>

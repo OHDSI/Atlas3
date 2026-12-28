@@ -473,7 +473,7 @@ append a new entry — and receive the four values they need to wire up
 The cohort-editor's design patterns trigger several ESLint rules that are
 intentional rather than erroneous.  Rather than scattering inline disable
 comments across every component, a single `overrides` block was added to
-`.eslintrc.cjs` scoped to `src/components/cohort-editor/**`:
+`eslint.config.mjs` scoped to `src/components/cohort-editor/**`:
 
 ```js
 {

@@ -130,7 +130,6 @@ function onlyChart(w: VueWrapper) {
   return all[0]!
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Option = any
 
 function optionOf(c: ReturnType<typeof onlyChart>): Option {

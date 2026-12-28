@@ -27,6 +27,16 @@ jobs:
           node-version: '24.x'
           cache: 'npm'
       
+      - name: Check Playwright container versions
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+          for workflow in e2e-tests phenotype-integration; do
+            grep -Fq "image: mcr.microsoft.com/playwright:v${version}-noble" ".github/workflows/$workflow.yml" || {
+              echo "::error::Update the Playwright image in $workflow.yml to v${version}-noble"
+              exit 1
+            }
+          done
+
       - name: Install dependencies
         run: npm ci
       
