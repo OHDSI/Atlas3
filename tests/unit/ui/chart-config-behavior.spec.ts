@@ -233,6 +233,24 @@ describe('defaultLineChartOptions', () => {
   })
 })
 
+describe('tint below the line', () => {
+  const tints = (option: unknown) =>
+    (option as { series: Array<{ areaStyle?: unknown }> }).series.map(s => s.areaStyle)
+  const one = { categories: ['a', 'b'], series: [{ name: 'A', data: [1, 2] }] }
+  const two = { ...one, series: [...one.series, { name: 'B', data: [2, 1] }] }
+
+  it('is the same for every chart with a single line', () => {
+    const [tint] = tints(multiLineChartOptions(one))
+    expect(tint).toBeDefined()
+    expect(tints(dashboardCumulativeLineOptions(one))).toEqual([tint])
+  })
+
+  it('is left out when a chart has several lines', () => {
+    expect(tints(multiLineChartOptions(two))).toEqual([undefined, undefined])
+    expect(tints(dashboardCumulativeLineOptions(two))).toEqual([undefined, undefined])
+  })
+})
+
 describe('line x-axis (via multiLineChartOptions)', () => {
   const series = [{ name: 'S', data: [1] }]
 
@@ -459,12 +477,13 @@ describe('dashboardCumulativeLineOptions', () => {
     expect(axisFmt(opts.yAxis)(0.456)).toBe('46%')
   })
 
-  it('colours each series and its area from its own palette slot', () => {
+  it('colours each series from its own palette slot and a single area like its line', () => {
     const opts = asOpts(dashboardCumulativeLineOptions(data))
     expect(opts.series[1].itemStyle?.color).toBe(CHART_COLORS[1])
-    expect(opts.series[1].areaStyle?.color.colorStops.map(s => s.color)).toEqual([
-      CHART_COLORS[1] + '50',
-      CHART_COLORS[1] + '10',
+    const single = asOpts(dashboardCumulativeLineOptions({ ...data, series: data.series.slice(0, 1) }))
+    expect(single.series[0].areaStyle?.color.colorStops.map(s => s.color)).toEqual([
+      CHART_COLORS[0] + '50',
+      CHART_COLORS[0] + '10',
     ])
   })
 })
