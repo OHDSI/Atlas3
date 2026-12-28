@@ -1570,7 +1570,6 @@
       "personsWithContinuousObservationByYear": "Пациенты с непрерывным наблюдением по годам",
       "observationPeriodsPerPerson": "Периоды Наблюдения на пациента",
       "personsWithContinuousObservationByMonth": "Пациенты с непрерывным наблюдением по месяцам",
-      "people": "Пациенты",
       "days": "Дни",
       "years": "Годы",
       "date": "Дата",
@@ -1624,7 +1623,8 @@
       "persons": "Пациенты",
       "prevalencePer1000": "Распространённость на 1 000",
       "ageYears": "Возраст (лет)",
-      "distinctConcepts": "Уникальные концепты"
+      "distinctConcepts": "Уникальные концепты",
+      "recordsOrMore": "Записи (x или более)"
     }
   },
   "search": {

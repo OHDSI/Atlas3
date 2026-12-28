@@ -941,7 +941,11 @@ export function mapDrilldownReport(
     //
     // Older builds that DO emit intervalIndex / countValue still
     // work — the destructuring above falls back to those names.
-    const fd = raw.frequencyDistribution
+    //
+    // WebAPI does not order the rows.
+    const fd = [...raw.frequencyDistribution].sort(
+      (a, b) => (a.xCount ?? a.intervalIndex ?? 0) - (b.xCount ?? b.intervalIndex ?? 0)
+    )
     report.byFrequency = {
       categories: fd.map(i => {
         const x = i.xCount ?? i.intervalIndex

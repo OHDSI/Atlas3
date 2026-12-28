@@ -1605,7 +1605,6 @@
       "personsWithContinuousObservationByYear": "Persons With Continuous Observation By Year",
       "observationPeriodsPerPerson": "Observation Periods per Person",
       "personsWithContinuousObservationByMonth": "Persons With Continuous Observation By Month",
-      "people": "Persons",
       "days": "Days",
       "years": "Years",
       "date": "Date",
@@ -1659,7 +1658,8 @@
       "persons": "Persons",
       "prevalencePer1000": "Prevalence per 1000",
       "ageYears": "Age (years)",
-      "distinctConcepts": "Distinct Concepts"
+      "distinctConcepts": "Distinct Concepts",
+      "recordsOrMore": "Records (x or more)"
     }
   },
   "search": {

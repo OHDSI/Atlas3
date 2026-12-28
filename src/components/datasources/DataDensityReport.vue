@@ -5,6 +5,8 @@
         <ChartSection :title="t('dataSources.datadensityReport.totalRows').value">
           <MultiLineChart
             :data="data.totalRecords"
+            :x-axis-label="t('dataSources.observationPeriodReport.date').value"
+            :y-axis-label="t('dataSources.charts.records').value"
             :height="350"
           />
         </ChartSection>
@@ -18,6 +20,8 @@
         >
           <MultiLineChart
             :data="data.recordsPerPerson"
+            :x-axis-label="t('dataSources.observationPeriodReport.date').value"
+            :y-axis-label="t('dataSources.datadensityReport.recordsPerPerson').value"
             :height="350"
           />
         </ChartSection>

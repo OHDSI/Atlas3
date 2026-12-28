@@ -64,7 +64,7 @@
       <MultiLineChart
         :data="data.observedByMonth"
         :x-axis-label="t('dataSources.observationPeriodReport.date').value"
-        :y-axis-label="t('dataSources.observationPeriodReport.people').value"
+        :y-axis-label="t('dataSources.charts.persons').value"
         data-testid="observed-by-month-chart"
       />
     </ChartSection>
@@ -119,8 +119,8 @@
     >
       <BarChart
         :data="data.personsWithContinuousObsByYear"
-        :x-axis-label="t('dataSources.observationPeriodReport.years').value"
-        :y-axis-label="t('dataSources.observationPeriodReport.people').value"
+        :x-axis-label="t('components.charts.year').value"
+        :y-axis-label="t('dataSources.charts.persons').value"
         data-testid="persons-continuous-by-year-chart"
       />
     </ChartSection>

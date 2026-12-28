@@ -24,7 +24,6 @@ const CHART_LABEL_DEFAULTS = {
   'columns.median': 'Median',
   'columns.p25': 'P25',
   'columns.p75': 'P75',
-  'columns.personCount': 'Person Count',
   'common.notAvailable': 'N/A',
   'components.charts.ageGroupGender': 'Age Group / Gender',
   'components.charts.distribution': 'Distribution',
@@ -39,6 +38,7 @@ const CHART_LABEL_DEFAULTS = {
   'dataSources.charts.month': 'Month',
   'dataSources.charts.observationCount': 'Observation Count',
   'dataSources.charts.percentOfPersons': 'Percent of Persons',
+  'dataSources.charts.persons': 'Persons',
 } as const
 
 export type ChartLabelKey = keyof typeof CHART_LABEL_DEFAULTS
@@ -323,6 +323,7 @@ export function chartRootTextStyle(): { textStyle: { color: string } } | Record<
  */
 export function defaultBarChartOptions(data: BarChartData): EChartsOption {
   trackChartTheme()
+  const valueLabel = data.yAxisLabel || data.unit || chartLabel('columns.count')
   return {
     ...chartRootTextStyle(),
     tooltip: {
@@ -362,14 +363,14 @@ export function defaultBarChartOptions(data: BarChartData): EChartsOption {
     },
     yAxis: {
       type: 'value',
-      ...axisTitle('y', data.yAxisLabel || data.unit || chartLabel('columns.count')),
+      ...axisTitle('y', valueLabel),
       axisLabel: {
         formatter: (value: number) => formatSINumber(value),
       },
     },
     series: [
       {
-        name: data.unit || chartLabel('columns.count'),
+        name: valueLabel,
         type: 'bar',
         data: data.values,
         itemStyle: {
@@ -1032,7 +1033,7 @@ export function dashboardAgeBarOptions(data: DatasourceHistogramChartData): ECha
     },
     yAxis: {
       type: 'value',
-      ...axisTitle('y', data.unit || chartLabel('columns.personCount')),
+      ...axisTitle('y', data.unit || chartLabel('dataSources.charts.persons')),
       axisLabel: {
         formatter: (value: number) => formatSINumber(value),
         fontSize: 11,

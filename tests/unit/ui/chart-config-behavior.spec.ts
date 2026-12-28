@@ -410,7 +410,7 @@ describe('dashboardAgeBarOptions', () => {
     expect(unit.series[0].name).toBe('u')
     const plain = asOpts(dashboardAgeBarOptions({ ...base, bins }))
     expect(plain.series[0].name).toBe('Count')
-    expect(plain.yAxis.name).toBe('Person Count')
+    expect(plain.yAxis.name).toBe('Persons')
     expect(plain.xAxis.name).toBe('Age')
   })
 

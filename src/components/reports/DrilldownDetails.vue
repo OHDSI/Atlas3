@@ -247,6 +247,8 @@
             <v-card-text>
               <BarChart
                 :data="data.byFrequency"
+                :x-axis-label="t('dataSources.charts.recordsOrMore').value"
+                :y-axis-label="t('dataSources.charts.percentOfPersons').value"
                 :height="400"
                 data-testid="drilldown-byFrequency"
               />
@@ -336,6 +338,7 @@ function formatTimeSeriesData(timeSeriesData: TimeSeriesData[]): UILineChartData
         data: timeSeriesData.map(d => d.value),
       },
     ],
+    xAxisLabel: tv('dataSources.observationPeriodReport.date'),
     yAxisLabel: tv('dataSources.drilldown.chartFormat.prevalencePer1000People'),
   }
 }
