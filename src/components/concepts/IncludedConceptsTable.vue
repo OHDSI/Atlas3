@@ -110,7 +110,8 @@
       >
         <template #header.select>
           <div data-testid="included-concepts-select-all">
-            <v-checkbox-btn
+            <AtlasCheckbox
+              standalone
               :model-value="allVisibleSelected"
               :indeterminate="someVisibleSelected && !allVisibleSelected"
               :aria-label="t('components.conceptTable.selectAllConcepts').value"
@@ -123,7 +124,8 @@
 
         <template #item.select="{ item }">
           <div :data-testid="`included-concepts-row-checkbox-${(item as Concept).conceptId}`">
-            <v-checkbox-btn
+            <AtlasCheckbox
+              standalone
               :model-value="selectedSet.has((item as Concept).conceptId)"
               :aria-label="(item as Concept).conceptName"
               density="compact"
@@ -259,7 +261,7 @@
 import { ref, computed, toRef } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { Concept, ConceptAddFlags } from '@/models/concept-set.types'
-import {
+import { AtlasCheckbox,
   AtlasAlert,
   AtlasButton,
   AtlasCard,
@@ -277,6 +279,7 @@ import { useConceptRecordCounts } from '@/composables/useConceptRecordCounts'
 import { getDomainColor } from '@/utils/domain-colors'
 import { isInvalidConcept } from '@/utils/api-mappers'
 import { useThemeStore } from '@/stores/theme'
+import { withoutDisabledPersonCounts } from '@/utils/person-counts'
 
 const { t } = useI18n()
 const themeStore = useThemeStore()
@@ -390,7 +393,7 @@ const {
   clearFilters,
 } = useConceptFacets(conceptsWithCounts, facets)
 
-const headers = [
+const headers = withoutDisabledPersonCounts([
   { title: '', key: 'select', sortable: false, width: '48px' },
   { title: t('columns.conceptId').value, key: 'conceptId', sortable: true, width: '90px' },
   { title: t('columns.conceptCode').value, key: 'conceptCode', sortable: true, width: '110px' },
@@ -403,7 +406,7 @@ const headers = [
   { title: t('columns.drcTooltip').value, key: 'descendantRecordCount', sortable: true, width: '100px', align: 'end' as const },
   { title: t('columns.pcTooltip').value, key: 'personCount', sortable: true, width: '100px', align: 'end' as const },
   { title: t('columns.dpcTooltip').value, key: 'descendantPersonCount', sortable: true, width: '100px', align: 'end' as const },
-]
+])
 
 const emptyMessage = computed(() => {
   if (props.manualCount === 0) {

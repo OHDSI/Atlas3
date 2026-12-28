@@ -7,6 +7,7 @@ import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import { computed, ref } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
 import NavBar from '@/components/shared/NavBar.vue'
 import { generatePluginMenuItems } from '@/plugins/navigation/PluginMenuIntegration.ts'
 import { usePermissions } from '@/composables/usePermissions'
@@ -130,6 +131,8 @@ vi.mock('@/services/PluginConfigService', () => ({
     showUserMenu: () => true,
     showThemeToggle: vi.fn(() => true),
     getFeedbackUrl: () => 'https://forms.office.com/r/2JzrYy1yDP',
+    showIssueButton: () => true,
+    getIssueUrl: () => 'https://github.com/OHDSI/Atlas3/issues',
     getLogoNavigateTo: () => '/'
   }
 }))
@@ -181,6 +184,7 @@ function mountComponent(options = {}) {
 
 describe('NavBar', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.clearAllMocks()
     mockIsAuthenticated.value = false
     mockIsRunningAs.value = false

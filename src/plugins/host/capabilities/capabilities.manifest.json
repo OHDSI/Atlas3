@@ -1955,7 +1955,7 @@
   },
   {
     "name": "set_event_limits",
-    "description": "Choose which qualifying events count, per person. 'first' is the new-user / first-diagnosis design — one row per person at their earliest qualifying event; 'all' (the default) puts a person in the cohort once per qualifying event, so counts mean episodes rather than people. Set this deliberately whenever the design is about new users or incident disease; phenotype_patterns reports what accepted definitions of the condition use.",
+    "description": "Choose which qualifying events count, per person. 'first' (the default for a new cohort, on all three) is the new-user / first-diagnosis design — one row per person at their earliest qualifying event; 'all' puts a person in the cohort once per qualifying event, so counts mean episodes rather than people. Set this deliberately whenever the design is about new users or incident disease; phenotype_patterns reports what accepted definitions of the condition use.",
     "schema": {
       "type": "object",
       "properties": {

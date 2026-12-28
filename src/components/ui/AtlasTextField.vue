@@ -2,6 +2,7 @@
 <template>
   <component
     :is="rootComponent"
+    :class="chrome && 'atlas-field-' + chrome"
     :model-value="modelValue"
     :label="displayLabel"
     :hint="hint"
@@ -22,7 +23,7 @@
     @focus="$emit('focus', $event)"
   >
     <template
-      v-for="(_, name) in $slots"
+      v-for="(_, name) in slots"
       #[name]="slotProps"
     >
       <slot
@@ -34,14 +35,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useAttrs } from 'vue'
+import { computed, useAttrs, useSlots, type Slots } from 'vue'
 import { VTextField, VTextarea } from 'vuetify/components'
 
 interface Props {
+  chrome?: 'filter' | 'dense' | 'search' | 'heading'
   modelValue?: string | number
   label?: string
   hint?: string
   error?: string
+  optionalLabel?: string
   required?: boolean
   disabled?: boolean
   readonly?: boolean
@@ -54,10 +57,12 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  chrome: undefined,
   modelValue: undefined,
   label: undefined,
   hint: undefined,
   error: undefined,
+  optionalLabel: undefined,
   required: false,
   disabled: false,
   readonly: false,
@@ -76,12 +81,14 @@ defineEmits<{
 }>()
 
 defineOptions({ inheritAttrs: false })
+const slots: Slots = useSlots()
 
 const rootComponent = computed(() => (props.multiline ? VTextarea : VTextField))
 
 const displayLabel = computed(() => {
   if (!props.label) return undefined
-  return props.required ? `${props.label} *` : props.label
+  if (props.required) return `${props.label} *`
+  return props.optionalLabel ? `${props.label} (${props.optionalLabel})` : props.label
 })
 
 const errorMessages = computed(() => (props.error ? [props.error] : undefined))

@@ -67,12 +67,11 @@
       </div>
 
       <div class="results-header__threshold">
-        <v-slider
+        <AtlasSlider
           :model-value="threshold"
           :min="0"
           :max="100"
           :step="1"
-          color="primary"
           thumb-label="always"
           hide-details
           data-testid="char-results-threshold"
@@ -85,7 +84,7 @@
               }}
             </span>
           </template>
-        </v-slider>
+        </AtlasSlider>
       </div>
     </div>
   </AtlasCard>
@@ -97,7 +96,7 @@ import { computed } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { CharacterizationExecution } from '@/models/characterization.types'
 import { formatDateTime } from '@/utils/format'
-import { AtlasCard } from '@/components/ui'
+import { AtlasSlider, AtlasCard } from '@/components/ui'
 
 interface Props {
   execution: CharacterizationExecution | null

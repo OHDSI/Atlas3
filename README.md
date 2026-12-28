@@ -1,9 +1,9 @@
 # ATLAS v3.0
 
-[![Unit Tests](https://github.com/OHDSI/Atlas3/actions/workflows/unit-tests.yml/badge.svg?branch=develop)](https://github.com/OHDSI/Atlas3/actions/workflows/unit-tests.yml)
-[![E2E Tests](https://github.com/OHDSI/Atlas3/actions/workflows/e2e-tests.yml/badge.svg?branch=develop)](https://github.com/OHDSI/Atlas3/actions/workflows/e2e-tests.yml)
-[![Lint & Type Check](https://github.com/OHDSI/Atlas3/actions/workflows/lint-typecheck.yml/badge.svg?branch=develop)](https://github.com/OHDSI/Atlas3/actions/workflows/lint-typecheck.yml)
-[![Coverage](https://codecov.io/gh/OHDSI/Atlas3/branch/develop/graph/badge.svg)](https://codecov.io/gh/OHDSI/Atlas3)
+[![Unit Tests](https://github.com/OHDSI/Atlas3/actions/workflows/unit-tests.yml/badge.svg)](https://github.com/OHDSI/Atlas3/actions/workflows/unit-tests.yml)
+[![E2E Tests](https://github.com/OHDSI/Atlas3/actions/workflows/e2e-tests.yml/badge.svg)](https://github.com/OHDSI/Atlas3/actions/workflows/e2e-tests.yml)
+[![Lint & Type Check](https://github.com/OHDSI/Atlas3/actions/workflows/lint-typecheck.yml/badge.svg)](https://github.com/OHDSI/Atlas3/actions/workflows/lint-typecheck.yml)
+[![Coverage](https://codecov.io/gh/OHDSI/Atlas3/graph/badge.svg)](https://codecov.io/gh/OHDSI/Atlas3)
 
 A complete reimplementation of OHDSI ATLAS for cohort definition and analysis, built with Vue 3 and TypeScript.
 
@@ -36,14 +36,14 @@ Extensible architecture allowing custom plugins to add new features and integrat
 ## Technology Stack
 
 - **Frontend Framework**: Vue 3.5+ (Composition API)
-- **UI Components**: Vuetify 3.5+ (Material Design)
+- **UI Components**: Vuetify 3.13+ (Material Design)
 - **Language**: TypeScript 5.9+ (strict mode)
-- **State Management**: Pinia 2.1+
-- **Routing**: Vue Router 4.2+
+- **State Management**: Pinia 3
+- **Routing**: Vue Router 4.6+
 
 ATLAS v3.0 uses hash-based client routing. Deep links and callback UI URLs should use the `#/...` form (for example `https://localhost/atlas/#/cohorts` or `https://localhost/atlas/#/oauth/callback`).
 - **Charting**: ECharts 6.0+ with vue-echarts
-- **Validation**: Zod (runtime validation)
+- **Validation**: Zod 4 (runtime validation)
 - **Build Tool**: Vite 7.3+
 - **Backend**: WebAPI 3.0 (Java 21, Spring Boot 3.5)
 - **Cache**: TrexSQL (DuckDB-backed query cache, loaded as a WebAPI plugin)
@@ -56,14 +56,14 @@ A working ATLAS v3.0 deployment has three independent components:
 - **The WebAPI service** — a Java/Spring application that exposes the REST endpoints ATLAS talks to, executes cohort SQL against the configured CDM sources, and runs Flyway migrations against its own schema on first boot.
 - **The ATLAS v3.0 frontend** — a Vue 3 single-page application, served either by the Vite development server or as a static bundle behind a reverse proxy.
 
-> **ATLAS v3.0 requires WebAPI v3.0.** The 2.x line of WebAPI that earlier ATLAS releases use — and that ships with OHDSI Broadsea — is **not** compatible. WebAPI v3.0 is developed on the `master` branch; the older `webapi-3.0` branch is no longer updated. `docker-compose.yml` runs the released `ohdsi/webapi:3.0.0` image; the development `docker-compose.dev.yml` builds on `ghcr.io/ohdsi/webapi:dev`.
+> **ATLAS v3.0 requires WebAPI v3.0.** The 2.x line of WebAPI that earlier ATLAS releases use — and that ships with OHDSI Broadsea — is **not** compatible. WebAPI v3.0 is developed on the `master` branch; the older `webapi-3.0` branch is no longer updated. `docker-compose.yml` runs the released `ohdsi/webapi:3.0.2` image; the development `docker-compose.dev.yml` builds on `ghcr.io/ohdsi/webapi:dev`.
 
 ### Prerequisites
 
-- Docker and Docker Compose v2 (the fastest path), **or** for native installs: PostgreSQL 12+, JDK 21, Maven 3.9+, Node.js 20.19+ (or 22.12+) and `npm`, plus [Caddy](https://caddyserver.com/docs/install) to serve the prebuilt frontend.
+- Docker and Docker Compose v2 (the fastest path), **or** for native installs: PostgreSQL 12+, JDK 21, Maven 3.9+, Node.js 24 LTS and `npm`, plus [Caddy](https://caddyserver.com/docs/install) to serve the prebuilt frontend.
 - Git.
 - Roughly 4 GB of free disk for container images and the WebAPI Flyway baseline.
-- A WebAPI build from the v3.0 line: the released image `ohdsi/webapi:3.0.0`, the development image `ghcr.io/ohdsi/webapi:dev`, or a local build of the `master` branch.
+- A WebAPI build from the v3.0 line: the released image `ohdsi/webapi:3.0.2`, the development image `ghcr.io/ohdsi/webapi:dev`, or a local build of the `master` branch.
 
 ### Quick start (Docker Compose, recommended for evaluation)
 
@@ -153,6 +153,17 @@ After signing in, an administrator should:
 - Visit **Configuration → Permissions** and set up the role bundles your organisation needs.
 - Confirm the **Data Sources** page lists each connected CDM and that its dashboard renders without errors.
 - Run a small smoke-test cohort against each source to validate end-to-end execution.
+
+## Publishing a release
+
+Keep `0.0.0-dev` in the repository. After the release commit passes CI, push a
+`vMAJOR.MINOR.PATCH` tag on that commit. For example, `v3.0.3` sets the app,
+UI library and Docker build to `3.0.3`. CI updates both package manifests and
+the lockfile in its checkout without committing a version bump.
+
+Branch builds publish prereleases to GitHub Packages and Docker. The main
+branch uses `next` and `dev`. A branch such as `release/3.0` uses `next-3.0`
+and `3.0-dev`. Only version tags publish to the public npm registry.
 
 ## Testing
 

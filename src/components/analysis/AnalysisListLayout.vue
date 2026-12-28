@@ -11,7 +11,7 @@
         <div class="analysis-list__actions">
           <slot name="actions" />
           <AtlasSpacer />
-          <v-btn-toggle
+          <AtlasButtonToggle
             v-if="showViewToggle"
             :model-value="viewMode"
             mandatory
@@ -19,6 +19,7 @@
             variant="outlined"
             divided
             class="analysis-list__view-toggle"
+            chrome="subtle"
             :data-testid="testid ? `${testid}-view-toggle` : undefined"
             @update:model-value="onViewModeChange"
           >
@@ -40,7 +41,7 @@
             >
               <AtlasIcon>mdi-view-list</AtlasIcon>
             </AtlasButton>
-          </v-btn-toggle>
+          </AtlasButtonToggle>
 
           <slot name="primary-action" />
         </div>
@@ -84,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasIcon, AtlasSpacer } from '@/components/ui'
+import { AtlasButtonToggle, AtlasAlert, AtlasButton, AtlasIcon, AtlasSpacer } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 
 export type AnalysisViewMode = 'tile' | 'table'
@@ -162,10 +163,6 @@ function onViewModeChange(value: AnalysisViewMode | null) {
   flex-wrap: wrap;
 }
 
-.analysis-list__view-toggle :deep(.v-btn) {
-  border-color: rgba(var(--v-theme-on-surface), 0.12);
-}
-
 .analysis-list__error {
   border-radius: 10px;
 }
@@ -180,9 +177,6 @@ function onViewModeChange(value: AnalysisViewMode | null) {
 }
 
 .analysis-list__pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 0 0;
+  padding-top: 4px;
 }
 </style>

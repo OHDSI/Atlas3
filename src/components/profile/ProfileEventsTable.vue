@@ -9,6 +9,12 @@
         </h2>
       </div>
       <div class="section-header__actions">
+        <TableExport
+          :data="exportRows"
+          :headers="exportHeaders"
+          :filename="exportFilename"
+          data-test="profile-events-export"
+        />
         <AtlasTextField
           :model-value="store.textFilter"
           :label="tv('profiles.searchEvents')"
@@ -25,6 +31,7 @@
       data-test="profile-events-table"
     >
       <AtlasDataTable
+        v-model:sort-by="sortBy"
         :headers="headers"
         :items="store.filteredRecords"
         :items-per-page="25"
@@ -39,9 +46,12 @@
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useProfileStore } from '@/stores/profile'
 import { useI18n } from '@/composables/useI18n'
 import { AtlasCard, AtlasDataTable, AtlasTextField } from '@/components/ui'
+import TableExport from '@/components/reports/tables/TableExport.vue'
+import type { PersonRecord } from '@/models/profile.types'
 
 const store = useProfileStore()
 const { tv } = useI18n()
@@ -53,6 +63,40 @@ const headers = [
   { title: tv('columns.startDay'), key: 'startDay' },
   { title: tv('columns.endDay'), key: 'endDay' },
 ]
+
+type SortItem = { key: string; order?: 'asc' | 'desc' }
+
+// Events read as a history, so the table opens in start-day order. Clicking a
+// header still re-sorts it.
+const sortBy = ref<SortItem[]>([{ key: 'startDay', order: 'asc' }])
+
+const exportHeaders = headers.map(h => ({ key: h.key, title: h.title }))
+
+function compareValues(a: unknown, b: unknown): number {
+  if (a == null && b == null) return 0
+  if (a == null) return 1
+  if (b == null) return -1
+  if (typeof a === 'number' && typeof b === 'number') return a - b
+  return String(a).localeCompare(String(b))
+}
+
+// Copy and CSV hold what the table shows: the filtered events, in its order.
+const exportRows = computed(() => {
+  const rows = [...store.filteredRecords] as PersonRecord[]
+  const sort = sortBy.value[0]
+  if (sort?.order) {
+    const key = sort.key as keyof PersonRecord
+    const direction = sort.order === 'desc' ? -1 : 1
+    rows.sort((a, b) => direction * compareValues(a[key], b[key]))
+  }
+  return rows as unknown as Array<Record<string, unknown>>
+})
+
+const exportFilename = computed(() =>
+  store.personId !== null
+    ? `person-${store.sourceKey ?? 'source'}-${store.personId}-events`
+    : 'person-events'
+)
 </script>
 
 <style scoped>

@@ -74,21 +74,9 @@ test.describe('Cohort Definition Attributes - False Change Detection', () => {
     await waitForNetworkIdle(page)
     await page.waitForTimeout(1000)
 
-    // Verify the cohort details are loaded
-    // Look for the cohort name input field
-    const nameInput = page.locator('.cohort-builder-view__title-input')
-    await expect(nameInput).toBeVisible()
-
-    // Check for unsaved changes indicator
-    // Common patterns: disabled save button, no "Save" button being enabled, no dirty flag
-    const _saveButton = page.getByRole('button', { name: /^save$/i })
-
-    // Wait a bit to ensure state has settled
-    await page.waitForTimeout(500)
-
-    // The save button should exist but we're mainly checking that
-    // the page doesn't immediately show unsaved changes
-    // This is a negative test - we verify NO false change detection occurred
+    await expect(page.locator('.cohort-builder-view__title-input')).toHaveValue('Test Cohort')
+    await expect(page.getByTestId('save-cohort-btn')).toBeDisabled()
+    await expect(page.getByTestId('save-cohort-dirty-dot')).toHaveCount(0)
 
     // Check the browser console for any errors
     const consoleErrors = await page.evaluate(() => {
@@ -106,72 +94,34 @@ test.describe('Cohort Definition Attributes - False Change Detection', () => {
   })
 
   test('T047: round-trip save preserves all attributes', async ({ page }) => {
-    // This test verifies that loading a cohort and immediately saving it
-    // results in the same data being sent back to the API
+    const updatedName = 'Renamed Test Cohort'
+    await page.route('**/WebAPI/cohortdefinition/1', async route => {
+      if (route.request().method() !== 'PUT') return route.fallback()
 
-    let savedCohortData: Record<string, unknown> | null = null
-
-    // Mock the cohort load endpoint
-    await page.route('**/WebAPI/cohortdefinition/1', async (route) => {
-      if (route.request().method() === 'GET') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            id: 1,
-            name: 'Test Cohort',
-            description: 'A test cohort for round-trip testing',
-            // WebAPI serialises `expression` as a JSON string; normalizeRawCohortDefinition
-            // JSON.parses it, so the mock has to match the wire shape, not the parsed shape.
-            expression: JSON.stringify(sampleCohort),
-          }),
-        })
-      } else if (route.request().method() === 'PUT') {
-        // Capture the saved data
-        savedCohortData = JSON.parse(route.request().postData() || '{}')
-
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            id: 1,
-            name: 'Test Cohort',
-            description: 'A test cohort for round-trip testing',
-            expression: savedCohortData.expression || sampleCohort,
-          }),
-        })
-      }
+      const data = route.request().postDataJSON()
+      await route.fulfill({ json: { ...data, id: 1 } })
     })
 
-    // Navigate to the cohort
     await page.goto('/#/cohorts/1')
-    await waitForNetworkIdle(page)
-    await page.waitForTimeout(1000)
-
-    // Verify cohort loaded
     const nameInput = page.locator('.cohort-builder-view__title-input')
-    await expect(nameInput).toBeVisible()
+    await expect(nameInput).toHaveValue('Test Cohort')
 
-    // Wait for the page to fully load and render
-    await page.waitForTimeout(500)
-
-    // Try to find and click the save button
-    const saveButton = page.getByRole('button', { name: /^save$/i })
-    await expect(saveButton).toBeVisible()
+    // Change only the name so Save is enabled and the expression stays untouched.
+    await nameInput.fill(updatedName)
+    await expect(page.getByTestId('save-cohort-dirty-dot')).toBeVisible()
+    const saveButton = page.getByTestId('save-cohort-btn')
     await expect(saveButton).toBeEnabled()
-
-    // Save the cohort without making changes
+    const saveResponse = page.waitForResponse(response =>
+      response.url().endsWith('/WebAPI/cohortdefinition/1') && response.request().method() === 'PUT'
+    )
     await saveButton.click()
-    await page.waitForTimeout(500)
-
-    // Verify the saved data matches the original
-    expect(savedCohortData).not.toBeNull()
-    // Check that critical attributes are preserved
-    const savedExpression = (savedCohortData!.expression as Record<string, unknown>) || {}
+    const savedCohortData = (await saveResponse).request().postDataJSON()
+    expect(savedCohortData.name).toBe(updatedName)
+    const savedExpression = savedCohortData.expression
 
     // expressionType is a CohortDefinitionDTO field, a sibling of `expression`,
     // not part of the CircE expression itself - assert it at the DTO level.
-    expect(savedCohortData!.expressionType).toBe(sampleCohort.expressionType)
+    expect(savedCohortData.expressionType).toBe(sampleCohort.expressionType)
     expect(savedExpression.cdmVersionRange).toBe(sampleCohort.cdmVersionRange)
     expect(savedExpression.CollapseSettings).toEqual(sampleCohort.CollapseSettings)
 

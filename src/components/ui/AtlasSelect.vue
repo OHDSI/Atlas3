@@ -1,6 +1,7 @@
 <!-- src/components/ui/AtlasSelect.vue -->
 <template>
   <v-select
+    :class="chrome && 'atlas-field-' + chrome"
     :model-value="modelValue"
     :items="items"
     :label="displayLabel"
@@ -26,11 +27,13 @@
 import { computed, useAttrs } from 'vue'
 
 interface Props {
+  chrome?: 'filter' | 'dense'
   modelValue?: unknown
   items: unknown[]
   label?: string
   hint?: string
   error?: string
+  optionalLabel?: string
   required?: boolean
   disabled?: boolean
   itemTitle?: string
@@ -41,10 +44,12 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+  chrome: undefined,
   modelValue: undefined,
   label: undefined,
   hint: undefined,
   error: undefined,
+  optionalLabel: undefined,
   required: false,
   disabled: false,
   itemTitle: 'title',
@@ -64,7 +69,8 @@ defineOptions({ inheritAttrs: false })
 
 const displayLabel = computed(() => {
   if (!props.label) return undefined
-  return props.required ? `${props.label} *` : props.label
+  if (props.required) return `${props.label} *`
+  return props.optionalLabel ? `${props.label} (${props.optionalLabel})` : props.label
 })
 
 const errorMessages = computed(() => (props.error ? [props.error] : undefined))

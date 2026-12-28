@@ -20,6 +20,7 @@ const mockReplace = vi.fn((opts?: { query?: Record<string, string | string[]> })
   }
 })
 const mockQuery = ref<Record<string, string | string[]>>({})
+const mockRouteName = ref('concepts')
 
 vi.mock('vue-router', () => ({
   routeLocationKey: Symbol('route location'),
@@ -27,6 +28,9 @@ vi.mock('vue-router', () => ({
     replace: mockReplace,
   }),
   useRoute: () => ({
+    get name() {
+      return mockRouteName.value
+    },
     get query() {
       return mockQuery.value
     },
@@ -95,6 +99,7 @@ describe('ConceptsView', () => {
     setActivePinia(createPinia())
     vi.clearAllMocks()
     mockQuery.value = {}
+    mockRouteName.value = 'concepts'
   })
 
   describe('Component Rendering', () => {
@@ -191,6 +196,32 @@ describe('ConceptsView', () => {
   })
 
   describe('Tab Switching', () => {
+    it('follows the tab in the URL while the view stays open', async () => {
+      mockQuery.value = { tab: 'search' }
+      const wrapper = mountComponent()
+
+      mockQuery.value = { tab: 'sets' }
+      await flushPromises()
+      expect(wrapper.vm.activeTab).toBe('sets')
+
+      mockQuery.value = { tab: 'search' }
+      await flushPromises()
+      expect(wrapper.vm.activeTab).toBe('search')
+    })
+
+    it('keeps its tab while another page is opened', async () => {
+      mockQuery.value = { tab: 'search' }
+      const wrapper = mountComponent()
+      mockReplace.mockClear()
+
+      mockRouteName.value = 'cohorts'
+      mockQuery.value = {}
+      await flushPromises()
+
+      expect(wrapper.vm.activeTab).toBe('search')
+      expect(mockReplace).not.toHaveBeenCalled()
+    })
+
     it('should update URL when switching tabs', async () => {
       const wrapper = mountComponent()
 

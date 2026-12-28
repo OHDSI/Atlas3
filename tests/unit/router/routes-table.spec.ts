@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import type {
   NavigationGuardNext,
   NavigationGuardWithThis,
@@ -311,6 +312,7 @@ describe('version-preview guards called directly', () => {
   const from = location({})
 
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.mocked(logger.error).mockClear()
     for (const store of [cohortStore, conceptSetsStore, pathwayStore, irStore]) {
       store.loadVersionPreview.mockReset()

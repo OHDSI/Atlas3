@@ -2,9 +2,9 @@ name: PhenotypeLibrary Integration Tests
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
 
 env:
   PHENOTYPE_SAMPLE_SIZE: 0   # 0 = all phenotypes
@@ -89,7 +89,7 @@ jobs:
     # hangs indefinitely on GitHub runners. Keep the version in sync with the
     # @playwright/test version in package-lock.json.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
     timeout-minutes: 20
     permissions:
       contents: read

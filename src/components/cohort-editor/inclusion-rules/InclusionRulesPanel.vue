@@ -36,6 +36,10 @@
             :total-dataset-count="stats?.totalPatientCount ?? null"
             :rule-counts="stats?.ruleCounts ?? null"
             :final-count="stats?.finalCount ?? null"
+            :approximate="stats?.approximate === true"
+            :sample-rate="stats?.sampleRate ?? null"
+            :entry-event-count-range="stats?.entryEventCountRange ?? null"
+            :final-count-range="stats?.finalCountRange ?? null"
             :is-computing="isPending"
             @select="onSelect"
             @add-rule="addNewRule"
@@ -68,7 +72,8 @@
       <div class="inclusion-rules-panel__limit-label">
         {{ limitRemainingEventsLabel }}
       </div>
-      <v-btn-toggle
+      <AtlasButtonToggle
+        chrome="pill"
         class="inclusion-rules-panel__limit-toggle"
         :model-value="expressionLimitType"
         mandatory
@@ -92,14 +97,14 @@
         >
           {{ latestLabel }}
         </AtlasButton>
-      </v-btn-toggle>
+      </AtlasButtonToggle>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { AtlasButton, AtlasIcon } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton, AtlasIcon } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import { useInclusionStats } from '@/composables/useInclusionStats'
 import { useTrexSQLCache } from '@/composables/useTrexSQLCache'
@@ -349,31 +354,5 @@ function createEmptyRuleExpression(): CriteriaGroup {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: rgb(var(--v-theme-on-surface-variant));
-}
-
-.inclusion-rules-panel__limit :deep(.v-btn-toggle) {
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.inclusion-rules-panel__limit :deep(.v-btn-toggle > .v-btn) {
-  min-width: 0;
-  border-radius: 0 !important;
-  min-height: 28px;
-  padding-inline: 10px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.inclusion-rules-panel__limit :deep(.v-btn-toggle > .v-btn:first-child) {
-  border-top-left-radius: 999px !important;
-  border-bottom-left-radius: 999px !important;
-}
-
-.inclusion-rules-panel__limit :deep(.v-btn-toggle > .v-btn:last-child) {
-  border-top-right-radius: 999px !important;
-  border-bottom-right-radius: 999px !important;
 }
 </style>

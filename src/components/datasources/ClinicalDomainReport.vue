@@ -118,6 +118,8 @@ const drilldownDomain = computed<Domain>(() => {
 
 const drilldownData = ref<DrilldownReport | null>(null)
 const drilldownLoading = ref(false)
+// Closing or choosing another concept invalidates the pending response.
+let drilldownRequest = 0
 const selectedConceptName = ref('')
 const selectedConceptPath = ref('')
 
@@ -142,6 +144,7 @@ async function handleNodeClick(conceptId: number, conceptName: string, conceptPa
     return
   }
 
+  const request = ++drilldownRequest
   selectedConceptName.value = conceptName
   selectedConceptPath.value = conceptPath
   drilldownLoading.value = true
@@ -150,6 +153,8 @@ async function handleNodeClick(conceptId: number, conceptName: string, conceptPa
   try {
     const domain = getDomainFromReportType(props.reportType)
     const result = await getCDMDrilldown(selectedSource.sourceKey, domain, conceptId)
+
+    if (request !== drilldownRequest) return
 
     if (result.success) {
       drilldownData.value = mapDrilldownReport(
@@ -165,7 +170,7 @@ async function handleNodeClick(conceptId: number, conceptName: string, conceptPa
   } catch (error) {
     logger.error('ClinicalDomainReport', 'Failed to fetch drill-down data', error)
   } finally {
-    drilldownLoading.value = false
+    if (request === drilldownRequest) drilldownLoading.value = false
   }
 }
 
@@ -177,6 +182,8 @@ function handleTableRowClick(conceptId: number, conceptName: string) {
 }
 
 function clearDrilldown() {
+  drilldownRequest++
+  drilldownLoading.value = false
   drilldownData.value = null
   selectedConceptName.value = ''
   selectedConceptPath.value = ''

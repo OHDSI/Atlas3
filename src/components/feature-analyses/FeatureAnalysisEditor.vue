@@ -57,10 +57,14 @@
           </AtlasIcon>
           <span class="d-none d-md-inline">{{ closeButtonLabel }}</span>
         </AtlasButton>
+        <UnsavedChangesIndicator
+          v-if="dirty"
+          data-testid="fa-editor-unsaved-indicator"
+        />
         <DisabledReasonTooltip :reason="saveDisabledReason">
           <AtlasButton
             variant="primary"
-            :disabled="!canSave"
+            :disabled="!canSave || !dirty"
             :loading="saving"
             data-testid="feature-analysis-editor-save"
             @click="handleSave"
@@ -388,6 +392,7 @@ import { computed, onMounted, reactive, ref, watch, nextTick } from 'vue'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 
 import { useI18n } from '@/composables/useI18n'
+import { useBeforeUnloadWarning } from '@/composables/useUnsavedChangesGuard'
 import { useFeatureAnalysesStore } from '@/stores/feature-analyses'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { usePermissions } from '@/composables/usePermissions'
@@ -410,7 +415,9 @@ import FeatureAnalysisDistributionEditor from '@/components/feature-analysis/Fea
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
 import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import { isNameTooLong } from '@/utils/asset-name'
 import { nextConceptSetId } from '@/utils/concept-set-id'
 import { convertAtlasItemToCirce } from '@/components/cohort-editor/atlas-concept-set'
 import {
@@ -777,6 +784,7 @@ const { canWrite } = useEntityAccess('feAnalysis', draftId)
 const canSave = computed<boolean>(() => {
   if (saving.value || loading.value) return false
   if (draft.value.name.trim().length === 0) return false
+  if (isNameTooLong(draft.value.name)) return false
   return isEditing.value ? canWrite.value : hasPermission('create:feature-analysis')
 })
 
@@ -785,6 +793,7 @@ const saveDisabledReason = computed<string>(() =>
     entity: tv('const.entityName.featureAnalysis'),
     isNew: !isEditing.value,
     hasName: draft.value.name.trim().length > 0,
+    nameTooLong: isNameTooLong(draft.value.name),
     hasPermission: isEditing.value ? canWrite.value : hasPermission('create:feature-analysis'),
     isSaving: saving.value || loading.value,
     translate: tv,
@@ -1054,6 +1063,8 @@ onMounted(async () => {
 // Instead we remember the target route and re-push it via router.push once
 // confirmLeaveUnsaved fires (same pattern as CohortBuilder.vue).
 let navigationConfirmed = false
+useBeforeUnloadWarning(() => dirty.value)
+
 onBeforeRouteLeave((to, _from, next) => {
   if (!dirty.value || navigationConfirmed) {
     navigationConfirmed = false

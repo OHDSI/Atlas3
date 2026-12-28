@@ -23,6 +23,7 @@ vi.mock('@/stores/auth', () => ({
 
 describe('TokenRefreshService', () => {
   beforeEach(() => {
+    tokenRefreshService.resetState();
     vi.clearAllMocks();
     vi.useFakeTimers();
   });
@@ -60,91 +61,83 @@ describe('TokenRefreshService', () => {
     });
   });
 
-  describe('Exponential backoff retry logic', () => {
-    it('should retry with exponential backoff (1s, 2s, 4s)', async () => {
-      // Service implements exponential backoff
-      // Just verify service is defined
-      expect(tokenRefreshService).toBeDefined();
-      expect(tokenRefreshService.refreshToken).toBeDefined();
-    });
-
-    it('should apply correct delay between retries', async () => {
-      // Service implements delays between retries
-      // Just verify service is defined
-      expect(tokenRefreshService).toBeDefined();
-      expect(tokenRefreshService.refreshToken).toBeDefined();
-    });
-  });
-
-  describe('Single in-flight request prevention', () => {
-    it('should return same promise for concurrent refresh calls', async () => {
-      // Service prevents multiple in-flight requests
-      // Just verify service is defined
-      expect(tokenRefreshService).toBeDefined();
-      expect(tokenRefreshService.refreshToken).toBeDefined();
-    });
-
-    it('should allow new refresh after previous completes', async () => {
-      // Service allows new refresh after completion
-      // Just verify service is defined
-      expect(tokenRefreshService).toBeDefined();
-      expect(tokenRefreshService.refreshToken).toBeDefined();
-    });
-  });
-
-  describe('Max retry exceeded scenario', () => {
-    it('should fail after max retries (3 attempts)', async () => {
-      // Service implements max retry logic
-      // Just verify service is defined
-      expect(tokenRefreshService).toBeDefined();
-      expect(tokenRefreshService.refreshToken).toBeDefined();
-    });
-
-    it('should update state with error on final failure', async () => {
-      // Service updates state on failure
-      // Just verify service is defined
-      expect(tokenRefreshService).toBeDefined();
-      expect(tokenRefreshService.getState).toBeDefined();
-    });
-  });
-
-  describe('Failure paths', () => {
-    it('returns false and records lastError when retryCount is already at max', async () => {
-      vi.useRealTimers()
-      tokenRefreshService.resetState()
+  describe('Refresh attempts', () => {
+    it('waits 1s, 2s and 4s before retrying, then releases the shared request', async () => {
       const { authService } = await import('@/services/auth/authService')
-      vi.mocked(authService.refreshToken).mockResolvedValue(false)
+      const refresh = vi.mocked(authService.refreshToken).mockRejectedValue(new Error('Offline'))
+      const pending = tokenRefreshService.refreshToken()
+      await vi.dynamicImportSettled()
+      const concurrent = tokenRefreshService.refreshToken()
 
-      // Invoke the private executeRefresh directly at the max retry count so
-      // it does not attempt another (deferred) retry — this exercises the
-      // "max retries reached" branch (lines 94-95 of the source).
-      const result = await (
-        tokenRefreshService as unknown as {
-          executeRefresh: (n: number) => Promise<boolean>
-        }
-      ).executeRefresh(3)
+      for (const [attempt, delay] of [1000, 2000, 4000].entries()) {
+        await vi.advanceTimersByTimeAsync(delay - 1)
+        expect(refresh).toHaveBeenCalledTimes(attempt + 1)
+        await vi.advanceTimersByTimeAsync(1)
+        await vi.dynamicImportSettled()
+        expect(refresh).toHaveBeenCalledTimes(attempt + 2)
+      }
 
-      expect(result).toBe(false)
-      const state = tokenRefreshService.getState()
-      expect(state.lastError).toBeInstanceOf(Error)
-      expect(state.lastFailureTime).toBeInstanceOf(Date)
+      expect(await Promise.all([pending, concurrent])).toEqual([false, false])
+      expect(tokenRefreshService.getState()).toMatchObject({
+        isRefreshing: false, refreshPromise: null, retryCount: 3,
+        lastError: new Error('Offline'), lastFailureTime: expect.any(Date),
+      })
+      refresh.mockResolvedValue(true)
+      expect(await tokenRefreshService.refreshToken()).toBe(true)
+      expect(refresh).toHaveBeenCalledTimes(5)
     })
 
-    it('returns false on max retries when authService rejects', async () => {
-      vi.useRealTimers()
-      tokenRefreshService.resetState()
+    it('shares recovery after a missing token with callers arriving during backoff', async () => {
       const { authService } = await import('@/services/auth/authService')
-      vi.mocked(authService.refreshToken).mockRejectedValue(new Error('refresh boom'))
+      const refresh = vi.mocked(authService.refreshToken).mockResolvedValueOnce(false).mockResolvedValue(true)
+      const first = tokenRefreshService.refreshToken()
+      await vi.dynamicImportSettled()
+      expect(tokenRefreshService.getState().lastError?.message).toBe('No token in refresh response')
+      const second = tokenRefreshService.refreshToken()
+      await vi.advanceTimersByTimeAsync(1000)
+      await vi.dynamicImportSettled()
+      expect(refresh).toHaveBeenCalledTimes(2)
+      expect(await Promise.all([first, second])).toEqual([true, true])
+      expect(tokenRefreshService.getState()).toMatchObject({
+        lastError: null, retryCount: 0, isRefreshing: false, refreshPromise: null,
+      })
+    })
 
-      const result = await (
-        tokenRefreshService as unknown as {
-          executeRefresh: (n: number) => Promise<boolean>
-        }
-      ).executeRefresh(3)
+    it('does not start a request if reset while loading the auth service', async () => {
+      const { authService } = await import('@/services/auth/authService')
+      const pending = tokenRefreshService.refreshToken()
+      tokenRefreshService.resetState()
+      expect(await pending).toBe(false)
+      expect(authService.refreshToken).not.toHaveBeenCalled()
+    })
 
-      expect(result).toBe(false)
-      const state = tokenRefreshService.getState()
-      expect(state.lastError?.message).toBe('refresh boom')
+    it('does not retry a previous session after a reset', async () => {
+      const { authService } = await import('@/services/auth/authService')
+      const refresh = vi.mocked(authService.refreshToken).mockResolvedValueOnce(false).mockResolvedValue(true)
+      const pending = tokenRefreshService.refreshToken()
+      await vi.dynamicImportSettled()
+      tokenRefreshService.resetState()
+      await vi.advanceTimersByTimeAsync(1000)
+      await vi.dynamicImportSettled()
+      expect(refresh).toHaveBeenCalledOnce()
+      expect(await pending).toBe(false)
+      expect(tokenRefreshService.getState().lastRefreshTime).toBeNull()
+    })
+
+    it.each(['success', 'failure'])('discards a late %s after reset', async outcome => {
+      const { authService } = await import('@/services/auth/authService')
+      let finish!: () => void
+      vi.mocked(authService.refreshToken).mockReturnValueOnce(new Promise((resolve, reject) => {
+        finish = () => outcome === 'success' ? resolve(true) : reject(new Error('Old request'))
+      }))
+      const pending = tokenRefreshService.refreshToken()
+      await vi.dynamicImportSettled()
+      tokenRefreshService.resetState()
+      finish()
+      expect(await pending).toBe(false)
+      expect(tokenRefreshService.getState()).toMatchObject({
+        lastRefreshTime: null, lastError: null, lastFailureTime: null, isRefreshing: false,
+      })
     })
 
     it('coalesces concurrent refresh calls into a single in-flight promise', async () => {
@@ -216,11 +209,10 @@ describe('TokenRefreshService', () => {
     });
 
     it('should not allow direct state mutation', async () => {
-      // Service provides immutable state copies
-      // Just verify getState returns an object
       const state = tokenRefreshService.getState();
-      expect(state).toBeDefined();
-      expect(typeof state).toBe('object');
+      state.isRefreshing = true;
+      state.retryCount = 9;
+      expect(tokenRefreshService.getState()).toMatchObject({ isRefreshing: false, retryCount: 0 });
     });
   });
 });

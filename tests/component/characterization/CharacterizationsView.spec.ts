@@ -50,11 +50,13 @@ import { tr } from '../../helpers/i18n-mock'
 
 const vuetify = createVuetify({ components, directives })
 
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}))
+global.ResizeObserver = vi.fn().mockImplementation(function () {
+  return {
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+  }
+})
 
 const sampleList: CharacterizationListItem[] = [
   {
@@ -192,7 +194,7 @@ describe('CharacterizationsView', () => {
       modifiedDate: 0,
     }))
     vi.mocked(listCharacterizations).mockResolvedValue(success(characterizations))
-    mounted = await mountView('/characterizations?page=2')
+    mounted = await mountView('/characterizations?page=2&perPage=60')
 
     expect(mounted.wrapper.text()).toContain('Characterization 061')
 

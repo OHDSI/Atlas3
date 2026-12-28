@@ -1,6 +1,6 @@
 <template>
   <div class="char-toolbar">
-    <v-btn-toggle
+    <AtlasButtonToggle
       :model-value="mode"
       mandatory
       density="compact"
@@ -32,7 +32,7 @@
       >
         {{ t('cc.viewEdit.workbench.modeDashboard').value }}
       </AtlasButton>
-    </v-btn-toggle>
+    </AtlasButtonToggle>
 
     <AtlasChip
       v-if="activeRun"
@@ -99,7 +99,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasButton, AtlasChip, AtlasMenu, AtlasSpacer, AtlasTextField } from '@/components/ui'
+import { AtlasButtonToggle, AtlasButton, AtlasChip, AtlasMenu, AtlasSpacer, AtlasTextField } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 
 export type ViewMode = 'table1' | 'perAnalysis' | 'dashboard'

@@ -512,6 +512,8 @@ describe('CharacterizationWorkbench', () => {
     await w.findComponent({ name: 'CharacterizationDesignRail' }).vm.$emit('update:modelValue', baseDraft())
 
     const filtersPanel = w.findComponent({ name: 'ResultsFilterPanel' })
+    await filtersPanel.vm.$emit('update:search', 'Cov A')
+    expect(filtersPanel.props('search')).toBe('Cov A')
     await filtersPanel.vm.$emit('update:selected-analysis-ids', [1])
     await filtersPanel.vm.$emit('update:selected-domains', ['D1'])
     await filtersPanel.vm.$emit('update:selected-cohort-ids', [1])
@@ -534,7 +536,11 @@ describe('CharacterizationWorkbench', () => {
     })
 
     await w.findComponent({ name: 'DataSourceRunTable' }).vm.$emit('show-history', 'CCAE')
-    expect(w.findComponent({ name: 'PreviousRunsDialog' }).props('modelValue')).toBe(true)
+    const history = w.getComponent({ name: 'PreviousRunsDialog' })
+    expect(history.props('modelValue')).toBe(true)
+    history.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(history.props('modelValue')).toBe(false)
     expect(w.findComponent({ name: 'CharacterizationTable1View' }).exists()).toBe(true)
   })
 
@@ -561,6 +567,35 @@ describe('CharacterizationWorkbench', () => {
     expect(runSpy).toHaveBeenCalledWith(5, 'CCAE')
     expect(replaceSpy).toHaveBeenCalledWith({ query: expect.objectContaining({ run: '42' }) })
     expect(pollSpy).toHaveBeenCalledWith(42, expect.any(Function))
+  })
+
+  it('run-many starts every source, polls each run, reports failures and pins one run', async () => {
+    const router = makeRouter()
+    await router.push('/characterizations/5')
+    const store = useCharacterizationStore()
+    const runSpy = vi.spyOn(store, 'runExecution').mockImplementation(async (_id, sourceKey) => {
+      if (sourceKey === 'MDCD') throw new Error('MDCD is offline')
+      return {
+        id: sourceKey === 'CCAE' ? 42 : 43, sourceKey, status: 'PENDING', startTime: 0, executionDuration: 0,
+      }
+    })
+    const pollSpy = vi.spyOn(store, 'pollExecution').mockImplementation(() => {})
+    const w = mount(CharacterizationWorkbench, {
+      global: { plugins: [router, vuetify], stubs },
+      props: { modelValue: baseDraft(), characterizationId: 5,
+               availableCohorts: [], availableFeatureAnalyses: [] },
+    })
+    await flushPromises()
+
+    const replaceSpy = vi.spyOn(router, 'replace')
+    await w.findComponent({ name: 'DataSourceRunTable' }).vm.$emit('run-many', ['CCAE', 'MDCD', 'OPTUM'])
+    await flushPromises()
+
+    expect(runSpy.mock.calls.map(call => call[1])).toEqual(['CCAE', 'MDCD', 'OPTUM'])
+    expect(pollSpy.mock.calls.map(call => call[0])).toEqual([42, 43])
+    expect(replaceSpy).toHaveBeenCalledTimes(1)
+    expect(replaceSpy).toHaveBeenCalledWith({ query: expect.objectContaining({ run: '42' }) })
+    expect(w.emitted('snackbar')).toEqual([['MDCD is offline', 'error']])
   })
 
   it('run that resolves null neither pins the run query nor starts polling', async () => {

@@ -5,7 +5,7 @@
  * Include Annual / Temporal Distribution options (stored on every row).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
@@ -21,11 +21,13 @@ vi.mock('@/composables/useI18n', async () => {
 
 const vuetify = createVuetify({ components, directives })
 
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(),
-  unobserve: vi.fn(),
-  disconnect: vi.fn(),
-}))
+global.ResizeObserver = vi.fn().mockImplementation(function () {
+  return {
+    observe: vi.fn(),
+    unobserve: vi.fn(),
+    disconnect: vi.fn(),
+  }
+})
 
 const availableFeatureAnalyses: FeatureAnalysisListItem[] = [
   {
@@ -57,6 +59,33 @@ describe('LinkedFeatureAnalysisPicker', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     document.body.innerHTML = ''
+  })
+
+  it('discards pending selections on Cancel and resets the picker on reopening', async () => {
+    const wrapper = mountPicker()
+    const add = wrapper.get('[data-testid="linked-fa-picker-add"]')
+    const body = new DOMWrapper(document.body)
+    await add.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.getComponent({ name: 'AtlasDialog' })
+    wrapper.getComponent({ name: 'VDataTable' }).vm.$emit('update:modelValue', [10])
+    await flushPromises()
+    const confirm = () => body.get('[data-testid="linked-fa-picker-confirm"]')
+    expect(confirm().attributes('disabled')).toBeUndefined()
+    await body.get('[data-testid="linked-fa-picker-cancel"]').trigger('click')
+    expect(dialog.props('modelValue')).toBe(false)
+    await add.trigger('click')
+    await flushPromises()
+    expect(confirm().attributes('disabled')).toBeDefined()
+    dialog.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
+    await add.trigger('click')
+    dialog.vm.$emit('close')
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    wrapper.unmount()
   })
 
   it('renders empty state when nothing is linked', () => {

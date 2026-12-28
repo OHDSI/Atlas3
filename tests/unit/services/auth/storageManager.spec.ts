@@ -167,6 +167,53 @@ describe('StorageManager', () => {
     })
   })
 
+  describe('Run-As storage recovery', () => {
+    const key = 'atlas-run-as-token-stack-v1'
+
+    it.each(['{', '{}', '["base"]', '["base",""]', '["base",3]'])(
+      'discards an invalid stack %s and uses the stored session',
+      serialized => {
+        manager.saveToken('base')
+        sessionStorage.setItem(key, serialized)
+        expect(manager.getToken()).toBe('base')
+        expect(sessionStorage.getItem(key)).toBeNull()
+        expect(manager.getPreviousRunAsToken()).toBeNull()
+        expect(manager.popRunAsToken()).toBeNull()
+      }
+    )
+
+    it('refreshes only the active session and preserves both parent tokens', () => {
+      manager.saveToken('base')
+      manager.pushRunAsToken('base', 'first')
+      manager.pushRunAsToken('first', 'second')
+      manager.replaceActiveRunAsToken('renewed')
+      expect(manager.getToken()).toBe('renewed')
+      expect(manager.getStoredToken()).toBe('base')
+      expect(manager.popRunAsToken()).toBe('first')
+      expect(manager.popRunAsToken()).toBe('base')
+      expect(() => manager.replaceActiveRunAsToken('invalid')).toThrow('no Run-As session')
+      expect(manager.getToken()).toBe('base')
+    })
+
+    it('reports failed writes without changing the active identity', () => {
+      manager.saveToken('base')
+      const error = new Error('quota exceeded')
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw error })
+      expect(() => manager.pushRunAsToken('base', 'other')).toThrow(error)
+      expect(manager.getToken()).toBe('base')
+      expect(logger.error).toHaveBeenCalledWith('StorageManager', 'Failed to save Run-As token stack', error)
+    })
+
+    it('handles unavailable storage when reading or clearing a session', () => {
+      const error = new Error('access denied')
+      vi.mocked(localStorage.getItem).mockImplementationOnce(() => { throw error })
+      expect(manager.getStoredToken()).toBeNull()
+      vi.spyOn(Storage.prototype, 'removeItem').mockImplementationOnce(() => { throw error })
+      manager.clearRunAsTokenStack()
+      expect(logger.error).toHaveBeenCalledWith('StorageManager', 'Failed to clear Run-As token stack', error)
+    })
+  })
+
   describe('Auth Client Management', () => {
     describe('saveAuthClient', () => {
       it('should save auth client to localStorage', () => {

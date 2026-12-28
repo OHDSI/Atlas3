@@ -13,6 +13,7 @@ import {
   type CohortConceptSet,
 } from '@/models/profile.types'
 import { getPerson, getCohortConceptSets } from '@/services/profile.service'
+import type { ApiError } from '@/services/api-error'
 import { useI18n } from '@/composables/useI18n'
 
 interface RouteParams {
@@ -94,6 +95,12 @@ export const useProfileStore = defineStore('profile', () => {
     highlights.value = new Map()
   }
 
+  // WebAPI answers an unknown person id with a 500 whose message is
+  // "Can't find person <id>", not with a 404.
+  function isPersonNotFound(err: ApiError): boolean {
+    return err.status === 404 || /can't find person/i.test(`${err.body ?? ''} ${err.message}`)
+  }
+
   async function loadPerson(): Promise<void> {
     if (sourceKey.value === null || personId.value === null) return
     loading.value = true
@@ -114,7 +121,9 @@ export const useProfileStore = defineStore('profile', () => {
         }
       } else {
         person.value = null
-        error.value = result.error.message
+        error.value = isPersonNotFound(result.error)
+          ? tv('profiles.personNotFound', { personId: personId.value, sourceKey: sourceKey.value })
+          : result.error.message
         cohortConceptSets.value = []
       }
     } catch (err) {

@@ -137,12 +137,26 @@ describe('CohortToolbarActions', () => {
       expect(saveBtn?.props('variant')).toBe('flat')
     })
 
-    it('should be enabled when canSave is true', () => {
-      const wrapper = mountComponent({ canSave: true })
+    it('should be enabled when canSave is true and there are changes', () => {
+      const wrapper = mountComponent({ canSave: true, isDirty: true })
 
       const buttons = wrapper.findAllComponents({ name: 'VBtn' })
       const saveBtn = buttons.find(btn => btn.html().includes('save-cohort-btn') || btn.text().includes(tr('common.save')))
       expect(saveBtn?.props('disabled')).toBe(false)
+    })
+
+    it('is disabled while there is nothing to save (#645)', () => {
+      const wrapper = mountComponent({ canSave: true, isDirty: false })
+      expect(wrapper.find('[data-testid="save-cohort-btn"]').attributes('disabled')).toBeDefined()
+    })
+
+    it('shows the labelled orange unsaved-changes indicator only while there are changes (#645)', () => {
+      expect(mountComponent({ isDirty: false }).find('[data-testid="save-cohort-dirty-dot"]').exists()).toBe(false)
+      const dot = mountComponent({ isDirty: true }).find('[data-testid="save-cohort-dirty-dot"]')
+      expect(dot.exists()).toBe(true)
+      expect(dot.attributes('aria-label')).toBe(tr('common.unsavedChanges'))
+      expect(dot.attributes('role')).toBe('status')
+      expect(dot.classes()).toContain('unsaved-changes-indicator')
     })
 
     it('should be disabled when canSave is false', () => {
@@ -154,7 +168,7 @@ describe('CohortToolbarActions', () => {
     })
 
     it('should emit save event when clicked', async () => {
-      const wrapper = mountComponent({ canSave: true })
+      const wrapper = mountComponent({ canSave: true, isDirty: true })
 
       const buttons = wrapper.findAllComponents({ name: 'VBtn' })
       const saveBtn = buttons.find(btn => btn.html().includes('save-cohort-btn') || btn.text().includes(tr('common.save')))
@@ -209,7 +223,7 @@ describe('CohortToolbarActions', () => {
     })
 
     it('should handle all buttons enabled state', () => {
-      const wrapper = mountComponent({ canSave: true })
+      const wrapper = mountComponent({ canSave: true, isDirty: true })
 
       const buttons = wrapper.findAllComponents({ name: 'VBtn' })
       const cancelBtn = buttons.find(btn => btn.text().includes(tr('common.cancel')) || btn.html().includes('mdi-close'))
@@ -222,7 +236,7 @@ describe('CohortToolbarActions', () => {
 
   describe('Event Emissions', () => {
     it('should emit distinct events for each button', async () => {
-      const wrapper = mountComponent({ canSave: true })
+      const wrapper = mountComponent({ canSave: true, isDirty: true })
 
       const buttons = wrapper.findAllComponents({ name: 'VBtn' })
       const cancelBtn = buttons.find(btn => btn.text().includes(tr('common.cancel')) || btn.html().includes('mdi-close'))

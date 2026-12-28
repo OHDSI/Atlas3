@@ -2,7 +2,7 @@
 <template>
   <v-progress-linear v-bind="$attrs">
     <template
-      v-for="(_, name) in $slots"
+      v-for="(_, name) in slots"
       #[name]="slotProps"
     >
       <slot
@@ -14,5 +14,7 @@
 </template>
 
 <script setup lang="ts">
+import { useSlots, type Slots } from 'vue'
+const slots: Slots = useSlots()
 defineOptions({ inheritAttrs: false })
 </script>

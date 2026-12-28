@@ -8,9 +8,11 @@ import AtlasTextField from '@/components/ui/AtlasTextField.vue'
 
 const vuetify = createVuetify({ components, directives })
 
-global.ResizeObserver = vi.fn().mockImplementation(() => ({
-  observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn(),
-}))
+global.ResizeObserver = vi.fn().mockImplementation(function () {
+  return {
+    observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn(),
+  }
+})
 
 function mountWith(props: Record<string, unknown> = {}) {
   return mount(AtlasTextField, { global: { plugins: [vuetify] }, props })
@@ -100,5 +102,15 @@ describe('AtlasTextField', () => {
   it('does not set aria-invalid when no error', () => {
     const wrapper = mountWith()
     expect(wrapper.find('input').attributes('aria-invalid')).toBeUndefined()
+  })
+
+  it('forwards focus and blur with the original event', async () => {
+    const wrapper = mountWith()
+    const input = wrapper.get('input')
+    await input.trigger('focus')
+    await input.trigger('blur')
+    expect((wrapper.emitted('focus')?.[0][0] as FocusEvent).target).toBe(input.element)
+    expect((wrapper.emitted('blur')?.[0][0] as FocusEvent).target).toBe(input.element)
+    wrapper.unmount()
   })
 })

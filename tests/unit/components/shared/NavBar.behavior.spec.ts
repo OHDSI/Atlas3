@@ -4,6 +4,8 @@ import { createVuetify } from 'vuetify'
 import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import { computed } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
 import NavBar from '@/components/shared/NavBar.vue'
 import { generatePluginMenuItems } from '@/plugins/navigation/PluginMenuIntegration.ts'
 import { usePluginMounts } from '@/composables/usePluginMounts'
@@ -35,6 +37,8 @@ const h = vi.hoisted(() => ({
   config: {
     logoUrl: null as string | null,
     feedback: true,
+    issue: true,
+    issueUrl: 'https://issues.example',
     disabledCore: [] as string[],
   },
   configChange: [] as (() => void)[],
@@ -128,6 +132,8 @@ vi.mock('@/services/PluginConfigService', () => ({
     showUserMenu: () => true,
     showThemeToggle: () => true,
     getFeedbackUrl: () => 'https://feedback.example',
+    showIssueButton: () => h.config.issue,
+    getIssueUrl: () => h.config.issueUrl,
     getLogoNavigateTo: () => '/',
   },
 }))
@@ -199,6 +205,7 @@ function pluginItem(overrides: Record<string, unknown> = {}) {
 let wrapper: VueWrapper | undefined
 
 beforeEach(() => {
+  setActivePinia(createPinia())
   vi.clearAllMocks()
   h.currentPath.value = '/cohorts'
   h.afterEachCallbacks.length = 0
@@ -214,6 +221,8 @@ beforeEach(() => {
   h.stateCallbacks.length = 0
   h.config.logoUrl = null
   h.config.feedback = true
+  h.config.issue = true
+  h.config.issueUrl = 'https://issues.example'
   h.config.disabledCore = []
   h.configChange.length = 0
   vi.mocked(generatePluginMenuItems).mockReturnValue([])
@@ -365,10 +374,26 @@ describe('NavBar admin and panels', () => {
       'admin:source',
       'admin:tags',
       'admin:security',
+      'admin:apikeys',
     ])
     const surfaces = vi.mocked(usePluginMounts).mock.calls.map(c => c[0])
     expect(surfaces).toEqual(['admin-tabs', 'account-menu'])
   })
+
+  it.each(['read:source', 'READ', 'WRITE'] as const)(
+    'opens configuration with only %s source access',
+    async grant => {
+      h.hasPermission.mockReturnValue(false)
+      h.hasAnyPermission.mockReturnValue(false)
+      const auth = useAuthStore()
+      if (grant === 'read:source') auth.permissions = { read: [grant] }
+      else auth.entityAccess.source['7'] = [grant]
+
+      wrapper = await mountNav()
+      await wrapper.get('[data-testid="nav-config"]').trigger('click')
+      expect(h.ui.openConfigPanel).toHaveBeenCalledTimes(1)
+    },
+  )
 
   it('closes the config panel when it is open', async () => {
     h.ui.configPanelState.isOpen = true
@@ -405,6 +430,21 @@ describe('NavBar admin and panels', () => {
     h.configChange.forEach(cb => cb())
     await flushPromises()
     expect(feedback()).toHaveLength(0)
+  })
+
+  it('links the report-issue button to the configured issue tracker in a new tab', async () => {
+    wrapper = await mountNav()
+    const button = wrapper.find('[data-testid="nav-report-issue"]')
+    expect(button.text()).toContain(tr('navigation.reportIssue'))
+    expect(button.attributes('href')).toBe('https://issues.example')
+    expect(button.attributes('target')).toBe('_blank')
+    expect(button.attributes('rel')).toBe('noopener noreferrer')
+  })
+
+  it('hides the report-issue button when the deployment turns it off', async () => {
+    h.config.issue = false
+    wrapper = await mountNav()
+    expect(wrapper.find('[data-testid="nav-report-issue"]').exists()).toBe(false)
   })
 })
 

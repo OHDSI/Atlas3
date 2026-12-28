@@ -12,7 +12,7 @@
     :show-close="false"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <v-form
+    <AtlasForm
       v-model="formValid"
       @submit.prevent="handleSubmit"
     >
@@ -71,7 +71,7 @@
         variant="outlined"
         class="mt-2"
       />
-    </v-form>
+    </AtlasForm>
 
     <template #actions>
       <AtlasButton
@@ -99,7 +99,7 @@
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { tagSchema, type Tag, type TagGroup } from '@/models/config.types'
-import { AtlasButton, AtlasCheckbox, AtlasDialog, AtlasTextField } from '@/components/ui'
+import { AtlasForm, AtlasButton, AtlasCheckbox, AtlasDialog, AtlasTextField } from '@/components/ui'
 
 const { t, tv } = useI18n()
 
@@ -175,7 +175,7 @@ async function handleSubmit() {
 
   if (!result.success) {
     // Map Zod errors to form fields
-    result.error.errors.forEach(err => {
+    result.error.issues.forEach(err => {
       const field = err.path[0] as string
       errors.value[field] = tv(err.message)
     })

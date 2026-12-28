@@ -14,6 +14,7 @@ export type PluginLifecycleState =
 export type HostMessageType =
   | 'navigation:request'
   | 'navigation:back'
+  | 'navigation:setDirty'
   | 'auth:refresh'
   | 'notification:show'
   | 'data:request'
@@ -125,6 +126,8 @@ export interface PluginManifest {
       showConfigButton?: boolean // Show/hide the configuration panel button (default: true)
       showUserMenu?: boolean // Show/hide the user menu (default: true)
       feedbackUrl?: string // Custom feedback URL (default: Microsoft Forms URL)
+      showIssueButton?: boolean // Show/hide the report-issue button (default: true)
+      issueUrl?: string // Custom issue tracker URL (default: Atlas3 GitHub issues)
     }
   }
 }
@@ -295,7 +298,7 @@ export const PluginRegistrationSchema = z.object({
   menuItems: z.array(MenuItemConfigurationSchema),
   fabMounts: z.array(FabMountSchema).optional(),
   mountPoints: z.array(PluginMountPointSchema).optional(),
-  activationConditions: z.record(z.unknown()).optional(),
+  activationConditions: z.record(z.string(), z.unknown()).optional(),
   metadata: z
     .object({
       author: z.string().optional(),
@@ -358,6 +361,8 @@ export const PluginManifestSchema = z.object({
           showConfigButton: z.boolean().optional(),
           showUserMenu: z.boolean().optional(),
           feedbackUrl: z.string().url().optional(),
+          showIssueButton: z.boolean().optional(),
+          issueUrl: z.string().url().optional(),
         })
         .optional(),
     })

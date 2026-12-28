@@ -19,24 +19,26 @@
     @clear-error="store.clearError()"
   >
     <template #title>
-      <input
+      <AtlasInlineField
+        kind="title"
         :value="draft.name"
         :placeholder="t('cc.viewEdit.namePlaceholder').value"
         :aria-label="t('columns.name').value"
         class="char-builder__title-input"
         data-testid="char-builder-name"
         @input="(e: Event) => onDraftChange({ ...draft, name: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template #subtitle>
-      <input
+      <AtlasInlineField
+        kind="subtitle"
         :value="draft.description ?? ''"
         :placeholder="t('cc.viewEdit.descriptionPlaceholder').value"
         :aria-label="t('columns.description').value"
         class="char-builder__subtitle-input"
         data-testid="char-builder-description"
         @input="(e: Event) => onDraftChange({ ...draft, description: (e.target as HTMLInputElement).value })"
-      >
+      />
     </template>
     <template #actions>
       <AtlasActionToolbar>
@@ -196,19 +198,22 @@
               />
             </template>
           </AtlasTooltip>
-          <input
+          <AtlasFileInput
             ref="importFileInput"
-            type="file"
+            hidden
             accept="application/json,.json"
             :aria-label="t('views.characterizationBuilder.importInputAria').value"
-            style="display: none"
             data-testid="char-builder-import-input"
             @change="handleImportFileChange"
-          >
+          />
+          <UnsavedChangesIndicator
+            v-if="store.isDirty && !isPreviewing"
+            data-testid="cc-builder-unsaved-indicator"
+          />
           <DisabledReasonTooltip :reason="saveDisabledReason">
             <AtlasButton
               variant="primary"
-              :disabled="!canSave"
+              :disabled="!canSave || (!isPreviewing && !store.isDirty)"
               :loading="saving"
               data-testid="char-builder-save"
               @click="handleSave"
@@ -423,6 +428,7 @@ import { computed, onMounted, provide, reactive, ref, toRef, watch } from 'vue'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 
 import { useI18n } from '@/composables/useI18n'
+import { useBeforeUnloadWarning } from '@/composables/useUnsavedChangesGuard'
 import { useCharacterizationStore } from '@/stores/characterization'
 import { useConceptSetsStore } from '@/stores/concept-sets'
 import { usePermissions } from '@/composables/usePermissions'
@@ -443,12 +449,14 @@ import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
 import VersionsTabContent from '@/components/versions/VersionsTabContent.vue'
 import type { VersionsConfig } from '@/components/versions/types'
 import { entityAuthor } from '@/utils/user-display'
-import { AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
+import { AtlasFileInput, AtlasInlineField, AtlasButton, AtlasBadge, AtlasDialog, AtlasIcon, AtlasIconButton, AtlasList, AtlasListItem, AtlasMenu, AtlasSnackbar, AtlasTooltip } from '@/components/ui'
 import type { AtlasSnackbarSeverity } from '@/components/ui'
 import ExplorePrevalenceDialog from '@/components/characterization-results/ExplorePrevalenceDialog.vue'
 import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import { isNameTooLong } from '@/utils/asset-name'
 import type { FeatureAnalysisCreateKind } from '@/utils/feature-analysis-create-kind'
 import { designFlags, toLinkedFeatureAnalysis } from '@/utils/linked-feature-analysis'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
@@ -501,7 +509,7 @@ const showValidationDialog = ref<boolean>(false)
 const showUnsavedDialog = ref<boolean>(false)
 const importing = ref<boolean>(false)
 const exporting = ref<boolean>(false)
-const importFileInput = ref<HTMLInputElement | null>(null)
+const importFileInput = ref<InstanceType<typeof AtlasFileInput> | null>(null)
 
 // Unsaved-changes navigation guard state (mirrors CohortBuilder.vue) - see
 // the onBeforeRouteLeave comment near the bottom of this file for why a
@@ -604,6 +612,7 @@ const hasSavePermission = computed<boolean>(() =>
 const canSave = computed<boolean>(() => {
   if (saving.value || loading.value) return false
   if (draft.value.name.trim().length === 0) return false
+  if (isNameTooLong(draft.value.name)) return false
   return hasSavePermission.value
 })
 
@@ -612,6 +621,7 @@ const saveDisabledReason = computed<string>(() =>
     entity: tv('const.entityName.characterization'),
     isNew: !isEditing.value,
     hasName: draft.value.name.trim().length > 0,
+    nameTooLong: isNameTooLong(draft.value.name),
     hasPermission: hasSavePermission.value,
     isSaving: saving.value || loading.value,
     translate: tv,
@@ -724,6 +734,7 @@ function handleConceptSetApplied(set: { id?: number | string; name: string; item
   else next.push(updatedSet)
 
   draft.value.strataConceptSets = next
+  store.markDirty()
   conceptSetsStore.closeEditor()
   showConceptSetsDialog.value = true
 }
@@ -796,6 +807,11 @@ function deleteConceptSet(conceptSet: ConceptSetReference) {
 async function handleSave(): Promise<number | null> {
   if (draft.value.name.trim().length === 0) {
     showSnackbar(t('components.nameValidation.empty').value, 'error')
+    return null
+  }
+
+  if (isNameTooLong(draft.value.name)) {
+    showSnackbar(t('commonErrors.lengthValidation').value, 'error')
     return null
   }
 
@@ -1121,6 +1137,8 @@ function panelOwnsLeavePrompt(): boolean {
   return featureAnalysisPanelOpen.value && (featureAnalysisPanel.value?.isDirty() ?? false)
 }
 
+useBeforeUnloadWarning(() => store.isDirty)
+
 onBeforeRouteLeave((to, _from, next) => {
   if (!store.isDirty || navigationConfirmed || panelOwnsLeavePrompt()) {
     navigationConfirmed = false
@@ -1189,54 +1207,4 @@ function cancelLeaveUnsaved() {
   color: rgb(var(--v-theme-primary));
 }
 
-.char-builder__title-input {
-  width: 100%;
-  font-size: 26px;
-  font-weight: 300;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  color: rgb(var(--v-theme-primary));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.char-builder__title-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-  font-weight: 300;
-}
-.char-builder__title-input:hover {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.16);
-}
-.char-builder__title-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
-
-.char-builder__subtitle-input {
-  width: 100%;
-  font-size: 13px;
-  line-height: 1.5;
-  color: rgb(var(--v-theme-on-surface-variant));
-  background: transparent;
-  border: none;
-  border-bottom: 1px dashed transparent;
-  padding: 0 0 2px;
-  margin: 0;
-  font-family: inherit;
-}
-.char-builder__subtitle-input::placeholder {
-  color: rgba(var(--v-theme-on-surface), 0.32);
-}
-.char-builder__subtitle-input:hover {
-  border-bottom-color: rgba(var(--v-theme-on-surface), 0.12);
-}
-.char-builder__subtitle-input:focus-visible {
-  outline: 2px solid rgb(var(--v-theme-primary));
-  outline-offset: 2px;
-  border-bottom-color: rgb(var(--v-theme-orange));
-}
 </style>

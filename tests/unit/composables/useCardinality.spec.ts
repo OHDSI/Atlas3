@@ -202,4 +202,18 @@ describe('useCardinality', () => {
       expect(wrongCount).toBe(1) // This is the bug we avoid with ??
     })
   })
+
+  it('offers all comparison operators and counting methods with distinct labels', () => {
+    const { getCardinalityTypeOptions, getCountingMethodOptions, formatCountingMethod } = useCardinality()
+    expect(getCardinalityTypeOptions()).toEqual([
+      { value: 'AT_LEAST', label: 'At least' },
+      { value: 'EXACTLY', label: 'Exactly' },
+      { value: 'AT_MOST', label: 'At most' },
+    ])
+    const options = getCountingMethodOptions()
+    expect(options.map(o => o.label)).toEqual(['All', 'Distinct concept', 'Distinct date', 'Distinct visit'])
+    expect(options.map(o => formatCountingMethod(o.value))).toEqual([
+      'all occurrences', 'distinct concepts', 'distinct start dates', 'distinct visits',
+    ])
+  })
 })

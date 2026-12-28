@@ -1,6 +1,6 @@
 <template>
   <div class="concept-add-options">
-    <div class="concept-add-options__flags">
+    <div class="concept-add-options__flags atlas-form-flags">
       <span class="concept-add-options__caption">{{ t('cs.conceptAddBox.addWith') }}</span>
       <AtlasTooltip
         v-for="flag in FLAGS"
@@ -11,7 +11,8 @@
       >
         <template #activator="{ props: tooltipProps }">
           <span v-bind="tooltipProps">
-            <v-checkbox-btn
+            <AtlasCheckbox
+              standalone
               :model-value="modelValue[flag.key]"
               :label="flag.label"
               :aria-description="flag.help"
@@ -24,35 +25,37 @@
         </template>
       </AtlasTooltip>
     </div>
-    <AtlasButton
-      size="sm"
-      icon="mdi-plus"
-      :disabled="selectedCount === 0 || disabled"
-      data-testid="add-selected"
-      @click="emit('add')"
-    >
-      {{ t('cs.conceptAddBox.addToConceptSet') }}
-      <span
-        v-if="selectedCount > 0"
-        class="ml-1"
-      >({{ selectedCount }})</span>
-    </AtlasButton>
+    <slot name="action">
+      <AtlasButton
+        size="sm"
+        icon="mdi-plus"
+        :disabled="selectedCount === 0 || disabled"
+        data-testid="add-selected"
+        @click="emit('add')"
+      >
+        {{ t('cs.conceptAddBox.addToConceptSet') }}
+        <span
+          v-if="selectedCount > 0"
+          class="ml-1"
+        >({{ selectedCount }})</span>
+      </AtlasButton>
+    </slot>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AtlasButton, AtlasTooltip } from '@/components/ui'
+import { AtlasCheckbox, AtlasButton, AtlasTooltip } from '@/components/ui'
 import { useI18n } from '@/composables/useI18n'
 import type { ConceptAddFlags } from '@/models/concept-set.types'
 
 interface Props {
   modelValue: Required<ConceptAddFlags>
-  selectedCount: number
+  selectedCount?: number
   disabled?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), { disabled: false })
+const props = withDefaults(defineProps<Props>(), { selectedCount: 0, disabled: false })
 
 const emit = defineEmits<{
   'update:modelValue': [flags: Required<ConceptAddFlags>]
@@ -108,14 +111,6 @@ function onToggle(key: keyof ConceptAddFlags, value: boolean | null) {
 
 /* Without this the controls shrink to equal widths and "Descendants" wraps to
    a second line, leaving the three flags on different baselines. */
-.concept-add-options__flags :deep(.v-selection-control) {
-  flex: 0 0 auto;
-}
-
-.concept-add-options__flags :deep(.v-label) {
-  white-space: nowrap;
-  opacity: 1;
-}
 
 .concept-add-options__caption {
   font-size: 0.75rem;

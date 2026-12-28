@@ -3,7 +3,7 @@
  *
  * For each phenotype from the OHDSI PhenotypeLibrary repo:
  * 1. Import the cohort JSON via the UI Import dialog
- * 2. Save immediately (no changes) → capture BASELINE expression
+ * 2. Rename and save (expression unchanged) → capture BASELINE expression
  * 3. Compare IMPORTED vs BASELINE — fidelity check: did import+save
  *    preserve every field of the original phenotype definition?
  * 4. Add one inclusion rule, save
@@ -192,28 +192,11 @@ test.describe('PhenotypeLibrary Integration Tests', () => {
         'Phenotype integration tests run on Chromium only',
       )
 
-      // A handful of designs are enormous next to the rest: the four largest are
-      // ~3.7MB of JSON against a median of 2.3KB across all 1104 fixtures. Filling
-      // the textarea, importing and diffing that much JSON takes over a minute at
-      // the four workers per shard this suite runs with, so they sat on the 60s
-      // limit and tipped over it whenever the runner was loaded, failing CI on
-      // unrelated changes. slow() triples the budget for just these, rather than
-      // loosening the limit for the 1100 designs that finish in about five seconds.
-      // A handful of designs are enormous next to the rest: the four largest are
-      // ~3.7MB of JSON against a median of 2.3KB across all 1104 fixtures. The
-      // builder takes tens of seconds to render and settle one of those, which
-      // overruns both the per-test budget and the per-action waits below. Give
-      // them room rather than loosening the limits for the 1100 designs that
-      // finish in about five seconds and should still fail fast.
+      // The four largest designs share a shard and can take tens of seconds
+      // to render. Keep the shorter waits for ordinary designs.
       const isLargeDesign = phenotype.json.length > LARGE_DESIGN_BYTES
       const settleTimeout = isLargeDesign ? 60000 : 15000
       if (isLargeDesign) {
-        // All four land in the same shard and run concurrently at the four
-        // workers this suite uses, so they compete for the same two cores with
-        // roughly 15MB of DOM between them. Importing, saving, diffing, adding
-        // a rule and saving again takes minutes in that state. slow() triples
-        // the budget to 180s, which is still not enough; this is the observed
-        // worst case with headroom, and it applies to four tests out of 1104.
         test.setTimeout(300000)
       }
 
@@ -236,6 +219,10 @@ test.describe('PhenotypeLibrary Integration Tests', () => {
 
       // ── Step 2: Fill import form and submit ───────────────────────────
       await page.locator('[data-testid="import-name-field"] input').fill(phenotype.name)
+      // Chromium 161 can spend minutes laying out 150k+ lines in a textarea.
+      // Literal tabs and line breaks are formatting in valid JSON. Preserve
+      // escaped characters and use the original fixture for the fidelity check.
+      const inputJson = isLargeDesign ? phenotype.json.replace(/[\r\n\t]/g, '') : phenotype.json
       // Vuetify's v-textarea flakes through Playwright's fill() actionability
       // re-checks for very large JSON payloads — set the value directly via
       // the DOM and dispatch input so v-model picks it up.
@@ -247,7 +234,7 @@ test.describe('PhenotypeLibrary Integration Tests', () => {
         setter?.call(el, value)
         el.dispatchEvent(new Event('input', { bubbles: true }))
         el.dispatchEvent(new Event('change', { bubbles: true }))
-      }, phenotype.json)
+      }, inputJson)
 
       await page.locator('[data-testid="import-confirm-btn"]').click()
 
@@ -270,11 +257,16 @@ test.describe('PhenotypeLibrary Integration Tests', () => {
         await waitForStableElement(saveBtn, settleTimeout)
       }
       await expect(saveBtn).toBeVisible({ timeout: settleTimeout })
-      // Every library definition has an entry event, so a disabled Save is a
-      // failure; checking once and skipping hid slow enables under load.
+      // Save is enabled only for changes, so rename the cohort to save the
+      // imported expression untouched. Every library definition has an entry
+      // event, so a disabled Save after the rename is a failure.
+      await page.locator('.cohort-builder-view__title-input').fill(
+        `${phenotype.name} (saved)`,
+        isLargeDesign ? { timeout: settleTimeout } : {},
+      )
       await expect(saveBtn).toBeEnabled({ timeout: settleTimeout })
 
-      // ── Step 4: Save immediately → capture BASELINE ──────────────────
+      // ── Step 4: Save the renamed cohort → capture BASELINE ───────────
       const baselineExpression = await captureNextSaveExpression(page, async () => {
         await page.locator('[data-testid="save-cohort-btn"]').click()
       })

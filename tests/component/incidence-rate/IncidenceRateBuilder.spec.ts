@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
@@ -90,7 +91,7 @@ describe('IncidenceRateBuilder', () => {
   beforeEach(() => pristinePinia())
   beforeEach(() => {
     vi.clearAllMocks()
-    builderMocks.feedback.value = null
+    builderMocks.feedback = ref(null)
   })
 
   function loadIR(id = 42, name = 'Foo', description = 'Bar') {
@@ -104,6 +105,92 @@ describe('IncidenceRateBuilder', () => {
     }
     return store
   }
+
+  it('writes inline metadata edits back to the design', async () => {
+    const store = loadIR()
+    const w = mount(IncidenceRateBuilder, { global: { plugins: [vuetify, router], stubs } })
+    await flushPromises()
+    const title = w.get('[data-testid="ir-builder-name"]')
+    const description = w.get('[data-testid="ir-builder-description"]')
+    await title.setValue('Updated design')
+    await description.setValue('A longer note')
+    expect(store.currentIR).toMatchObject({ name: 'Updated design', description: 'A longer note' })
+  })
+
+  it('keeps version history in sync with both dismissal actions', async () => {
+    loadIR()
+    const w = mount(IncidenceRateBuilder, { global: { plugins: [vuetify, router], stubs } })
+    await flushPromises()
+    const versions = w.findAllComponents({ name: 'AtlasDialog' })
+      .find(dialog => dialog.props('title') === tr('ir.tabs.versions'))!
+    const button = w.get('[data-testid="ir-builder-versions-icon"]')
+    await button.trigger('click')
+    expect(versions.props('modelValue')).toBe(true)
+    versions.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(versions.props('modelValue')).toBe(false)
+    await button.trigger('click')
+    versions.vm.$emit('close')
+    await flushPromises()
+    expect(versions.props('modelValue')).toBe(false)
+  })
+
+  it('requests a return to the current version and clears dismissed feedback', async () => {
+    const store = loadIR()
+    store.previewVersion = { version: 3 } as never
+    const clearPreview = vi.spyOn(store, 'clearPreviewVersion').mockResolvedValue(undefined)
+    builderMocks.feedback.value = { message: 'Saved', color: 'success' }
+    const w = mount(IncidenceRateBuilder, { global: { plugins: [vuetify, router], stubs } })
+    await flushPromises()
+    await w.get('[data-testid="ir-builder-back-to-current"]').trigger('click')
+    expect(clearPreview).toHaveBeenCalledOnce()
+    const snackbar = w.getComponent({ name: 'AtlasSnackbar' })
+    snackbar.vm.$emit('update:modelValue', true)
+    expect(builderMocks.feedback.value?.message).toBe('Saved')
+    snackbar.vm.$emit('update:modelValue', false)
+    expect(builderMocks.feedback.value).toBeNull()
+  })
+
+  it('closes the concept set list without changing the design', async () => {
+    const store = loadIR()
+    store.markClean()
+    const w = mount(IncidenceRateBuilder, { global: { plugins: [vuetify, router], stubs } })
+    await flushPromises()
+    await w.get('[data-testid="ir-builder-conceptsets-icon"]').trigger('click')
+    const list = w.getComponent({ name: 'ConceptSetsListDialog' })
+    expect(list.props('modelValue')).toBe(true)
+    list.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(list.props('modelValue')).toBe(false)
+    expect(store.isDirty).toBe(false)
+  })
+
+  it('keeps the draft on the editor route after dismissing the unsaved changes prompt', async () => {
+    const store = loadIR()
+    const routes = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/edit', component: IncidenceRateBuilder },
+        { path: '/list', component: { template: '<div />' } },
+      ],
+    })
+    await routes.push('/edit')
+    const w = mount({ template: '<router-view />' }, { global: { plugins: [vuetify, routes], stubs } })
+    await flushPromises()
+    await w.get('[data-testid="ir-builder-name"]').setValue('Draft')
+    await routes.push('/list')
+    await flushPromises()
+    const prompt = w.findAllComponents({ name: 'AtlasDialog' })
+      .find(dialog => dialog.props('title') === tr('common.unsavedChanges'))!
+    expect(prompt.props('modelValue')).toBe(true)
+    prompt.vm.$emit('update:modelValue', false)
+    prompt.vm.$emit('close')
+    await flushPromises()
+    expect(prompt.props('modelValue')).toBe(false)
+    expect(routes.currentRoute.value.path).toBe('/edit')
+    expect(store.currentIR?.name).toBe('Draft')
+    w.unmount()
+  })
 
   it('renders the workbench when an IR is loaded', async () => {
     loadIR()
@@ -251,7 +338,7 @@ describe('IncidenceRateBuilder', () => {
       {
         expression: {
           Type: 'ALL',
-          CriteriaList: [{ ConditionOccurrence: { CodesetId: 11 } }],
+          CriteriaList: [{ Criteria: { ConditionOccurrence: { CodesetId: 11 } } }],
           DemographicCriteriaList: [],
           Groups: [],
         },
@@ -259,7 +346,7 @@ describe('IncidenceRateBuilder', () => {
       {
         expression: {
           Type: 'ALL',
-          CriteriaList: [{ ConditionOccurrence: { CodesetId: 11 } }],
+          CriteriaList: [{ Criteria: { ConditionOccurrence: { CodesetId: 11 } } }],
           DemographicCriteriaList: [],
           Groups: [],
         },
@@ -314,7 +401,18 @@ describe('IncidenceRateBuilder', () => {
     setupState.$.setupState.handleDeleteConceptSet({ id: 'bad' as any, name: 'Ignored set', items: [] })
 
     store.markClean()
-    setupState.$.setupState.handleDeleteConceptSet({ id: 11, name: 'Used set', items: [] })
+    const used = { id: 11, name: 'Used set', items: [] }
+    w.getComponent({ name: 'ConceptSetsListDialog' }).vm.$emit('delete', used)
+    await flushPromises()
+    const prompt = w.findAllComponents({ name: 'AtlasDialog' })
+      .find(dialog => dialog.props('title') === tr('components.conceptSetDelete.title'))!
+    expect(prompt.props('modelValue')).toBe(true)
+    prompt.vm.$emit('update:modelValue', false)
+    prompt.vm.$emit('close')
+    await flushPromises()
+    expect(prompt.props('modelValue')).toBe(false)
+    expect(store.currentIR!.expression.ConceptSets.some(set => set.id === 11)).toBe(true)
+    setupState.$.setupState.handleDeleteConceptSet(used)
     await flushPromises()
     setupState.$.setupState.confirmDeleteConceptSet()
     expect(store.currentIR!.expression.ConceptSets.find(set => set.id === 11)).toBeUndefined()
@@ -345,6 +443,9 @@ describe('IncidenceRateBuilder', () => {
     const onApply = dialog.props('onApply') as (tags: Array<{ id: number; name: string }>) => Promise<boolean>
     await expect(onApply([{ id: 1, name: 'trial' }])).resolves.toBe(true)
     expect(syncSpy).toHaveBeenCalledWith([{ id: 1, name: 'trial' }])
+    dialog.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
   })
 
   it('opens the access dialog from the action bar', async () => {
@@ -358,7 +459,15 @@ describe('IncidenceRateBuilder', () => {
     await w.get('[data-testid="ir-builder-access-icon"]').trigger('click')
     await flushPromises()
 
-    expect(w.findComponent({ name: 'EntityAccessDialog' }).props('modelValue')).toBe(true)
+    const access = w.getComponent({ name: 'EntityAccessDialog' })
+    expect(access.props('modelValue')).toBe(true)
+    access.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(access.props('modelValue')).toBe(false)
+    await w.get('[data-testid="ir-builder-access-icon"]').trigger('click')
+    access.vm.$emit('close')
+    await flushPromises()
+    expect(access.props('modelValue')).toBe(false)
   })
 
   it('closes the embedded concept-set editor when it is dismissed', async () => {

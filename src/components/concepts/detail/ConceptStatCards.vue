@@ -11,6 +11,7 @@ import {
   resolveChosenSourceKeys,
   saveCountSourceKeys,
 } from '@/utils/concept-count-sources'
+import { personCountsEnabled } from '@/utils/person-counts'
 import type { ConceptRecordCount } from '@/models/concept-detail.types'
 
 const { t, tv } = useI18n()
@@ -91,6 +92,17 @@ function formatCount(n: number | undefined): string {
 function formatPercent(persons: number | undefined): string {
   if (persons == null || persons === 0) return '—'
   return persons.toLocaleString('en-US')
+}
+
+function statSummary(counts: ConceptRecordCount | undefined): string {
+  const descendants = formatCount(counts?.descendantRecordCount)
+  if (!personCountsEnabled()) {
+    return t('components.conceptDetail.statSummaryRecordsOnly', { descendants }).value
+  }
+  return t('components.conceptDetail.statSummary', {
+    persons: formatPercent(counts?.personCount),
+    descendants,
+  }).value
 }
 
 async function loadCounts(sourceKeys: string[]) {
@@ -216,12 +228,7 @@ watch(
             {{ formatCount(countsBySource.get(source.sourceKey)?.recordCount) }}
           </div>
           <div class="stat-sub">
-            {{
-              t('components.conceptDetail.statSummary', {
-                persons: formatPercent(countsBySource.get(source.sourceKey)?.personCount),
-                descendants: formatCount(countsBySource.get(source.sourceKey)?.descendantRecordCount),
-              }).value
-            }}
+            {{ statSummary(countsBySource.get(source.sourceKey)) }}
           </div>
         </AtlasCard>
       </div>

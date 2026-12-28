@@ -19,6 +19,17 @@ const baseProps = () => ({
 describe('CharacterizationCanvasToolbar', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  it('emits numeric thresholds and resets to zero when cleared', async () => {
+    const w = mount(CharacterizationCanvasToolbar, {
+      global: { plugins: [vuetify] }, props: baseProps(),
+    })
+    const input = w.get('[data-testid="char-toolbar-threshold"] input')
+    await input.setValue('3.5')
+    expect(w.emitted('update:threshold')?.at(-1)).toEqual([3.5])
+    await input.setValue('')
+    expect(w.emitted('update:threshold')?.at(-1)).toEqual([0])
+  })
+
   it('emits update:mode when toggle changes', async () => {
     const w = mount(CharacterizationCanvasToolbar, {
       global: { plugins: [vuetify] }, props: baseProps(),

@@ -111,6 +111,8 @@ export const useDataSourcesStore = defineStore('datasources', () => {
     if (selectedReportType.value && !isPluginReportType(selectedReportType.value)) {
       await fetchReport(selectedReportType.value)
     } else if (selectedReportType.value && isPluginReportType(selectedReportType.value)) {
+      activeReportKey = null
+      loading.value.report = false
       error.value.report = null
     }
   }
@@ -121,6 +123,8 @@ export const useDataSourcesStore = defineStore('datasources', () => {
     // Plugin surfaces fetch their own data inside the parcel; there is no
     // WebAPI report endpoint behind a plugin report type.
     if (isPluginReportType(reportType)) {
+      activeReportKey = null
+      loading.value.report = false
       error.value.report = null
       return
     }
@@ -130,48 +134,62 @@ export const useDataSourcesStore = defineStore('datasources', () => {
     }
   }
 
-  async function fetchReport(reportType: ReportType) {
-    if (!selectedSourceId.value) return
+  // Cache all completed reports, but only the visible one owns the spinner and error.
+  let activeReportKey: string | null = null
+  const reportRequests = new Map<string, Promise<void>>()
+
+  function fetchReport(reportType: ReportType): Promise<void> {
+    if (!selectedSourceId.value) return Promise.resolve()
 
     const source = selectedSource.value
-    if (!source) return
+    if (!source) return Promise.resolve()
 
     const cacheKey = `${selectedSourceId.value}-${reportType}`
 
+    activeReportKey = cacheKey
+    error.value.report = null
     // Return cached if available
     if (reportCache.value.has(cacheKey)) {
+      loading.value.report = false
       logger.debug('DataSourcesStore', 'Using cached report', cacheKey)
-      return
-    }
-
-    // Don't start a new fetch if already loading
-    if (loading.value.report) {
-      logger.debug('DataSourcesStore', 'Already loading a report, skipping', cacheKey)
-      return
+      return Promise.resolve()
     }
 
     loading.value.report = true
-    error.value.report = null
+    const pending = reportRequests.get(cacheKey)
+    if (pending) {
+      logger.debug('DataSourcesStore', 'Report already in flight, joining it', cacheKey)
+      return pending
+    }
 
+    const request = doFetchReport(reportType, source.sourceKey, cacheKey).finally(() => {
+      reportRequests.delete(cacheKey)
+      if (activeReportKey === cacheKey) loading.value.report = false
+    })
+    reportRequests.set(cacheKey, request)
+    return request
+  }
+
+  async function doFetchReport(reportType: ReportType, sourceKey: string, cacheKey: string) {
     try {
       if (reportType === 'dashboard') {
-        const data = await getDashboardReport(source.sourceKey)
+        const data = await getDashboardReport(sourceKey)
         cacheReport(cacheKey, { type: 'dashboard', data })
       } else if (reportType === 'datadensity') {
         const { getDataDensityReport } = await import('@/services/datasource.service')
-        const data = await getDataDensityReport(source.sourceKey)
+        const data = await getDataDensityReport(sourceKey)
         cacheReport(cacheKey, { type: 'datadensity', data })
       } else if (reportType === 'person') {
         const { getPersonReport } = await import('@/services/datasource.service')
-        const data = await getPersonReport(source.sourceKey)
+        const data = await getPersonReport(sourceKey)
         cacheReport(cacheKey, { type: 'person', data })
       } else if (reportType === 'observationPeriod') {
         const { getObservationPeriodReport } = await import('@/services/datasource.service')
-        const data = await getObservationPeriodReport(source.sourceKey)
+        const data = await getObservationPeriodReport(sourceKey)
         cacheReport(cacheKey, { type: 'observationPeriod', data })
       } else if (reportType === 'death') {
         const { getDeathReport } = await import('@/services/datasource.service')
-        const data = await getDeathReport(source.sourceKey)
+        const data = await getDeathReport(sourceKey)
         cacheReport(cacheKey, { type: 'death', data })
       } else if (
         reportType === 'visit' ||
@@ -183,7 +201,7 @@ export const useDataSourcesStore = defineStore('datasources', () => {
         reportType === 'measurement' ||
         reportType === 'observation'
       ) {
-        const data = await getClinicalDomainReport(source.sourceKey, reportType)
+        const data = await getClinicalDomainReport(sourceKey, reportType)
         cacheReport(cacheKey, { type: 'clinical', data: { prevalenceData: data } })
       } else {
         throw new Error(`Report type ${reportType} not yet implemented`)
@@ -195,17 +213,16 @@ export const useDataSourcesStore = defineStore('datasources', () => {
         return
       }
 
+      if (activeReportKey !== cacheKey) return
       error.value.report =
         err instanceof Error
           ? err.message
           : tv('dataSources.reportLoadFailed')
       logger.error('DataSourcesStore', 'Error fetching report', {
         reportType,
-        sourceKey: source.sourceKey,
+        sourceKey,
         error: err,
       })
-    } finally {
-      loading.value.report = false
     }
   }
 

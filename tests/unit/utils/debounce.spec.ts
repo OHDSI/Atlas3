@@ -206,7 +206,6 @@ describe('Debounce and Throttle Utilities', () => {
       const context = { value: 42 }
       const capturedContexts: unknown[] = []
       const func = vi.fn(function (this: { value: number }) {
-        // eslint-disable-next-line @typescript-eslint/no-this-alias
         capturedContexts.push(this)
         return this.value
       })

@@ -270,126 +270,56 @@ describe('SessionExpiryModal.vue', () => {
     });
   });
 
-  describe('Expired event emission', () => {
-    it('should emit expired event when countdown reaches zero', async () => {
-      vi.setSystemTime(new Date('2024-01-01T00:00:00Z'));
-      const expiresAt = new Date('2024-01-01T00:00:02Z'); // 2 seconds
-
+  describe('Countdown lifecycle', () => {
+    async function openWarning() {
       wrapper = mount(SessionExpiryModal, {
         props: {
-          modelValue: true,
-          expiresAt,
+          modelValue: false,
+          expiresAt: new Date(Date.now() + 2000),
           remainingSeconds: 2,
           isExtending: false,
           extensionError: null,
         },
         global: {
-          plugins: [vuetify]
-        }
+          plugins: [vuetify],
+          stubs: { AtlasDialog: { name: 'AtlasDialog', template: '<div><slot /></div>' } },
+        },
       });
+      await wrapper.setProps({ modelValue: true });
+    }
 
-      await wrapper.vm.$nextTick();
-
-          describe('Dismiss handling', () => {
-            it('should emit dismiss and update:model-value when closed', async () => {
-              const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-              wrapper = mount(SessionExpiryModal, {
-                props: {
-                  modelValue: true,
-                  expiresAt,
-                  remainingSeconds: 300,
-                  isExtending: false,
-                  extensionError: null,
-                },
-                global: {
-                  plugins: [vuetify]
-                }
-              });
-
-              await wrapper.findComponent({ name: 'AtlasDialog' }).vm.$emit('close', false);
-
-              expect(wrapper.emitted('dismiss')).toBeTruthy();
-              expect(wrapper.emitted('update:model-value')).toBeTruthy();
-            });
-          });
-
-          describe('Countdown lifecycle', () => {
-            it('should start and stop the countdown when visibility changes', async () => {
-              vi.setSystemTime(new Date('2024-01-01T00:00:00Z'));
-              const expiresAt = new Date('2024-01-01T00:01:00Z');
-
-              wrapper = mount(SessionExpiryModal, {
-                props: {
-                  modelValue: false,
-                  expiresAt,
-                  remainingSeconds: 60,
-                  isExtending: false,
-                  extensionError: null,
-                },
-                global: {
-                  plugins: [vuetify]
-                }
-              });
-
-              await wrapper.setProps({ modelValue: true });
-              await vi.advanceTimersByTimeAsync(1000);
-              expect(wrapper.vm.formattedTime).toBe('59s');
-
-              await wrapper.setProps({ modelValue: false });
-              wrapper.unmount();
-              expect(wrapper.exists()).toBe(false);
-            });
-          });
-
-      // Component should mount successfully
-      expect(wrapper.exists()).toBe(true);
+    it('counts down after opening and emits expiry exactly once', async () => {
+      await openWarning();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(wrapper.get('strong').text()).toBe('1s');
+      expect(wrapper.emitted('expired')).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(wrapper.get('strong').text()).toBe('0s');
+      expect(wrapper.emitted('expired')).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(wrapper.emitted('expired')).toHaveLength(1);
+      await wrapper.setProps({ modelValue: false });
     });
 
-    it('should stop countdown after expiration', async () => {
-      vi.setSystemTime(new Date('2024-01-01T00:00:00Z'));
-      const expiresAt = new Date('2024-01-01T00:00:01Z');
-
-      wrapper = mount(SessionExpiryModal, {
-        props: {
-          modelValue: true,
-          expiresAt,
-          remainingSeconds: 1,
-          isExtending: false,
-          extensionError: null,
-        },
-        global: {
-          plugins: [vuetify]
-        }
-      });
-
-      await wrapper.vm.$nextTick();
-
-      // Component should mount successfully
-      expect(wrapper.exists()).toBe(true);
+    it('stops a pending countdown when hidden', async () => {
+      await openWarning();
+      await wrapper.setProps({ modelValue: false });
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(wrapper.emitted('expired')).toBeUndefined();
+      expect(vi.getTimerCount()).toBe(0);
     });
 
-    it('should not emit expired multiple times', async () => {
-      vi.setSystemTime(new Date('2024-01-01T00:00:00Z'));
-      const expiresAt = new Date('2024-01-01T00:00:01Z');
+    it('cancels an active countdown on unmount', async () => {
+      await openWarning();
+      wrapper.unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    });
 
-      wrapper = mount(SessionExpiryModal, {
-        props: {
-          modelValue: true,
-          expiresAt,
-          remainingSeconds: 1,
-          isExtending: false,
-          extensionError: null,
-        },
-        global: {
-          plugins: [vuetify]
-        }
-      });
-
-      await wrapper.vm.$nextTick();
-
-      // Component should mount successfully
-      expect(wrapper.exists()).toBe(true);
+    it('requests dismissal when the dialog closes', async () => {
+      await openWarning();
+      wrapper.getComponent({ name: 'AtlasDialog' }).vm.$emit('close');
+      expect(wrapper.emitted('dismiss')).toHaveLength(1);
+      expect(wrapper.emitted('update:model-value')).toEqual([[false]]);
     });
   });
 
@@ -482,60 +412,9 @@ describe('SessionExpiryModal.vue', () => {
       const dialog = wrapper.findComponent({ name: 'VDialog' });
 
       // Simulate ESC key or X button
-      await dialog.vm.$emit('update:model-value', false);
+      await dialog.vm.$emit('update:modelValue', false);
 
       expect(wrapper.emitted('dismiss')).toBeTruthy();
-    });
-  });
-
-  describe('Lifecycle', () => {
-    it('should cleanup countdown interval on unmount', async () => {
-      const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-      wrapper = mount(SessionExpiryModal, {
-        props: {
-          modelValue: true,
-          expiresAt,
-          remainingSeconds: 300,
-          isExtending: false,
-          extensionError: null,
-        },
-        global: {
-          plugins: [vuetify]
-        }
-      });
-
-      // Start countdown
-      await vi.advanceTimersByTimeAsync(1000);
-
-      // Unmount
-      wrapper.unmount();
-
-      // Verify no timers remain
-      expect(vi.getTimerCount()).toBe(0);
-    });
-
-    it('should stop countdown when modal is hidden', async () => {
-      const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-      wrapper = mount(SessionExpiryModal, {
-        props: {
-          modelValue: true,
-          expiresAt,
-          remainingSeconds: 300,
-          isExtending: false,
-          extensionError: null,
-        },
-        global: {
-          plugins: [vuetify]
-        }
-      });
-
-      // Hide modal
-      await wrapper.setProps({ modelValue: false });
-
-      // Component should update successfully
-      expect(wrapper.exists()).toBe(true);
     });
   });
 });

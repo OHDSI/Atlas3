@@ -43,7 +43,8 @@
               @click="toggleColumn(header.key)"
             >
               <template #prepend>
-                <v-checkbox-btn
+                <AtlasCheckbox
+                  standalone
                   :model-value="!hiddenColumns.has(header.key)"
                   hide-details
                 />
@@ -110,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { AtlasAlert, AtlasButton, AtlasDataTable, AtlasList, AtlasListItem, AtlasMenu, AtlasSkeleton, AtlasSpacer, AtlasTextField } from '@/components/ui'
+import { AtlasCheckbox, AtlasAlert, AtlasButton, AtlasDataTable, AtlasList, AtlasListItem, AtlasMenu, AtlasSkeleton, AtlasSpacer, AtlasTextField } from '@/components/ui'
 import { ref, computed, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import type { TableHeader, TableRow } from '@/models/report.types'

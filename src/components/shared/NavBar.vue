@@ -115,6 +115,22 @@
           {{ t('navigation.feedback').value }}
         </AtlasButton>
 
+        <AtlasButton
+          v-if="showIssueButton"
+          tone="warning"
+          variant="secondary"
+          size="sm"
+          rounded
+          icon="mdi-bug-outline"
+          :href="issueUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="mr-4"
+          data-testid="nav-report-issue"
+        >
+          {{ t('navigation.reportIssue').value }}
+        </AtlasButton>
+
         <!-- Language Selector -->
         <LanguageSelector v-if="showLanguageSelector" />
 
@@ -163,9 +179,9 @@
           </template>
         </AtlasTooltip>
 
-        <!-- Configuration Panel Icon: hidden when user has no admin perms -->
+        <!-- Configuration panel -->
         <AtlasTooltip
-          v-if="showConfigButton && hasAnyAdminAccess"
+          v-if="showConfigButton && canOpenConfigPanel"
           :text="t('config.accessibility.openPanel').value"
           location="bottom"
         >
@@ -295,6 +311,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { useI18n } from '@/composables/useI18n'
+import { useSourceAccessFor } from '@/composables/useEntityAccess'
 import { usePermissions } from '@/composables/usePermissions'
 import { useUIStore } from '@/stores/ui'
 import { usePluginMounts } from '@/composables/usePluginMounts'
@@ -328,19 +345,17 @@ const router = useRouter()
 const auth = useAuth()
 const { t } = useI18n()
 const { hasPermission, hasAnyPermission } = usePermissions()
+const { canReadAny: canReadAnySource } = useSourceAccessFor()
 const uiStore = useUIStore()
 
 const { items: adminTabMounts } = usePluginMounts('admin-tabs')
 const { items: accountMenuItems } = usePluginMounts('account-menu')
 
-// Hide the cog icon entirely for users without any admin permission. Mirrors
-// the per-tab gating in ConfigPanel — if every section would be hidden, the
-// entry point shouldn't be visible at all. Jobs now has its own nav entry
-// Plugin-contributed admin tabs also keep the cog visible, even with no core
-// admin permission.
-const hasAnyAdminAccess = computed(
+// Source readers can choose session defaults in Data Sources without admin permissions.
+const canOpenConfigPanel = computed(
   () =>
-    hasAnyPermission(['admin:cache', 'admin:source', 'admin:tags', 'admin:security']) ||
+    hasAnyPermission(['admin:cache', 'admin:source', 'admin:tags', 'admin:security', 'admin:apikeys']) ||
+    canReadAnySource() ||
     adminTabMounts.value.length > 0
 )
 
@@ -356,6 +371,8 @@ const showConfigButton = ref(true)
 const showUserMenu = ref(true)
 const showThemeToggle = ref(true)
 const feedbackUrl = ref('https://forms.office.com/r/2JzrYy1yDP')
+const showIssueButton = ref(true)
+const issueUrl = ref('https://github.com/OHDSI/Atlas3/issues')
 const logoNavigateTo = ref('/')
 
 const signInLabel = t('components.userBar.signin')
@@ -525,6 +542,8 @@ onMounted(() => {
   showUserMenu.value = pluginConfigService.showUserMenu()
   showThemeToggle.value = pluginConfigService.showThemeToggle()
   feedbackUrl.value = pluginConfigService.getFeedbackUrl()
+  showIssueButton.value = pluginConfigService.showIssueButton()
+  issueUrl.value = pluginConfigService.getIssueUrl()
   logoNavigateTo.value = pluginConfigService.getLogoNavigateTo()
 
   pluginConfigService.onChange(() => {
@@ -535,6 +554,8 @@ onMounted(() => {
     showUserMenu.value = pluginConfigService.showUserMenu()
     showThemeToggle.value = pluginConfigService.showThemeToggle()
     feedbackUrl.value = pluginConfigService.getFeedbackUrl()
+    showIssueButton.value = pluginConfigService.showIssueButton()
+    issueUrl.value = pluginConfigService.getIssueUrl()
     logoNavigateTo.value = pluginConfigService.getLogoNavigateTo()
   })
 

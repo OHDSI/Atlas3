@@ -39,6 +39,7 @@ export async function searchConcepts(
     pageSize?: number
     domain?: string | string[]
     lexical?: boolean
+    signal?: AbortSignal
   }
 ): Promise<ApiResult<Concept[]>> {
   return unwrap(async () => {
@@ -65,7 +66,7 @@ export async function searchConcepts(
     if (options?.lexical) {
       body.IS_LEXICAL = true
     }
-    const data = await httpPostRead<unknown>(endpoint, body)
+    const data = await httpPostRead<unknown>(endpoint, body, { signal: options?.signal })
     const parsed = parseOrThrow(ConceptSearchResponseSchema, data, 'Invalid concept search response format')
 
     return parsed.map(mapConceptFromAPI)
@@ -242,8 +243,8 @@ export async function getStandardConceptMappings(
 export interface ConceptRecordCounts {
   recordCount: number
   descendantRecordCount: number
-  personCount: number
-  descendantPersonCount: number
+  personCount?: number
+  descendantPersonCount?: number
 }
 
 export async function fetchConceptRecordCounts(
@@ -262,12 +263,13 @@ export async function fetchConceptRecordCounts(
   for (const entry of data) {
     for (const [conceptIdStr, counts] of Object.entries(entry)) {
       const conceptId = parseInt(conceptIdStr, 10)
-      if (Array.isArray(counts) && counts.length === 4) {
+      // WebAPI returns only the two record counts when cache.achilles.usePersonCount is off.
+      if (Array.isArray(counts) && (counts.length === 2 || counts.length === 4)) {
         recordCountMap.set(conceptId, {
-          recordCount: counts[0] || 0,
-          descendantRecordCount: counts[1] || 0,
-          personCount: counts[2] || 0,
-          descendantPersonCount: counts[3] || 0,
+          recordCount: counts[0] ?? 0,
+          descendantRecordCount: counts[1] ?? 0,
+          personCount: counts[2] ?? undefined,
+          descendantPersonCount: counts[3] ?? undefined,
         })
       }
     }
