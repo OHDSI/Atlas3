@@ -1206,7 +1206,7 @@ describe('chart-config', () => {
       const options = dashboardObservationMonthLineOptions(data)
 
       expect((options.xAxis as ChartAxisOption).name).toBe('Month')
-      expect((options.yAxis as ChartAxisOption).name).toBe('Observation Count')
+      expect((options.yAxis as ChartAxisOption).name).toBe('Persons')
     })
 
     it('should disable symbols for cleaner lines', () => {
@@ -1261,7 +1261,7 @@ describe('chart-config', () => {
       // Formatter receives [{ value: [timestamp, number] }]
       const jan2020 = Date.UTC(2020, 0) // 2020-01
       const result = formatter([{ value: [jan2020, 500] }])
-      expect(result).toContain('Observations')
+      expect(result).toContain('Persons')
     })
   })
 
@@ -1994,7 +1994,7 @@ describe('boxPlotChartOptions', () => {
 
   it('has no title when not provided', () => {
     const options = boxPlotChartOptions(mockBoxData)
-    expect(options.title).toBeUndefined()
+    expect(options.title).toMatchObject({ text: '' })
   })
 
   it('includes tooltip configuration', () => {

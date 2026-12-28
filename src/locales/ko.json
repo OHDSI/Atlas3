@@ -939,7 +939,9 @@
       "ageYears": "나이(세)",
       "distinctConcepts": "고유 컨셉 수",
       "recordsOrMore": "기록 수(x개 이상)",
-      "percentOfPersons": "환자 비율(%)"
+      "percentOfPersons": "환자 비율(%)",
+      "date": "날짜",
+      "days": "일 수"
     }
   },
   "search": {

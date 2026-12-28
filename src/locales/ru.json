@@ -1327,7 +1327,6 @@
       "percentage": "Процент",
       "genderDistribution": "Распределение по полу",
       "years": "Годы",
-      "observations": "Наблюдения",
       "metric": "Показатель",
       "ageGroupGender": "Возрастная группа / пол",
       "year": "Год",
@@ -1615,7 +1614,6 @@
     "charts": {
       "percentOfPersons": "Процент пациентов",
       "month": "Месяц",
-      "observationCount": "Количество наблюдений",
       "total": "Всего",
       "records": "Записи",
       "unknown": "Неизвестно",
@@ -1624,7 +1622,9 @@
       "prevalencePer1000": "Распространённость на 1 000",
       "ageYears": "Возраст (лет)",
       "distinctConcepts": "Уникальные концепты",
-      "recordsOrMore": "Записи (x или более)"
+      "recordsOrMore": "Записи (x или более)",
+      "date": "Дата",
+      "days": "Дни"
     }
   },
   "search": {

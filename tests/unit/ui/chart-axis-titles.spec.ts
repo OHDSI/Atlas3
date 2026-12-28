@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
 import { init, setPlatformAPI, type EChartsOption } from 'echarts'
 import type { Component } from 'vue'
@@ -8,7 +8,9 @@ import {
   dashboardCumulativeLineOptions,
   dashboardObservationMonthLineOptions,
   defaultBarChartOptions,
+  defaultLineChartOptions,
   multiLineChartOptions,
+  setChartPalette,
 } from '@/ui/chart-config'
 import AtlasBarChart from '@/components/ui/charts/AtlasBarChart.vue'
 import AtlasBoxPlotChart from '@/components/ui/charts/AtlasBoxPlotChart.vue'
@@ -35,6 +37,16 @@ function drawnTexts(options: EChartsOption, width: number, height: number) {
   })
   chart.dispose()
   return texts
+}
+
+/** Draws each option set over the previous one, as vue-echarts does without `notMerge`. */
+function drawnSvg(...updates: EChartsOption[]) {
+  const chart = init(null, undefined, { renderer: 'svg', ssr: true, width: 600, height: 400 })
+  for (const options of updates) chart.setOption({ ...options, animation: false })
+  const svg = chart.renderToSVGString()
+  chart.dispose()
+  // Generated ids differ between charts.
+  return svg.replace(/zr\d+-[\w-]+/g, 'id')
 }
 
 function renderedTitles(component: Component, data: unknown) {
@@ -73,6 +85,19 @@ describe('axis titles', () => {
     }
   })
 
+  const percent = { ...line, yAxisFormat: 'percent' as const }
+  const counts = { ...line, series: [{ name: 's', data: [5] }] }
+  it.each([
+    ['bar', defaultBarChartOptions({ ...bar, ...labels }), defaultBarChartOptions(bar)],
+    ['line', defaultLineChartOptions({ ...line, ...labels }, 'Title'), defaultLineChartOptions(line)],
+    ['multi-line', multiLineChartOptions({ ...line, ...labels }), multiLineChartOptions(line)],
+    ['multi-line in percent', multiLineChartOptions(percent), multiLineChartOptions(counts)],
+    ['box plot', boxPlotChartOptions([box], 'Title', 'Days'), boxPlotChartOptions([box])],
+  ])('%s: looks the same after an update as when drawn fresh', (_name, titled, untitled) => {
+    expect(drawnSvg(titled, untitled)).toBe(drawnSvg(untitled))
+    expect(drawnSvg(untitled, titled)).toBe(drawnSvg(titled))
+  })
+
   it('falls back to a generic title for box plots', () => {
     expect(boxPlotChartOptions([box]).yAxis).toMatchObject({ name: 'Value' })
   })
@@ -87,5 +112,22 @@ describe('axis titles', () => {
   ])('%s shows the titles passed as props, but prefers those in the data', (_name, component, data) => {
     expect(renderedTitles(component, data)).toEqual(['Years', 'People'])
     expect(renderedTitles(component, { ...data, xAxisLabel: 'Days', yAxisLabel: 'Percent' })).toEqual(['Days', 'Percent'])
+  })
+})
+
+describe('line chart area tint', () => {
+  afterEach(() => setChartPalette({}))
+
+  it.each(['#369', '#369f', '#336699', '#336699ff'])('fades out a %s palette colour', hex => {
+    setChartPalette({ chartColors: [hex] })
+    for (const options of [defaultLineChartOptions(line), dashboardCumulativeLineOptions(line)]) {
+      const stops = drawnSvg(options).match(/<stop[^>]*>/g) ?? []
+      expect(stops).toHaveLength(2)
+      for (const stop of stops) expect(stop).toContain('stop-color="rgb(51,102,153)"')
+      const opacities = stops.map(stop => Number(/stop-opacity="([\d.]+)"/.exec(stop)?.[1]))
+      expect(opacities[0]).toBeGreaterThan(opacities[1]!)
+      expect(opacities[0]).toBeLessThan(1)
+      expect(opacities[1]).toBeGreaterThan(0)
+    }
   })
 })

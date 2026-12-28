@@ -128,7 +128,7 @@
             <v-card-text>
               <BoxPlotChart
                 :data="data.lengthOfEra"
-                :y-axis-label="t('dataSources.observationPeriodReport.days').value"
+                :y-axis-label="t('dataSources.charts.days').value"
                 :height="400"
                 data-testid="drilldown-lengthOfEra"
               />
@@ -338,7 +338,7 @@ function formatTimeSeriesData(timeSeriesData: TimeSeriesData[]): UILineChartData
         data: timeSeriesData.map(d => d.value),
       },
     ],
-    xAxisLabel: tv('dataSources.observationPeriodReport.date'),
+    xAxisLabel: tv('dataSources.charts.date'),
     yAxisLabel: tv('dataSources.drilldown.chartFormat.prevalencePer1000People'),
   }
 }

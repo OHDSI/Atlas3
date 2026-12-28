@@ -6,6 +6,7 @@
 
 import { shallowRef } from 'vue'
 import type { EChartsOption } from 'echarts'
+import { color } from 'echarts/core'
 import type { BarChartData, PieChartData, LineChartData, TreemapNode } from '@/models/report.types'
 import { tokens } from './tokens'
 import { escapeHtml } from '@/utils/html'
@@ -29,14 +30,12 @@ const CHART_LABEL_DEFAULTS = {
   'components.charts.distribution': 'Distribution',
   'components.charts.genderDistribution': 'Gender Distribution',
   'components.charts.metric': 'Metric',
-  'components.charts.observations': 'Observations',
   'components.charts.percentage': 'Percentage',
   'components.charts.prevalencePer1000': 'Prevalence per 1000 Persons',
   'components.charts.value': 'Value',
   'components.charts.year': 'Year',
   'components.charts.years': 'Years',
   'dataSources.charts.month': 'Month',
-  'dataSources.charts.observationCount': 'Observation Count',
   'dataSources.charts.percentOfPersons': 'Percent of Persons',
   'dataSources.charts.persons': 'Persons',
 } as const
@@ -65,16 +64,23 @@ export function parseYyyymm(code: number | string): number {
   return Date.UTC(year, month - 1, 1)
 }
 
-/** `nameGap` is a minimum: ECharts moves the title further out past wide tick labels. */
+/**
+ * `nameGap` is a minimum: ECharts moves the title further out past wide tick labels.
+ * The empty name clears a previous title, which ECharts would otherwise keep on updates.
+ */
 function axisTitle(axis: 'x' | 'y', name: string | undefined) {
-  if (!name) return {}
   return {
-    name,
+    name: name ?? '',
     nameLocation: 'middle' as const,
     nameRotate: axis === 'y' ? 90 : undefined,
     nameGap: 24,
     nameTextStyle: { color: CHART_SUBTLE_TEXT, fontSize: 12 },
   }
+}
+
+/** Like the axis titles, an empty text clears the title of the previous data. */
+function chartTitle(text: string | undefined, fontWeight: 'normal' | 'bold') {
+  return { text: text ?? '', left: 'center', textStyle: { fontSize: 16, fontWeight } }
 }
 
 /** Fits tick labels and axis titles in the grid rect; `containLabel` ignores titles, clipping them. */
@@ -481,17 +487,7 @@ export function defaultLineChartOptions(data: LineChartData, title?: string): EC
   trackChartTheme()
   return {
     ...chartRootTextStyle(),
-    title: title
-      ? {
-          text: title,
-          left: 'center',
-          top: '5%',
-          textStyle: {
-            fontSize: 16,
-            fontWeight: 'normal',
-          },
-        }
-      : undefined,
+    title: { ...chartTitle(title, 'normal'), top: '5%' },
     tooltip: {
       trigger: 'axis',
       formatter: (params: unknown) => {
@@ -535,8 +531,8 @@ export function defaultLineChartOptions(data: LineChartData, title?: string): EC
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: CHART_COLORS[0] + '80' },
-              { offset: 1, color: CHART_COLORS[0] + '10' },
+              { offset: 0, color: color.modifyAlpha(CHART_COLORS[0]!, 0.5) },
+              { offset: 1, color: color.modifyAlpha(CHART_COLORS[0]!, 0.06) },
             ],
           },
         },
@@ -918,7 +914,7 @@ export function dashboardGenderPieOptions(data: DatasourcePieChartData[]): EChar
         const p = params as { name: string; value: number; percent: number }
         const value = formatSINumber(p.value)
         const percent = p.percent.toFixed(1)
-        return `<strong>${escapeHtml(String(p.name ?? ''))}</strong><br/>${chartLabel('columns.count')}: ${value}<br/>${chartLabel('components.charts.percentage')}: ${percent}%`
+        return `<strong>${escapeHtml(String(p.name ?? ''))}</strong><br/>${chartLabel('dataSources.charts.persons')}: ${value}<br/>${chartLabel('components.charts.percentage')}: ${percent}%`
       },
     },
     legend: {
@@ -1011,7 +1007,7 @@ export function dashboardAgeBarOptions(data: DatasourceHistogramChartData): ECha
         const [xStart, xEnd, yValue] = point
         const value = formatSINumber(yValue)
         const label = intervalSize === 1 ? fmtBin(xStart) : `${fmtBin(xStart)} - ${fmtBin(xEnd)}`
-        return `<strong>${escapeHtml(String(axisLabel))}: ${escapeHtml(label)}</strong><br/>${escapeHtml(data.seriesName || data.unit || chartLabel('columns.count'))}: ${value}`
+        return `<strong>${escapeHtml(String(axisLabel))}: ${escapeHtml(label)}</strong><br/>${escapeHtml(data.seriesName || data.unit || chartLabel('dataSources.charts.persons'))}: ${value}`
       },
     },
     grid: {
@@ -1041,7 +1037,7 @@ export function dashboardAgeBarOptions(data: DatasourceHistogramChartData): ECha
     },
     series: [
       {
-        name: data.seriesName || data.unit || chartLabel('columns.count'),
+        name: data.seriesName || data.unit || chartLabel('dataSources.charts.persons'),
         type: 'custom',
         encode: {
           x: [ENCODE_X_START, ENCODE_X_END],
@@ -1099,7 +1095,7 @@ export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): E
       formatter: (params: unknown) => {
         const arr = Array.isArray(params) ? params : [params]
         const p = arr[0] as { value: [number, number] }
-        return `<strong>${escapeHtml(data.xAxisLabel || chartLabel('components.charts.years'))}: ${escapeHtml(String(p.value[0]))}</strong><br/>${escapeHtml(data.yAxisLabel || chartLabel('components.charts.percentage'))}: ${(p.value[1] * 100).toFixed(1)}%`
+        return `<strong>${escapeHtml(data.xAxisLabel || chartLabel('components.charts.years'))}: ${escapeHtml(String(p.value[0]))}</strong><br/>${escapeHtml(data.yAxisLabel || chartLabel('dataSources.charts.percentOfPersons'))}: ${(p.value[1] * 100).toFixed(1)}%`
       },
     },
     grid: {
@@ -1144,8 +1140,8 @@ export function dashboardCumulativeLineOptions(data: DatasourceLineChartData): E
           x2: 0,
           y2: 1,
           colorStops: [
-            { offset: 0, color: CHART_COLORS[index % CHART_COLORS.length] + '50' },
-            { offset: 1, color: CHART_COLORS[index % CHART_COLORS.length] + '10' },
+            { offset: 0, color: color.modifyAlpha(CHART_COLORS[index % CHART_COLORS.length]!, 0.31) },
+            { offset: 1, color: color.modifyAlpha(CHART_COLORS[index % CHART_COLORS.length]!, 0.06) },
           ],
         },
       },
@@ -1174,7 +1170,7 @@ export function dashboardObservationMonthLineOptions(data: DatasourceLineChartDa
         const p = arr[0] as { value: [number, number] }
         const d = new Date(p.value[0])
         const label = `${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
-        return `<strong>${label}</strong><br/>${escapeHtml(data.yAxisLabel || chartLabel('components.charts.observations'))}: ${formatSINumber(p.value[1])}`
+        return `<strong>${label}</strong><br/>${escapeHtml(data.yAxisLabel || chartLabel('dataSources.charts.persons'))}: ${formatSINumber(p.value[1])}`
       },
     },
     grid: {
@@ -1191,7 +1187,7 @@ export function dashboardObservationMonthLineOptions(data: DatasourceLineChartDa
     },
     yAxis: {
       type: 'value',
-      ...axisTitle('y', data.yAxisLabel || chartLabel('dataSources.charts.observationCount')),
+      ...axisTitle('y', data.yAxisLabel || chartLabel('dataSources.charts.persons')),
       axisLabel: {
         formatter: (value: number) => formatSINumber(value),
       },
@@ -1283,7 +1279,9 @@ export function multiLineChartOptions(data: UILineChartData | DatasourceMultiLin
     yAxis: {
       type: 'value',
       ...axisTitle('y', data.yAxisLabel),
-      ...(isPercent ? { min: 0, max: 1 } : {}),
+      // Always present, so that count data clears the range of percent data.
+      min: isPercent ? 0 : undefined,
+      max: isPercent ? 1 : undefined,
       axisLabel: {
         formatter: (value: number) =>
           isPercent ? `${Math.round(value * 100)}%` : formatSINumber(value),
@@ -1701,16 +1699,7 @@ export function boxPlotChartOptions(
 
   return {
     ...chartRootTextStyle(),
-    title: title
-      ? {
-          text: title,
-          left: 'center',
-          textStyle: {
-            fontSize: 16,
-            fontWeight: 'bold',
-          },
-        }
-      : undefined,
+    title: chartTitle(title, 'bold'),
     tooltip: {
       trigger: 'item',
       axisPointer: {

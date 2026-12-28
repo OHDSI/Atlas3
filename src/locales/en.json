@@ -1355,7 +1355,6 @@
       "percentage": "Percentage",
       "genderDistribution": "Gender Distribution",
       "years": "Years",
-      "observations": "Observations",
       "metric": "Metric",
       "ageGroupGender": "Age Group / Gender",
       "year": "Year",
@@ -1650,7 +1649,6 @@
     "charts": {
       "percentOfPersons": "Percent of Persons",
       "month": "Month",
-      "observationCount": "Observation Count",
       "total": "Total",
       "records": "Records",
       "unknown": "Unknown",
@@ -1659,7 +1657,9 @@
       "prevalencePer1000": "Prevalence per 1000",
       "ageYears": "Age (years)",
       "distinctConcepts": "Distinct Concepts",
-      "recordsOrMore": "Records (x or more)"
+      "recordsOrMore": "Records (x or more)",
+      "date": "Date",
+      "days": "Days"
     }
   },
   "search": {

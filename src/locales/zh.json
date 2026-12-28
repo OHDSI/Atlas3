@@ -939,7 +939,9 @@
       "ageYears": "年龄（岁）",
       "distinctConcepts": "不同概念数",
       "recordsOrMore": "记录数（x条及以上）",
-      "percentOfPersons": "人数百分比"
+      "percentOfPersons": "人数百分比",
+      "date": "日期",
+      "days": "天"
     }
   },
   "search": {

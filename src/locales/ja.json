@@ -1157,7 +1157,9 @@
       "ageYears": "年齢（歳）",
       "distinctConcepts": "異なるコンセプト数",
       "recordsOrMore": "レコード数（x件以上）",
-      "percentOfPersons": "人数の割合（%）"
+      "percentOfPersons": "人数の割合（%）",
+      "date": "日付",
+      "days": "日数"
     }
   },
   "search": {
