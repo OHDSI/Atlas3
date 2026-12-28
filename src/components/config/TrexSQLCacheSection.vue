@@ -333,6 +333,12 @@ const cacheRows = computed(() =>
   })
 )
 
+// trexsql names a cache after its source key, made a valid SQL identifier:
+// hyphens become underscores and a leading digit is prefixed with one.
+function cacheCode(sourceKey: string): string {
+  return sourceKey.replace(/-/g, '_').replace(/^(?=\d)/, '_').toLowerCase()
+}
+
 async function loadCaches(): Promise<void> {
   if (!isTrexSQLEnabled.value) return
 
@@ -372,7 +378,7 @@ async function loadCaches(): Promise<void> {
 
     const sourceRows: CacheRow[] = sources.map((source, i) => {
       const code = source.sourceKey
-      const file = fileByCode.get(code.toLowerCase()) ?? null
+      const file = fileByCode.get(cacheCode(code)) ?? null
       if (file) claimed.add(file.databaseCode.toLowerCase())
       return {
         key: `source:${source.sourceKey}`,
