@@ -84,102 +84,38 @@
               {{ createdLabel }}
             </div>
             <div class="concept-set-filters__date-range">
-              <AtlasTextField
-                :model-value="formatDateForDisplay(localFilters.createdDateRange.from)"
+              <AtlasDatePicker
+                v-model="localFilters.createdDateRange.from"
+                :locale="locale"
                 :label="fromLabel"
-                prepend-icon="mdi-calendar-outline"
-                readonly
-                clearable
-                variant="outlined"
-                hide-details
-                @click:clear="localFilters.createdDateRange.from = undefined"
-                @click="showCreatedFromPicker = true"
+                :title="createdFromLabel"
               />
-              <AtlasDialog
-                v-model="showCreatedFromPicker"
-                chromeless
-                width="auto"
-              >
-                <v-date-picker
-                  v-model="createdFromDate"
-                  :title="createdFromLabel"
-                  @update:model-value="handleCreatedFromChange"
-                />
-              </AtlasDialog>
 
-              <AtlasTextField
-                :model-value="formatDateForDisplay(localFilters.createdDateRange.to)"
+              <AtlasDatePicker
+                v-model="localFilters.createdDateRange.to"
+                :locale="locale"
                 :label="toLabel"
-                prepend-icon="mdi-calendar-outline"
-                readonly
-                clearable
-                variant="outlined"
-                hide-details
-                @click:clear="localFilters.createdDateRange.to = undefined"
-                @click="showCreatedToPicker = true"
+                :title="createdToLabel"
               />
-              <AtlasDialog
-                v-model="showCreatedToPicker"
-                chromeless
-                width="auto"
-              >
-                <v-date-picker
-                  v-model="createdToDate"
-                  :title="createdToLabel"
-                  @update:model-value="handleCreatedToChange"
-                />
-              </AtlasDialog>
             </div>
 
             <div class="concept-set-filters__menu-section-label">
               {{ modifiedLabel }}
             </div>
             <div class="concept-set-filters__date-range">
-              <AtlasTextField
-                :model-value="formatDateForDisplay(localFilters.modifiedDateRange.from)"
+              <AtlasDatePicker
+                v-model="localFilters.modifiedDateRange.from"
+                :locale="locale"
                 :label="fromLabel"
-                prepend-icon="mdi-calendar-outline"
-                readonly
-                clearable
-                variant="outlined"
-                hide-details
-                @click:clear="localFilters.modifiedDateRange.from = undefined"
-                @click="showModifiedFromPicker = true"
+                :title="modifiedFromLabel"
               />
-              <AtlasDialog
-                v-model="showModifiedFromPicker"
-                chromeless
-                width="auto"
-              >
-                <v-date-picker
-                  v-model="modifiedFromDate"
-                  :title="modifiedFromLabel"
-                  @update:model-value="handleModifiedFromChange"
-                />
-              </AtlasDialog>
 
-              <AtlasTextField
-                :model-value="formatDateForDisplay(localFilters.modifiedDateRange.to)"
+              <AtlasDatePicker
+                v-model="localFilters.modifiedDateRange.to"
+                :locale="locale"
                 :label="toLabel"
-                prepend-icon="mdi-calendar-outline"
-                readonly
-                clearable
-                variant="outlined"
-                hide-details
-                @click:clear="localFilters.modifiedDateRange.to = undefined"
-                @click="showModifiedToPicker = true"
+                :title="modifiedToLabel"
               />
-              <AtlasDialog
-                v-model="showModifiedToPicker"
-                chromeless
-                width="auto"
-              >
-                <v-date-picker
-                  v-model="modifiedToDate"
-                  :title="modifiedToLabel"
-                  @update:model-value="handleModifiedToChange"
-                />
-              </AtlasDialog>
             </div>
           </div>
         </AtlasCard>
@@ -261,9 +197,10 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
+import { formatPickerDate } from '@/components/ui/formatPickerDate'
 import { useI18n } from '@/composables/useI18n'
 import type { ConceptSetFilterState } from '@/stores/concept-sets'
-import { AtlasAutocomplete, AtlasButton, AtlasCard, AtlasChip, AtlasDialog, AtlasMenu, AtlasSpacer, AtlasTextField } from '@/components/ui'
+import { AtlasAutocomplete, AtlasButton, AtlasCard, AtlasChip, AtlasDatePicker, AtlasMenu, AtlasSpacer, AtlasTextField } from '@/components/ui'
 
 interface Props {
   filters: ConceptSetFilterState
@@ -307,16 +244,6 @@ const localFilters = ref<ConceptSetFilterState>({
   modifiedDateRange: { ...props.filters.modifiedDateRange },
 })
 
-const showCreatedFromPicker = ref(false)
-const showCreatedToPicker = ref(false)
-const showModifiedFromPicker = ref(false)
-const showModifiedToPicker = ref(false)
-
-const createdFromDate = ref<Date | undefined>(props.filters.createdDateRange.from)
-const createdToDate = ref<Date | undefined>(props.filters.createdDateRange.to)
-const modifiedFromDate = ref<Date | undefined>(props.filters.modifiedDateRange.from)
-const modifiedToDate = ref<Date | undefined>(props.filters.modifiedDateRange.to)
-
 const hasNonSearchFilters = computed(
   () =>
     !!localFilters.value.author ||
@@ -339,10 +266,6 @@ watch(
       createdDateRange: { ...newFilters.createdDateRange },
       modifiedDateRange: { ...newFilters.modifiedDateRange },
     }
-    createdFromDate.value = newFilters.createdDateRange.from
-    createdToDate.value = newFilters.createdDateRange.to
-    modifiedFromDate.value = newFilters.modifiedDateRange.from
-    modifiedToDate.value = newFilters.modifiedDateRange.to
     await nextTick()
     isInternalUpdate = false
   },
@@ -359,33 +282,8 @@ watch(
   { deep: true }
 )
 
-function formatDateForDisplay(date: Date | undefined): string {
-  if (!date) return ''
-  return new Date(date).toLocaleDateString(locale.value, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
-
-function handleCreatedFromChange(date: Date) {
-  localFilters.value.createdDateRange.from = date
-  showCreatedFromPicker.value = false
-}
-
-function handleCreatedToChange(date: Date) {
-  localFilters.value.createdDateRange.to = date
-  showCreatedToPicker.value = false
-}
-
-function handleModifiedFromChange(date: Date) {
-  localFilters.value.modifiedDateRange.from = date
-  showModifiedFromPicker.value = false
-}
-
-function handleModifiedToChange(date: Date) {
-  localFilters.value.modifiedDateRange.to = date
-  showModifiedToPicker.value = false
+function formatDateForDisplay(date: Date | undefined) {
+  return formatPickerDate(date, locale.value)
 }
 </script>
 

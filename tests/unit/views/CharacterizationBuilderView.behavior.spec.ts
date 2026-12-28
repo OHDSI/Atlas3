@@ -147,7 +147,7 @@ async function mountAt(path: string, options: MountOptions = {}) {
         CharacterizationWorkbench: {
           name: 'CharacterizationWorkbench',
           props: ['modelValue', 'characterizationId', 'availableCohorts', 'availableFeatureAnalyses'],
-          emits: ['update:modelValue', 'explore', 'snackbar'],
+          emits: ['update:modelValue', 'explore', 'snackbar', 'show-validation'],
           template: '<div data-testid="wb" />',
         },
         CharacterizationMessagesTab: { name: 'CharacterizationMessagesTab', props: ['characterization'], template: '<div />' },
@@ -155,7 +155,7 @@ async function mountAt(path: string, options: MountOptions = {}) {
         ConceptSetsListDialog: {
           name: 'ConceptSetsListDialog',
           props: ['modelValue', 'conceptSets', 'usedConceptSets'],
-          emits: ['delete', 'view'],
+          emits: ['delete', 'view', 'update:modelValue'],
           template: '<div v-if="modelValue" data-testid="concept-sets-dialog"><slot name="actions" /></div>',
         },
         ConceptSetEditor: { name: 'ConceptSetEditor', props: ['modelValue', 'conceptSet', 'embedded'], template: '<div />' },
@@ -164,7 +164,7 @@ async function mountAt(path: string, options: MountOptions = {}) {
         AtlasDialog: {
           name: 'AtlasDialog',
           props: ['modelValue', 'title', 'eyebrow'],
-          emits: ['close'],
+          emits: ['close', 'update:modelValue'],
           template: '<div v-if="modelValue" data-testid="atlas-dialog" :data-title="title"><slot /><slot name="actions" /></div>',
         },
       },
@@ -265,6 +265,86 @@ describe('CharacterizationBuilderView behavior', () => {
   afterEach(() => {
     mounted?.wrapper.unmount()
     mounted = null
+  })
+
+  async function dismissDialog(wrapper: VueWrapper, title: string) {
+    const dialog = wrapper.findAllComponents({ name: 'AtlasDialog' })
+      .find(item => item.props('title') === title)!
+    expect(dialog.props('modelValue')).toBe(true)
+    dialog.vm.$emit('update:modelValue', false)
+    dialog.vm.$emit('close')
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
+  }
+
+  it('closes validation messages and version history without changing the saved design', async () => {
+    mounted = await mountAt('/characterizations/42')
+    const { wrapper } = mounted
+    workbench(wrapper).vm.$emit('show-validation')
+    await flushPromises()
+    await dismissDialog(wrapper, tr('cc.viewEdit.tabs.messages'))
+    await wrapper.get('[data-testid="char-builder-versions-icon"]').trigger('click')
+    await dismissDialog(wrapper, tr('cc.viewEdit.tabs.versions'))
+    expect(useCharacterizationStore().isDirty).toBe(false)
+  })
+
+  it('cancels promotion of a preview without writing a new version', async () => {
+    mounted = await mountAt('/characterizations/42')
+    const { wrapper } = mounted
+    const store = useCharacterizationStore()
+    store.previewVersion = { version: 2 } as never
+    const promote = vi.spyOn(store, 'savePreviewAsCurrent')
+    await flushPromises()
+    const title = tr('common.saveAsCurrentVersion')
+    saveButton(wrapper).click()
+    await flushPromises()
+    const cancel = dialogByTitle(wrapper, title).findAll('button')
+      .find(button => button.text() === tr('common.cancel'))!
+    await cancel.trigger('click')
+    expect(dialogByTitle(wrapper, title).exists()).toBe(false)
+    saveButton(wrapper).click()
+    await flushPromises()
+    await dismissDialog(wrapper, title)
+    expect(promote).not.toHaveBeenCalled()
+    expect(store.isPreviewMode).toBe(true)
+  })
+
+  it.each([
+    ['tags', 'TagSelectionDialog'],
+    ['access', 'EntityAccessDialog'],
+  ])('dismisses the %s dialog without editing the characterization', async (tool, name) => {
+    mounted = await mountAt('/characterizations/42')
+    const { wrapper } = mounted
+    await wrapper.get(`[data-testid="char-builder-${tool}-icon"]`).trigger('click')
+    const dialog = wrapper.getComponent({ name })
+    expect(dialog.props('modelValue')).toBe(true)
+    dialog.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
+    expect(useCharacterizationStore().isDirty).toBe(false)
+  })
+
+  it('creates a concept set from the list, dismisses its editor and returns to the draft', async () => {
+    mounted = await mountAt('/characterizations/42')
+    const { wrapper } = mounted
+    await wrapper.get('[data-testid="char-builder-conceptsets-icon"]').trigger('click')
+    await wrapper.get('[data-testid="char-builder-conceptset-create"]').trigger('click')
+    const editor = wrapper.getComponent({ name: 'ConceptSetEditor' })
+    expect(editor.props('modelValue')).toBe(true)
+    editor.vm.$emit('apply', { name: 'New set', items: [] })
+    await flushPromises()
+    const list = conceptSetsDialog(wrapper)
+    expect(list.props('conceptSets')).toEqual([{ id: 1, name: 'New set', items: [] }])
+    list.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(list.props('modelValue')).toBe(false)
+    await wrapper.get('[data-testid="char-builder-conceptsets-icon"]').trigger('click')
+    list.vm.$emit('view', { id: 1, name: 'New set', items: [] })
+    await flushPromises()
+    wrapper.getComponent({ name: 'ConceptSetEditor' }).vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'ConceptSetEditor' }).exists()).toBe(false)
+    expect(list.props('conceptSets')).toHaveLength(1)
   })
 
   describe('new-mode initial state', () => {
@@ -421,6 +501,9 @@ describe('CharacterizationBuilderView behavior', () => {
       expect(snackbar(mounted.wrapper).props('severity')).toBe('danger')
       expect(snackbar(mounted.wrapper).props('timeout')).toBe(5000)
       expect(snackbar(mounted.wrapper).props('modelValue')).toBe(true)
+      snackbar(mounted.wrapper).vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(snackbar(mounted.wrapper).props('modelValue')).toBe(false)
 
       workbench(mounted.wrapper).vm.$emit('snackbar', 'FYI', 'info')
       await flushPromises()
@@ -675,6 +758,11 @@ describe('CharacterizationBuilderView behavior', () => {
         tr('components.conceptSetDelete.warning', { name: 'Used', usage: tr('components.conceptSetDelete.usageOne') })
       )
 
+      await dismissDialog(mounted.wrapper, title)
+      expect(conceptSetsDialog(mounted.wrapper).props('conceptSets')).toHaveLength(1)
+      conceptSetsDialog(mounted.wrapper).vm.$emit('delete', { id: 11, name: 'Used', items: [] })
+      await flushPromises()
+
       await mounted.wrapper.get('[data-testid="char-builder-delete-concept-set-confirm"]').trigger('click')
       await flushPromises()
 
@@ -887,6 +975,11 @@ describe('CharacterizationBuilderView behavior', () => {
       await cancel!.trigger('click')
       await flushPromises()
       expect(dialogByTitle(mounted.wrapper, title).exists()).toBe(false)
+      expect(mounted.router.currentRoute.value.path).toBe('/characterizations/42')
+
+      await mounted.router.push('/elsewhere')
+      await flushPromises()
+      await dismissDialog(mounted.wrapper, title)
       expect(mounted.router.currentRoute.value.path).toBe('/characterizations/42')
 
       await mounted.router.push('/other')

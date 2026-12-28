@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="currentPathway"
-    class="pathway-design-form"
+    class="pathway-design-form atlas-form-rail"
   >
     <section class="rail-section">
       <header class="rail-section__header">
@@ -121,22 +121,5 @@ const settings = computed(() => ({
   justify-content: space-between;
   min-height: 28px;
   gap: 6px;
-}
-.pathway-design-form :deep(.v-field__input),
-.pathway-design-form :deep(.v-select__selection-text) {
-  font-size: 13px;
-  min-height: 32px;
-}
-.pathway-design-form :deep(.v-field--variant-outlined .v-field__input) {
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-.pathway-design-form :deep(.v-label) {
-  font-size: 12px;
-  font-weight: 500;
-}
-.pathway-design-form :deep(.v-list-item-title) {
-  font-size: 13px;
-  font-weight: 500;
 }
 </style>

@@ -16,6 +16,25 @@ const empty = (): CharacterizationDefinition => ({
 describe('CharacterizationDesignForm', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
+  it.each([
+    ['LinkedCohortPicker', 'update:modelValue', 'cohorts', { id: 7, name: 'Cases' }],
+    ['LinkedFeatureAnalysisPicker', 'update:modelValue', 'featureAnalyses', { id: 9, name: 'Age' }],
+    ['StrataEditor', 'update:modelValue', 'stratas', { id: 'a', name: 'Adults', criteria: {} }],
+    ['StrataEditor', 'update:strataConceptSets', 'strataConceptSets', { id: 2, name: 'Conditions' }],
+  ] as const)('merges %s updates into the draft field %s / %s', (name, event, field, item) => {
+    const draft = { ...empty(), name: 'Study' }
+    const w = mount(CharacterizationDesignForm, {
+      global: {
+        plugins: [vuetify],
+        stubs: ['LinkedCohortPicker', 'LinkedFeatureAnalysisPicker', 'StrataEditor'],
+      },
+      props: { modelValue: draft, availableCohorts: [], availableFeatureAnalyses: [] },
+    })
+    w.getComponent({ name }).vm.$emit(event, [item])
+    expect(w.emitted('update:modelValue')).toEqual([[{ ...draft, [field]: [item] }]])
+    expect(draft).toEqual({ ...empty(), name: 'Study' })
+  })
+
   it('renders the four sub-pickers', () => {
     const w = mount(CharacterizationDesignForm, {
       global: {

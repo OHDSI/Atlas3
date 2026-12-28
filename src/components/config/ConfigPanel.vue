@@ -239,8 +239,8 @@ const activeSection = computed({
 // Window width for responsive drawer sizing
 const windowWidth = ref(window.innerWidth)
 
-// Scroll container ref
-const scrollContainer = ref<HTMLElement>()
+// VCardText exposes the scrollable DOM element through its component ref.
+const scrollContainer = ref<{ $el: HTMLElement }>()
 
 /**
  * Computed drawer width - responsive based on viewport size
@@ -291,8 +291,9 @@ function handleClose() {
  */
 watch(isOpen, async value => {
   if (value && scrollContainer.value) {
+    const element = scrollContainer.value.$el
     await nextTick()
-    scrollContainer.value.scrollTop = uiStore.configPanelState.scrollPosition
+    element.scrollTop = uiStore.configPanelState.scrollPosition
   }
 })
 

@@ -1246,6 +1246,7 @@ export function dashboardObservationMonthLineOptions(data: DatasourceLineChartDa
  */
 export function multiLineChartOptions(data: UILineChartData | DatasourceMultiLineChartData): EChartsOption {
   trackChartTheme()
+  const xAxis = buildLineXAxis(data)
   const isPercent = 'yAxisFormat' in data && data.yAxisFormat === 'percent'
   const formatValue = (value: number) =>
     isPercent ? `${(value * 100).toFixed(1)}%` : formatSINumber(value)
@@ -1288,11 +1289,12 @@ export function multiLineChartOptions(data: UILineChartData | DatasourceMultiLin
     grid: {
       left: '5%',
       right: '5%',
-      bottom: '12%',
+      // Leave room for the axis title above the bottom legend on short charts.
+      bottom: xAxis.name ? 60 : '12%',
       top: '8%',
       containLabel: true,
     },
-    xAxis: buildLineXAxis(data),
+    xAxis,
     yAxis: {
       type: 'value',
       name: 'yAxisLabel' in data ? data.yAxisLabel : undefined,

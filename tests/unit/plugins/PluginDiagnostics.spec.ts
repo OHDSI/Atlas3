@@ -21,6 +21,31 @@ describe('PluginDiagnostics', () => {
   })
 
   describe('setupPluginDiagnostics', () => {
+    it('logs routing and app changes with and without lifecycle details', async () => {
+      const listeners = new Map<string, EventListener>()
+      const spy = vi.spyOn(window, 'addEventListener').mockImplementation((type, callback) => {
+        listeners.set(type, callback as EventListener)
+      })
+      try {
+        const { setupPluginDiagnostics } = await import('@/plugins/core/PluginDiagnostics')
+        setupPluginDiagnostics()
+        const route = new Event('single-spa:routing-event')
+        listeners.get(route.type)!(route)
+        expect(logger.debug).toHaveBeenCalledWith('PluginDiagnostics', 'Routing event', route)
+        const detail = { appsThatBecameActive: ['reports'], appsThatBecameInactive: ['audit'] }
+        const change = listeners.get('single-spa:app-change')!
+        change(new CustomEvent('single-spa:app-change', { detail }))
+        expect(logger.debug).toHaveBeenLastCalledWith('PluginDiagnostics', 'App change', detail)
+        change(new Event('single-spa:app-change'))
+        expect(logger.debug).toHaveBeenLastCalledWith('PluginDiagnostics', 'App change', {
+          appsThatBecameActive: undefined,
+          appsThatBecameInactive: undefined,
+        })
+      } finally {
+        spy.mockRestore()
+      }
+    })
+
     it('should setup routing event listener', async () => {
       const addEventListenerSpy = vi.spyOn(window, 'addEventListener')
 

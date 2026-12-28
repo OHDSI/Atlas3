@@ -10,6 +10,7 @@
         variant="outlined"
         hide-details
         class="row__select"
+        chrome="dense"
         @update:model-value="(v) => updateStart('DateField', v as 'StartDate' | 'EndDate')"
       />
       <span class="op">+</span>
@@ -20,6 +21,7 @@
         hide-spin-buttons
         hide-details
         class="row__offset"
+        chrome="dense"
         @update:model-value="(v) => updateStart('Offset', Number(v))"
       />
       <span class="d">d</span>
@@ -32,6 +34,7 @@
         variant="outlined"
         hide-details
         class="row__select"
+        chrome="dense"
         @update:model-value="(v) => updateEnd('DateField', v as 'StartDate' | 'EndDate')"
       />
       <span class="op">+</span>
@@ -42,6 +45,7 @@
         hide-spin-buttons
         hide-details
         class="row__offset"
+        chrome="dense"
         @update:model-value="(v) => updateEnd('Offset', Number(v))"
       />
       <span class="d">d</span>
@@ -114,38 +118,7 @@ function updateEnd<K extends keyof TimeAtRisk['end']>(key: K, value: TimeAtRisk[
 .row__offset {
   flex: 0 0 76px;
 }
-.row__select :deep(.v-field),
-.row__offset :deep(.v-field),
-.row__select :deep(.v-field__field),
-.row__offset :deep(.v-field__field),
-.row__select :deep(.v-field__input),
-.row__offset :deep(.v-field__input) {
-  box-sizing: border-box;
-  height: 32px;
-  min-height: 32px;
-}
-.row__select :deep(.v-field__field),
-.row__offset :deep(.v-field__field),
-.row__select :deep(.v-field__input),
-.row__offset :deep(.v-field__input) {
-  align-items: center;
-}
-.row__select :deep(.v-field__input),
-.row__offset :deep(.v-field__input) {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.row__select :deep(.v-field__append-inner) {
-  align-items: center;
-  box-sizing: border-box;
-  height: 32px;
-  min-height: 32px;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.row__select :deep(.v-select__selection-text) {
-  min-height: 0;
-}
+
 .row__label {
   flex: 0 0 auto;
   font-size: 12px;

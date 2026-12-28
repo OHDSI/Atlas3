@@ -512,6 +512,8 @@ describe('CharacterizationWorkbench', () => {
     await w.findComponent({ name: 'CharacterizationDesignRail' }).vm.$emit('update:modelValue', baseDraft())
 
     const filtersPanel = w.findComponent({ name: 'ResultsFilterPanel' })
+    await filtersPanel.vm.$emit('update:search', 'Cov A')
+    expect(filtersPanel.props('search')).toBe('Cov A')
     await filtersPanel.vm.$emit('update:selected-analysis-ids', [1])
     await filtersPanel.vm.$emit('update:selected-domains', ['D1'])
     await filtersPanel.vm.$emit('update:selected-cohort-ids', [1])
@@ -534,7 +536,11 @@ describe('CharacterizationWorkbench', () => {
     })
 
     await w.findComponent({ name: 'DataSourceRunTable' }).vm.$emit('show-history', 'CCAE')
-    expect(w.findComponent({ name: 'PreviousRunsDialog' }).props('modelValue')).toBe(true)
+    const history = w.getComponent({ name: 'PreviousRunsDialog' })
+    expect(history.props('modelValue')).toBe(true)
+    history.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    expect(history.props('modelValue')).toBe(false)
     expect(w.findComponent({ name: 'CharacterizationTable1View' }).exists()).toBe(true)
   })
 

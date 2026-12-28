@@ -769,7 +769,7 @@ describe('Vue Router', () => {
 // with its own `router.push('/')`. Each test here resets the module registry
 // and re-imports a fresh router (and the mocked deps it pulls in) so the
 // latch starts unset.
-describe('Deeplink guard (?route= handling)', () => {
+describe('Initial navigation and deep links', () => {
   let mockAuthStore: any
   let mockUIStore: any
 
@@ -794,6 +794,11 @@ describe('Deeplink guard (?route= handling)', () => {
 
     localStorage.clear()
     sessionStorage.clear()
+  })
+
+  afterEach(() => {
+    localStorage.removeItem('bearerToken')
+    sessionStorage.removeItem('oauth_redirect_destination')
   })
 
   async function loadFreshRouter() {
@@ -843,5 +848,58 @@ describe('Deeplink guard (?route= handling)', () => {
     await freshRouter.isReady()
 
     expect(freshRouter.currentRoute.value.path).toBe('/cohorts')
+  })
+
+  it('prioritizes a cohort link over a route only on first navigation', async () => {
+    const { router } = await loadFreshRouter()
+    await router.push('/?cohortId=42&route=/cohorts')
+    expect(router.currentRoute.value.path).toBe('/cohorts/42')
+    await router.push('/cohorts?cohortId=7')
+    expect(router.currentRoute.value.path).toBe('/cohorts')
+  })
+
+  it('restores the saved destination instead of processing callback query parameters as links', async () => {
+    const { router } = await loadFreshRouter()
+    localStorage.setItem('bearerToken', 'callback-token')
+    sessionStorage.setItem('oauth_redirect_destination', '/cohorts')
+    await router.push('/openid/callback?cohortId=99')
+    expect(mockAuthStore.setToken).toHaveBeenCalledWith('callback-token')
+    expect(router.currentRoute.value.path).toBe('/cohorts')
+    expect(sessionStorage.getItem('oauth_redirect_destination')).toBeNull()
+  })
+
+  it('respects a configured home route without replacing a direct link', async () => {
+    const { router } = await loadFreshRouter()
+    const { pluginConfigService } = await import('@/services/PluginConfigService')
+    const home = vi.spyOn(pluginConfigService, 'getLogoNavigateTo').mockReturnValue('/cohorts')
+    try {
+      await router.push('/?cohortId=17')
+      expect(router.currentRoute.value.path).toBe('/cohorts/17')
+      await router.push('/')
+      expect(router.currentRoute.value.path).toBe('/cohorts')
+    } finally {
+      home.mockRestore()
+    }
+  })
+
+  it('refreshes the page title on locale change and clears it for untitled pages', async () => {
+    const previousTitle = document.title
+    const { router } = await loadFreshRouter()
+    const i18n = await import('@/composables/useI18n')
+    const translation = vi.spyOn(i18n, 'useI18n').mockImplementationOnce(() => {
+      throw new Error('Locale store not installed yet')
+    })
+    try {
+      await router.push('/cohorts')
+      expect(document.title).toBe('route.cohorts.title | ATLAS')
+      window.dispatchEvent(new Event('locale-changed'))
+      expect(document.title).toBe('Cohorts | ATLAS')
+      router.addRoute({ path: '/untitled', component: { template: '<div />' } })
+      await router.push('/untitled')
+      expect(document.title).toBe('ATLAS')
+    } finally {
+      translation.mockRestore()
+      document.title = previousTitle
+    }
   })
 })
