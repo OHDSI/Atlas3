@@ -26,7 +26,7 @@ vi.mock('@/composables/useI18n', () => ({
 const ConceptSetEditorStub = {
   name: 'ConceptSetEditor',
   props: ['modelValue', 'conceptSet', 'presentation'],
-  emits: ['update:modelValue', 'save', 'back-to-current'],
+  emits: ['update:modelValue', 'save', 'created-copy', 'back-to-current'],
   template: '<div data-testid="concept-set-editor" />',
 }
 
@@ -96,6 +96,19 @@ describe('ConceptSetEditorView', () => {
     expect(getConceptSetById).toHaveBeenLastCalledWith(15, { rethrow: true })
     expect(wrapper.findComponent(ConceptSetEditorStub).exists()).toBe(false)
     expect(routerReplace).toHaveBeenCalledWith({ name: 'concepts', query: { tab: 'sets' } })
+  })
+
+  it('opens a set created from the current one under its own URL', async () => {
+    vi.mocked(getConceptSetById).mockResolvedValueOnce({ id: 14, name: 'Fourteen', items: [] })
+    const wrapper = mountView({ id: '14' })
+    await flushPromises()
+
+    wrapper
+      .getComponent(ConceptSetEditorStub)
+      .vm.$emit('created-copy', { id: 15, name: 'Fifteen', items: [] })
+    await flushPromises()
+
+    expect(routerPush).toHaveBeenCalledWith({ name: 'conceptset-edit', params: { id: '15' } })
   })
 
   it('keeps the preview until the current version route is opened, then reloads the saved set', async () => {
