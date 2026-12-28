@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { setupBasicMocks } from './helpers/api-mocks'
+import { setupDatasourcesMocks } from './helpers/api-mocks'
 
 /**
  * E2E test for the Profiles search-flow empty state.
@@ -8,16 +8,16 @@ import { setupBasicMocks } from './helpers/api-mocks'
  */
 test.describe('Profile search flow', () => {
   test.beforeEach(async ({ page }) => {
-    await setupBasicMocks(page)
+    await setupDatasourcesMocks(page)
   })
 
-  test('user types personId from sourced profile page, profile loads', async ({ page }) => {
-    // Start on /profiles/{sourceKey} so the source is pre-selected via the
-    // route-driven setRouteParams() in usePersonProfile. The dataSources
-    // store is not auto-fetched on the Profiles view, so the v-select
-    // dropdown is empty in test; we exercise the personId-submit branch
-    // of the search flow instead, which is the meaningful interaction.
-    await page.goto('/#/profiles/SYNPUF1K')
+  test('finds a person from the selected source without a cohort', async ({ page }) => {
+    await page.goto('/#/datasources/SYNPUF5K/dashboard')
+    const lookup = page.getByRole('link', { name: 'Find a person' })
+    await lookup.focus()
+    await expect(page.getByRole('tooltip', { name: 'Find a person' })).toBeVisible()
+    await lookup.press('Enter')
+    await expect(page).toHaveURL(/#\/profiles\/SYNPUF5K$/)
 
     const personInput = page.locator('[data-test="profile-person-input"] input')
     await expect(personInput).toBeEnabled()
@@ -25,6 +25,7 @@ test.describe('Profile search flow', () => {
     // Submit is Enter / blur; there is no separate submit button.
     await personInput.press('Enter')
 
+    await expect(page).toHaveURL(/#\/profiles\/SYNPUF5K\/1234$/)
     await expect(page.locator('[data-test="profile-demographics"]')).toBeVisible()
   })
 })

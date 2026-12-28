@@ -39,39 +39,17 @@ function getLocale(): string {
   return localStorage.getItem('locale') || 'en'
 }
 
-async function handleAuthError(status: number, url: string): Promise<void> {
-  if (status !== 401) {
-    if (status === 403) {
-      try {
-        const { useAuthStore } = await import('@/stores/auth')
-        const authStore = useAuthStore()
-        logger.warn('HttpClient', '403 Forbidden', {
-          url,
-          userLogin: authStore.user?.login,
-          hasToken: !!authStore.token,
-        })
-      } catch {
-        logger.warn('HttpClient', '403 Forbidden', { url })
-      }
-    }
-    return
-  }
-
+async function logForbidden(url: string): Promise<void> {
   try {
     const { useAuthStore } = await import('@/stores/auth')
-    const { getAuthConfig } = await import('@/config/auth.config')
     const authStore = useAuthStore()
-
-    if (authStore.isAuthenticating || authStore.isRefreshing) {
-      return
-    }
-
-    authStore.clearAuth()
-    if (getAuthConfig().userAuthenticationEnabled) {
-      authStore.openLoginModal()
-    }
+    logger.warn('HttpClient', '403 Forbidden', {
+      url,
+      userLogin: authStore.user?.login,
+      hasToken: !!authStore.token,
+    })
   } catch {
-    // Store not ready
+    logger.warn('HttpClient', '403 Forbidden', { url })
   }
 }
 
@@ -134,15 +112,18 @@ export async function httpClient<T>(endpoint: string, options: HttpClientOptions
 
       const response = await fetch(url, requestInit)
 
-      if (response.status === 401 || response.status === 403) {
-        await handleAuthError(response.status, url)
-      }
+      // The global fetch interceptor handles 401s, including login and refresh exclusions.
+      if (response.status === 403) await logForbidden(url)
 
       if (!response.ok) {
         // Surface the server's error body (e.g. WebAPI's tag-assignment
         // constraint violations) instead of the bare status text, which
         // alone doesn't say what went wrong (#132).
         let detail = response.statusText
+        // Stays null when the server explained nothing, so a caller can tell
+        // "no explanation" from one that happens to read like a reason phrase
+        // and fall back to its own wording.
+        let body: string | null = null
         try {
           const text = await response.text()
           if (text) {
@@ -152,6 +133,7 @@ export async function httpClient<T>(endpoint: string, options: HttpClientOptions
             } catch {
               detail = text
             }
+            body = detail
           }
         } catch {
           // keep statusText
@@ -160,7 +142,7 @@ export async function httpClient<T>(endpoint: string, options: HttpClientOptions
         // be a full HTML stack trace, so cap it there. `body` keeps the whole
         // thing for logs.
         const summary = detail.length > 300 ? `${detail.slice(0, 300)}…` : detail
-        const error = new ApiError(`HTTP ${response.status}: ${summary}`, response.status, detail)
+        const error = new ApiError(`HTTP ${response.status}: ${summary}`, response.status, body)
         if (retryAllowed && isRetryableError(error, response.status) && attempt < maxRetries - 1) {
           const delay = initialDelay * Math.pow(2, attempt)
           logger.warn(

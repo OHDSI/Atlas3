@@ -258,6 +258,27 @@ describe('WebAPI store source selection and generation polling', () => {
       }
     )
 
+    it('does not let an older source list overwrite a new login', async () => {
+      const store = await ready(null, { '1': ['READ'], '2': ['READ'] })
+      let finish!: (value: ReturnType<typeof success<CDMSource[]>>) => void
+      vi.mocked(sourceService.fetchCDMSources)
+        .mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+        .mockResolvedValueOnce(success([LOW]))
+      const previous = store.fetchSources()
+      useAuthStore().setUser({
+        login: 'other',
+        displayName: 'other',
+        permissionIdx: {},
+        entityAccess: { ...emptyEntityAccess(), source: { '2': ['READ'] } },
+      })
+      await nextTick()
+      await store.fetchSources()
+      finish(success([HIGH, LOW]))
+      await previous
+      expect(sourceService.fetchCDMSources).toHaveBeenCalledTimes(2)
+      expect(store.sources.map(source => source.sourceKey)).toEqual(['LOW'])
+    })
+
     it('refetches when only the permission index changes and access is lost', async () => {
       useAuthStore().setUser({
         login: 'u',

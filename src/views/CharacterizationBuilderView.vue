@@ -456,6 +456,7 @@ import AnalysisBuilderShell from '@/components/analysis/AnalysisBuilderShell.vue
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import { isNameTooLong } from '@/utils/asset-name'
 import type { FeatureAnalysisCreateKind } from '@/utils/feature-analysis-create-kind'
 import { designFlags, toLinkedFeatureAnalysis } from '@/utils/linked-feature-analysis'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
@@ -611,6 +612,7 @@ const hasSavePermission = computed<boolean>(() =>
 const canSave = computed<boolean>(() => {
   if (saving.value || loading.value) return false
   if (draft.value.name.trim().length === 0) return false
+  if (isNameTooLong(draft.value.name)) return false
   return hasSavePermission.value
 })
 
@@ -619,6 +621,7 @@ const saveDisabledReason = computed<string>(() =>
     entity: tv('const.entityName.characterization'),
     isNew: !isEditing.value,
     hasName: draft.value.name.trim().length > 0,
+    nameTooLong: isNameTooLong(draft.value.name),
     hasPermission: hasSavePermission.value,
     isSaving: saving.value || loading.value,
     translate: tv,
@@ -804,6 +807,11 @@ function deleteConceptSet(conceptSet: ConceptSetReference) {
 async function handleSave(): Promise<number | null> {
   if (draft.value.name.trim().length === 0) {
     showSnackbar(t('components.nameValidation.empty').value, 'error')
+    return null
+  }
+
+  if (isNameTooLong(draft.value.name)) {
+    showSnackbar(t('commonErrors.lengthValidation').value, 'error')
     return null
   }
 

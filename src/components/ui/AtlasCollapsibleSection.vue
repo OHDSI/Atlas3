@@ -7,14 +7,14 @@
       :id="`${id}-header`"
       data-testid="cs-header"
       class="cs__header"
-      role="button"
-      tabindex="0"
-      :aria-expanded="expanded"
-      :aria-controls="`${id}-body`"
-      @click="toggle"
-      @keydown="onKeydown"
+      :role="fixed ? undefined : 'button'"
+      :tabindex="fixed ? undefined : 0"
+      :aria-expanded="fixed ? undefined : expanded"
+      :aria-controls="fixed ? undefined : `${id}-body`"
+      v-on="fixed ? {} : { click: toggle, keydown: onKeydown }"
     >
       <AtlasIcon
+        v-if="!fixed"
         class="cs__chevron"
         :class="{ 'cs__chevron--collapsed': !expanded }"
         icon="mdi-chevron-down"
@@ -61,13 +61,19 @@
       class="cs__body"
       :aria-hidden="expanded ? undefined : 'true'"
     >
+      <p
+        v-if="description"
+        class="cs__description"
+      >
+        {{ description }}
+      </p>
       <slot />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import AtlasChip from './AtlasChip.vue'
 import AtlasIcon from './AtlasIcon.vue'
 import AtlasSpacer from './AtlasSpacer.vue'
@@ -75,6 +81,8 @@ import type { AtlasChipTone } from './AtlasChip.vue'
 
 interface Props {
   title: string
+  fixed?: boolean
+  description?: string
   defaultExpanded?: boolean
   badge?: string | number
   stateChip?: { label: string; tone: AtlasChipTone }
@@ -83,28 +91,32 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   defaultExpanded: true,
+  description: undefined,
   badge: undefined,
   stateChip: undefined,
   meta: undefined,
 })
 
 const id = useId()
-const expanded = ref(props.defaultExpanded)
+const open = ref(props.defaultExpanded)
+const expanded = computed(() => props.fixed || open.value)
 const userToggled = ref(false)
 
 watch(
   () => props.defaultExpanded,
   next => {
-    if (!userToggled.value) expanded.value = next
+    if (!userToggled.value) open.value = next
   }
 )
 
 function toggle() {
+  if (props.fixed) return
   userToggled.value = true
-  expanded.value = !expanded.value
+  open.value = !open.value
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (props.fixed || e.target !== e.currentTarget) return
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault()
     toggle()
@@ -134,6 +146,8 @@ function onKeydown(e: KeyboardEvent) {
   border-bottom: none;
 }
 
+.cs__header:not([role]) { cursor: default; }
+.cs__description { margin: 0 0 12px; font-size: .875rem; }
 .cs__header:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: -2px;

@@ -95,6 +95,7 @@
     "conceptsets": "概念",
     "datasources": "数据来源",
     "feedback": "意见反馈",
+    "reportIssue": "报告问题",
     "jobs": "执行历史",
     "pathways": "队列路径",
     "incidenceRates": "Incidence Rates",
@@ -1115,6 +1116,8 @@
     }
   },
   "profiles": {
+    "findAPerson": "查找患者",
+    "openFullProfile": "打开完整档案",
     "personId": "病人ID",
     "highlightNone": "无",
     "gender": "性别",

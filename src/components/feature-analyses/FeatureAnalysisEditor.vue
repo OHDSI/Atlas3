@@ -417,6 +417,7 @@ import { EntityAccessDialog, EntityAccessLockButton } from '@/components/access'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import { isNameTooLong } from '@/utils/asset-name'
 import { nextConceptSetId } from '@/utils/concept-set-id'
 import { convertAtlasItemToCirce } from '@/components/cohort-editor/atlas-concept-set'
 import {
@@ -783,6 +784,7 @@ const { canWrite } = useEntityAccess('feAnalysis', draftId)
 const canSave = computed<boolean>(() => {
   if (saving.value || loading.value) return false
   if (draft.value.name.trim().length === 0) return false
+  if (isNameTooLong(draft.value.name)) return false
   return isEditing.value ? canWrite.value : hasPermission('create:feature-analysis')
 })
 
@@ -791,6 +793,7 @@ const saveDisabledReason = computed<string>(() =>
     entity: tv('const.entityName.featureAnalysis'),
     isNew: !isEditing.value,
     hasName: draft.value.name.trim().length > 0,
+    nameTooLong: isNameTooLong(draft.value.name),
     hasPermission: isEditing.value ? canWrite.value : hasPermission('create:feature-analysis'),
     isSaving: saving.value || loading.value,
     translate: tv,
