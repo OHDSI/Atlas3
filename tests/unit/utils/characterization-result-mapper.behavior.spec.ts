@@ -311,8 +311,8 @@ describe('mapCharacterizationResults temporal series', () => {
 
 describe('computeBinaryStdDiff edge cases', () => {
   it('returns undefined when only one proportion is given', () => {
-    expect(computeBinaryStdDiff(0.2, undefined)).toBeUndefined()
-    expect(computeBinaryStdDiff(undefined, 0.2)).toBeUndefined()
+    expect(computeBinaryStdDiff(20, undefined)).toBeUndefined()
+    expect(computeBinaryStdDiff(undefined, 20)).toBeUndefined()
   })
 
   it('returns undefined for a non-finite denominator', () => {
@@ -321,7 +321,7 @@ describe('computeBinaryStdDiff edge cases', () => {
   })
 
   it('keeps the sign of the difference', () => {
-    expect(computeBinaryStdDiff(0.3, 0.5)).toBeCloseTo(-0.2 / Math.sqrt((0.21 + 0.25) / 2), 12)
+    expect(computeBinaryStdDiff(30, 50)).toBeCloseTo(-0.2 / Math.sqrt((0.21 + 0.25) / 2), 12)
   })
 })
 
