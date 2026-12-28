@@ -117,7 +117,12 @@ describe('CreateTagForm.vue', () => {
 
     expect(createTagMock).toHaveBeenCalledTimes(1)
     expect(createTagMock.mock.calls[0][0]).toMatchObject({ name: 'Active', color: '#1976D2', groups: [group] })
-    expect(wrapper.emitted('created')).toEqual([[{ id: 42, name: 'Active', color: '#1976D2' }]])
+    expect(wrapper.emitted('created')).toEqual([[{
+      id: 42,
+      name: 'Active',
+      color: '#1976D2',
+      groups: [{ id: group.id, name: group.name, color: group.color }],
+    }]])
     expect(alertText(wrapper)).toEqual([tr('components.tags.tagCreatedSuccess', { name: 'Active' })])
 
     vi.advanceTimersByTime(2000)
