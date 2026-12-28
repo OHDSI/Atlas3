@@ -1,21 +1,7 @@
-import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import type { Ref } from 'vue'
 import { isNavigationFailure, onBeforeRouteLeave, useRouter } from 'vue-router'
-
-/**
- * Asks the browser to warn before the tab is closed, refreshed or sent to a
- * typed URL while `isDirty()` is true. Browsers show their own wording; the
- * text cannot be customised.
- */
-export function useBeforeUnloadWarning(isDirty: () => boolean): void {
-  const onBeforeUnload = (event: BeforeUnloadEvent) => {
-    if (!isDirty()) return
-    event.preventDefault()
-    // Older browsers only prompt when returnValue is set.
-    event.returnValue = ''
-  }
-  onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
-  onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
-}
+import { useLeaveConfirmation } from '../components/ui/useLeaveConfirmation'
+export { useBeforeUnloadWarning } from '../components/ui/useLeaveConfirmation'
 
 export interface UnsavedChangesGuard {
   /** True while the in-app "unsaved changes" dialog should be shown. */
@@ -40,42 +26,24 @@ export function useUnsavedChangesGuard(
   options: { onDiscard?: () => void } = {}
 ): UnsavedChangesGuard {
   const router = useRouter()
-  const showDialog = ref(false)
-  let pendingPath: string | null = null
-  let leaveConfirmed = false
+  const guard = useLeaveConfirmation(isDirty)
+  let confirmedPath: string | undefined
 
   onBeforeRouteLeave(to => {
-    if (leaveConfirmed || !isDirty()) {
-      leaveConfirmed = false
+    if (confirmedPath === to.fullPath) {
+      confirmedPath = undefined
       return true
     }
-    if (!showDialog.value) {
-      pendingPath = to.fullPath
-      showDialog.value = true
-    }
-    return false
+    return guard.canLeave(async () => {
+      confirmedPath = to.fullPath
+      try {
+        const failure = await router.push(to.fullPath)
+        if (!isNavigationFailure(failure)) options.onDiscard?.()
+      } finally {
+        confirmedPath = undefined
+      }
+    })
   })
 
-  useBeforeUnloadWarning(isDirty)
-
-  async function confirmLeave() {
-    showDialog.value = false
-    const path = pendingPath
-    pendingPath = null
-    if (path === null) return
-    leaveConfirmed = true
-    const failure = await router.push(path)
-    if (isNavigationFailure(failure)) {
-      leaveConfirmed = false
-      return
-    }
-    options.onDiscard?.()
-  }
-
-  function cancelLeave() {
-    showDialog.value = false
-    pendingPath = null
-  }
-
-  return { showDialog, confirmLeave, cancelLeave }
+  return guard
 }

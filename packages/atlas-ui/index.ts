@@ -58,6 +58,9 @@ export { default as AtlasSwitch } from '../../src/components/ui/AtlasSwitch.vue'
 export { default as AtlasTab } from '../../src/components/ui/AtlasTab.vue'
 export { default as AtlasTabs } from '../../src/components/ui/AtlasTabs.vue'
 export { default as AtlasTextField } from '../../src/components/ui/AtlasTextField.vue'
+export { useLeaveConfirmation, useBeforeUnloadWarning } from '../../src/components/ui/useLeaveConfirmation'
+export { default as AtlasSaveStatus } from '../../src/components/ui/AtlasSaveStatus.vue'
+export { default as AtlasUnsavedChangesDialog } from '../../src/components/ui/AtlasUnsavedChangesDialog.vue'
 export { default as AtlasTooltip } from '../../src/components/ui/AtlasTooltip.vue'
 
 // Chart data types + option-builders for external consumers
