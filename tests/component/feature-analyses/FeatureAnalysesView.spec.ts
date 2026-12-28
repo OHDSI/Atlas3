@@ -215,17 +215,18 @@ describe('FeatureAnalysesView', () => {
     mounted = await mountView('/feature-analyses?perPage=2')
     const { wrapper, router } = mounted
     const pager = wrapper.get('.analysis-list__pagination')
-    const [previous, next] = pager.findAll('button')
+    const previous = pager.get('button[aria-label="Previous page"]')
+    const next = pager.get('button[aria-label="Next page"]')
     const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     try {
       expect(pager.text()).toContain('1-2 of 3')
-      expect(previous!.attributes('disabled')).toBeDefined()
-      await next!.trigger('click')
+      expect(previous.attributes('disabled')).toBeDefined()
+      await next.trigger('click')
       await vi.waitFor(() => expect(router.currentRoute.value.query).toMatchObject({ page: '2', perPage: '2' }))
       expect(wrapper.get('tbody').text()).toContain('Custom SQL')
       expect(pager.text()).toContain('3-3 of 3')
-      expect(next!.attributes('disabled')).toBeDefined()
-      await previous!.trigger('click')
+      expect(next.attributes('disabled')).toBeDefined()
+      await previous.trigger('click')
       await vi.waitFor(() => expect(router.currentRoute.value.query.page).toBe('1'))
       expect(wrapper.get('tbody').text()).not.toContain('Custom SQL')
     } finally {
@@ -413,8 +414,8 @@ describe('FeatureAnalysesView', () => {
 
     // After i18n migration the empty-state label uses generic "No data" (common.noData)
     expect(mounted.wrapper.text()).toContain(tr('featureAnalyses.list.empty'))
-    const state = mounted.wrapper.vm as unknown as { rangeDisplay: string; deleteMessage: string }
-    expect(state.rangeDisplay).toBe('0-0 of 0')
+    const state = mounted.wrapper.vm as unknown as { deleteMessage: string }
+    expect(mounted.wrapper.find('.analysis-list__pagination').exists()).toBe(false)
     expect(state.deleteMessage).toBe('')
   })
 

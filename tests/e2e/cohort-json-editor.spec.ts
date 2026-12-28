@@ -41,7 +41,7 @@ test.describe('Cohort JSON editor', () => {
 
     await page.route('**/WebAPI/cohortdefinition/1', async route => {
       if (route.request().method() !== 'GET') {
-        await route.continue()
+        await route.fallback()
         return
       }
       await route.fulfill({

@@ -393,9 +393,9 @@ const showBigQuery = computed(() => form.dialect === 'bigquery')
 
 // Validation rules (use tv for non-reactive string values)
 const rules = {
-  required: (v: string) => !!v || tv('configuration.viewEdit.source.validation.empty'),
+  required: (v: string) => !!v || tv('common.requiredField'),
   validKey: (v: string) =>
-    /^[a-zA-Z0-9_-]+$/.test(v) || tv('configuration.viewEdit.source.validation.empty'),
+    /^[a-zA-Z0-9_-]+$/.test(v) || tv('configuration.viewEdit.source.validation.invalidKey'),
 }
 
 // Watch for dialog open/close

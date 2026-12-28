@@ -88,7 +88,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useTimelineFilters } from '@/composables/useTimelineFilters'
+import { useTimelineFilters, type TimelinePoint } from '@/composables/useTimelineFilters'
 import { useProfileStore } from '@/stores/profile'
 import { useThemeStore } from '@/stores/theme'
 import { useI18n } from '@/composables/useI18n'
@@ -162,6 +162,30 @@ function escapeHtml(s: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
+}
+
+// Events left out of a highlight, while at least one is highlighted. They stay
+// visible for context, but grey and see-through so the colours stand out.
+const DIMMED_COLOR = 'rgba(150, 150, 150, 0.3)'
+
+function isHighlighted(pt: TimelinePoint): boolean {
+  return pt.color !== DEFAULT_HIGHLIGHT_COLOR
+}
+
+const anyHighlighted = computed(() =>
+  chartSeries.value.some(d => d.points.some(isHighlighted))
+)
+
+function pointColor(pt: TimelinePoint): string {
+  if (isHighlighted(pt)) return pt.color
+  return anyHighlighted.value ? DIMMED_COLOR : pt.domainColor
+}
+
+// ECharts paints a series' data in order, so highlighted events go last and
+// land on top of the dense rest. The sort is stable: order is kept otherwise.
+function paintOrder(points: TimelinePoint[]): TimelinePoint[] {
+  if (!anyHighlighted.value) return points
+  return [...points].sort((a, b) => Number(isHighlighted(a)) - Number(isHighlighted(b)))
 }
 
 interface SeriesDatum {
@@ -238,12 +262,12 @@ const option = computed(() => {
           style: api.style(),
         }
       },
-      data: d.points.map<SeriesDatum>(pt => ({
+      data: paintOrder(d.points).map<SeriesDatum>(pt => ({
         name: pt.conceptName,
         value: [pt.startDay, pt.endDay, d.domain, pt.jitter],
         isRange: pt.isRange,
         itemStyle: {
-          color: pt.color === DEFAULT_HIGHLIGHT_COLOR ? pt.domainColor : pt.color,
+          color: pointColor(pt),
         },
       })),
       markLine:

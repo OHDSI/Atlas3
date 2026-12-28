@@ -230,37 +230,40 @@
             </td>
             <td class="cohort-table__col-actions">
               <div class="cohort-table__actions">
-                <AtlasIconButton
-                  :title="t('common.preview').value"
-                  v-bind="{ ariaLabel: t('common.preview').value }"
-                  icon="mdi-printer-outline"
-                  variant="text"
-                  size="sm"
-                  data-testid="cohort-table-print-friendly"
-                  @click.stop="$emit('show-info', cohort)"
-                />
-                <AtlasIconButton
-                  title="Clone"
-                  v-bind="{ ariaLabel: t('common.duplicate').value }"
-                  icon="mdi-content-copy"
-                  variant="text"
-                  size="sm"
-                  data-testid="cohort-table-copy"
-                  :disabled="!canCopy || copyingId === cohort.id"
-                  :loading="copyingId === cohort.id"
-                  @click.stop="$emit('copy', cohort)"
-                />
-                <AtlasIconButton
-                  :title="t('common.delete').value"
-                  v-bind="{ ariaLabel: t('common.delete').value }"
-                  icon="mdi-delete-outline"
-                  variant="text"
-                  tone="danger"
-                  size="sm"
-                  data-testid="cohort-table-delete"
-                  :disabled="!access.canDelete(cohort.id)"
-                  @click.stop="$emit('delete', cohort)"
-                />
+                <DisabledReasonTooltip :action="t('common.preview').value">
+                  <AtlasIconButton
+                    v-bind="{ ariaLabel: t('common.preview').value }"
+                    icon="mdi-printer-outline"
+                    variant="text"
+                    size="sm"
+                    data-testid="cohort-table-print-friendly"
+                    @click.stop="$emit('show-info', cohort)"
+                  />
+                </DisabledReasonTooltip>
+                <DisabledReasonTooltip :action="t('common.duplicate').value">
+                  <AtlasIconButton
+                    v-bind="{ ariaLabel: t('common.duplicate').value }"
+                    icon="mdi-content-copy"
+                    variant="text"
+                    size="sm"
+                    data-testid="cohort-table-copy"
+                    :disabled="!canCopy || copyingId === cohort.id"
+                    :loading="copyingId === cohort.id"
+                    @click.stop="$emit('copy', cohort)"
+                  />
+                </DisabledReasonTooltip>
+                <DisabledReasonTooltip :action="t('common.delete').value">
+                  <AtlasIconButton
+                    v-bind="{ ariaLabel: t('common.delete').value }"
+                    icon="mdi-delete-outline"
+                    variant="text"
+                    tone="danger"
+                    size="sm"
+                    data-testid="cohort-table-delete"
+                    :disabled="!access.canDelete(cohort.id)"
+                    @click.stop="$emit('delete', cohort)"
+                  />
+                </DisabledReasonTooltip>
               </div>
             </td>
           </tr>
@@ -274,6 +277,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from '@/composables/useI18n'
+import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import { lastTouchedDate } from '@/utils/date-format'
 import { useEntityAccessFor } from '@/composables/useEntityAccess'
 import type { CohortDefinitionSummary } from '@/models/webapi.types'

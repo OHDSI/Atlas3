@@ -157,6 +157,7 @@ describe('TrexSQLCacheSection notifications', () => {
     // Real timers: the setTimeout(poll, 2000) scheduled after the build never
     // fires during the test, so the "started" notification is not overwritten.
     await wrapper.find('.build-btn').trigger('click')
+    await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
     await flushPromises()
 
     const bar = snackbar(wrapper)
@@ -172,6 +173,7 @@ describe('TrexSQLCacheSection notifications', () => {
 
     const wrapper = await mountSection()
     await wrapper.find('.build-btn').trigger('click')
+    await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
     await flushPromises()
 
     expect(snackbar(wrapper).text()).toContain('Cache build started')
@@ -184,6 +186,7 @@ describe('TrexSQLCacheSection notifications', () => {
 
     const wrapper = await mountSection()
     await wrapper.find('.build-btn').trigger('click')
+    await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
     await flushPromises()
 
     const bar = snackbar(wrapper)
@@ -198,6 +201,7 @@ describe('TrexSQLCacheSection notifications', () => {
 
     const wrapper = await mountSection()
     await wrapper.find('.build-btn').trigger('click')
+    await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
     await flushPromises()
 
     expect(snackbar(wrapper).text()).toContain('Failed to start cache build')
@@ -219,6 +223,7 @@ describe('TrexSQLCacheSection notifications', () => {
     getCacheStatus.mockResolvedValueOnce({ ...notBuilt(), status: 'ready' })
 
     await wrapper.find('.build-btn').trigger('click')
+    await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
     await flushPromises()
     // pollCacheStatus schedules setTimeout(poll, 2000)
     await vi.advanceTimersByTimeAsync(2000)
@@ -248,6 +253,7 @@ describe('TrexSQLCacheSection notifications', () => {
     })
 
     await wrapper.find('.build-btn').trigger('click')
+    await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
     await flushPromises()
     await vi.advanceTimersByTimeAsync(2000)
     await flushPromises()
@@ -276,6 +282,7 @@ describe('TrexSQLCacheSection notifications', () => {
     })
 
     await wrapper.find('.build-btn').trigger('click')
+    await wrapper.get('[data-testid="cache-build-confirm"]').trigger('click')
     await flushPromises()
     await vi.advanceTimersByTimeAsync(2000)
     await flushPromises()

@@ -145,6 +145,11 @@ const TagSchema = z
 // on the wire by `criteriaType`)
 // ============================================================================
 
+// WebAPI writes an unset aggregate as null. Demographic criteria never have one.
+const CriteriaItemAggregateSchema = FeatureAnalysisAggregateSchema.nullish().transform(
+  aggregate => aggregate ?? undefined
+)
+
 export interface FeatureAnalysisCriteriaGroupItem {
   id?: number
   name: string
@@ -158,7 +163,7 @@ export const FeatureAnalysisCriteriaGroupItemSchema = z
     id: z.number().optional(),
     name: z.string(),
     criteriaType: z.literal('CriteriaGroup'),
-    aggregate: FeatureAnalysisAggregateSchema.optional(),
+    aggregate: CriteriaItemAggregateSchema,
     expression: CriteriaGroupSchema,
   })
   .passthrough()
@@ -176,7 +181,7 @@ export const FeatureAnalysisWindowedCriteriaItemSchema = z
     id: z.number().optional(),
     name: z.string(),
     criteriaType: z.literal('WindowedCriteria'),
-    aggregate: FeatureAnalysisAggregateSchema.optional(),
+    aggregate: CriteriaItemAggregateSchema,
     expression: WindowedCriteriaSchema,
   })
   .passthrough()
@@ -194,7 +199,7 @@ export const FeatureAnalysisDemographicCriteriaItemSchema = z
     id: z.number().optional(),
     name: z.string(),
     criteriaType: z.literal('DemographicCriteria'),
-    aggregate: FeatureAnalysisAggregateSchema.optional(),
+    aggregate: CriteriaItemAggregateSchema,
     expression: DemographicCriteriaSchema,
   })
   .passthrough()

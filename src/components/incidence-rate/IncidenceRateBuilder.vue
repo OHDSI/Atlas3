@@ -346,6 +346,7 @@ import ConceptSetEditor from '@/components/concepts/ConceptSetEditor.vue'
 import TagSelectionDialog from '@/components/tags/TagSelectionDialog.vue'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import { isNameTooLong } from '@/utils/asset-name'
 import { exportIncidenceRate, importIncidenceRate } from '@/services/incidence-rate.service'
 import { logger } from '@/utils/logger'
 import { assignedTags } from '@/utils/asset-tags'
@@ -612,6 +613,7 @@ const saveDisabledReason = computed<string>(() =>
     entity: tv('const.entityName.incidenceRate'),
     isNew: irId.value === null,
     hasName: !!store.currentIR?.name?.trim(),
+    nameTooLong: isNameTooLong(store.currentIR?.name),
     hasPermission: canSave.value,
     isPreviewing: store.isPreviewMode,
     isSaving: saving.value,

@@ -11,6 +11,7 @@
       presentation="page"
       @update:model-value="onEditorVisibilityChange"
       @save="onSaved"
+      @created-copy="openCreatedCopy"
       @back-to-current="backToCurrent"
     />
   </AtlasPageShell>
@@ -92,6 +93,14 @@ async function onSaved(conceptSet: ConceptSet) {
   if (conceptSet.id === undefined || conceptSet.id === null) return
 
   await router.replace({
+    name: 'conceptset-edit',
+    params: { id: String(conceptSet.id) },
+  })
+}
+
+async function openCreatedCopy(conceptSet: ConceptSet) {
+  if (conceptSet.id === undefined || conceptSet.id === null) return
+  await router.push({
     name: 'conceptset-edit',
     params: { id: String(conceptSet.id) },
   })

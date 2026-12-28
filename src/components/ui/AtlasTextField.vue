@@ -44,6 +44,7 @@ interface Props {
   label?: string
   hint?: string
   error?: string
+  optionalLabel?: string
   required?: boolean
   disabled?: boolean
   readonly?: boolean
@@ -61,6 +62,7 @@ const props = withDefaults(defineProps<Props>(), {
   label: undefined,
   hint: undefined,
   error: undefined,
+  optionalLabel: undefined,
   required: false,
   disabled: false,
   readonly: false,
@@ -85,7 +87,8 @@ const rootComponent = computed(() => (props.multiline ? VTextarea : VTextField))
 
 const displayLabel = computed(() => {
   if (!props.label) return undefined
-  return props.required ? `${props.label} *` : props.label
+  if (props.required) return `${props.label} *`
+  return props.optionalLabel ? `${props.label} (${props.optionalLabel})` : props.label
 })
 
 const errorMessages = computed(() => (props.error ? [props.error] : undefined))

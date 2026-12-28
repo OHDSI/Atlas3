@@ -17,7 +17,7 @@
         "changeColumns": "Change Columns"
       }
     },
-    "itemsPerPage": "Rows per page:"
+    "itemsPerPage": "Items per page:"
   },
   "format": {
     "number": "# ###.##",
@@ -181,6 +181,7 @@
     "datasources": "Data Sources",
     "featureAnalyses": "Feature Analyses",
     "feedback": "Feedback",
+    "reportIssue": "Report issue",
     "incidenceRates": "Incidence Rates",
     "jobs": "Jobs",
     "pathways": "Cohort Pathways",
@@ -343,8 +344,12 @@
         "generate": "Generate",
         "stopping": "Stopping…",
         "cancel": "Cancel",
-        "rerun": "Rerun"
+        "rerun": "Rerun",
+        "generateSelected": "Generate selected ({count})",
+        "rerunAll": "Rerun all ({count})"
       },
+      "selectAllSources": "Select all data sources",
+      "selectSource": "Select data source {name}",
       "noWritePermission": "You do not have permission to run jobs against this source",
       "previousRuns": "Previous runs",
       "notRun": "Not run",
@@ -696,7 +701,8 @@
       "ninetyDayFollowUp": "90-day follow-up (0 to 90 days after)",
       "oneYearFollowUp": "1-year follow-up (0 to 365 days after)",
       "allTimeAfterIndex": "All time after index",
-      "eventOverlapsWithIndex": "event overlaps with index"
+      "eventOverlapsIndexPeriod": "Event overlaps index start to index end",
+      "eventOverlapsIndexDate": "Event overlaps index date"
     },
     "conceptSetPicker": {
       "setCountOne": "1 set",
@@ -1677,7 +1683,12 @@
     "errors": {
       "recordCountsFailed": "Failed to load record counts for the selected source.",
       "recordCountsFailedFor": "Record counts could not be loaded from {source}."
-    }
+    },
+    "startTitle": "Start by searching for a concept",
+    "startHint": "Type at least 3 characters above, then press Enter to see results.",
+    "startHintEmbedded": "Type at least 3 characters above, then press Enter or click Search.",
+    "tryDifferentTerm": "Try a different term or spelling.",
+    "noFilterMatches": "No concepts match the current filters"
   },
   "cs": {
     "browser": {
@@ -2199,7 +2210,7 @@
         },
         "label": "Source Key:",
         "validation": {
-          "empty": "Source name is empty"
+          "invalidKey": "Use only letters, numbers, hyphens and underscores"
         }
       },
       "username": {
@@ -2229,7 +2240,9 @@
     "qualifyingCohort": "Qualifying cohort",
     "ofEntry": "of entry",
     "unnamedRule": "Unnamed Rule",
-    "statsLoadFailed": "Failed to fetch inclusion stats"
+    "statsLoadFailed": "Failed to fetch inclusion stats",
+    "range": "95% range: {low}–{high}",
+    "sampleNote": "Estimated from a {rate}% patient sample"
   },
   "cohortDefinitions": {
     "cohort": {
@@ -2550,6 +2563,8 @@
     "loadFailed": "Failed to fetch concept set",
     "createFailed": "Failed to create concept set",
     "updateFailed": "Failed to update concept set",
+    "created": "Concept set created",
+    "updated": "Concept set saved",
     "copyFailed": "Failed to copy concept set",
     "nameExists": "A concept set with this name already exists. Choose a different name.",
     "tagAssignFailed": "Failed to assign tag \"{name}\"",
@@ -2714,7 +2729,9 @@
     "saveSuccess": "Version saved as current successfully",
     "saveError": "Failed to save version as current. Please try again.",
     "filterClear": "Clear filters",
-    "loadError": "Failed to load version history"
+    "loadError": "Failed to load version history",
+    "unavailable": "Version {version} could not be opened",
+    "showingCurrent": "The current version is shown instead."
   },
   "incidenceRate": {
     "editor": {
@@ -2822,7 +2839,14 @@
       "listFilesFailed": "Failed to list cache files: {status} {detail}",
       "deleteFailed": "Failed to delete cache: {status} {detail}",
       "inclusionStatsFailed": "Inclusion stats failed: {detail}"
-    }
+    },
+    "buildDialogTitle": "Build cache for {name}",
+    "buildModeLabel": "What to copy",
+    "buildModeFull": "Full copy: every patient, exact counts",
+    "buildModeSample": "Patient sample: smaller and faster, counts are estimates with 95% ranges",
+    "samplePercentLabel": "Sample size (% of patients)",
+    "samplePercentHint": "The same patients are kept on every rebuild",
+    "samplePercentInvalid": "Enter a number from {min} to {max}"
   },
   "pathway": {
     "results": {
@@ -2912,6 +2936,16 @@
       "deleted": "API key deleted",
       "revokeError": "Failed to revoke API key",
       "deleteError": "Failed to delete API key"
+    },
+    "admin": {
+      "title": "API Keys",
+      "help": "Every user's API keys. Revoke a key to stop it working immediately, or delete it to remove it entirely. Key values are never shown.",
+      "empty": "No user has created an API key.",
+      "filter": "Filter by owner or key name",
+      "showDisabled": "Show revoked keys",
+      "owner": "Owner",
+      "revokeConfirm": "Revoke the key '{name}' of {owner}? It will stop working immediately.",
+      "deleteConfirm": "Permanently delete the key '{name}' of {owner}? This cannot be undone."
     },
     "create": {
       "eyebrow": "NEW KEY",

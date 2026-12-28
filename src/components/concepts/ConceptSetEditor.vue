@@ -950,6 +950,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean]
   save: [conceptSet: ConceptSet]
   apply: [conceptSet: ConceptSet]
+  'created-copy': [conceptSet: ConceptSet]
   delete: [id: number | string]
   'back-to-current': []
 }>()
@@ -1375,30 +1376,25 @@ watch(
 // when the editor opened, which marked a freshly-opened set as
 // dirty before the user had touched anything.
 
+async function loadVersionCount(id: ConceptSet['id']): Promise<void> {
+  // An embedded id is a cohort-local CodesetId — querying /conceptset/{id}/version
+  // with it would fetch an unrelated repository set's history.
+  if (props.embedded || !id || typeof id !== 'number') {
+    versionCount.value = 0
+    return
+  }
+  try {
+    const versions = await getConceptSetVersions(id)
+    if (props.conceptSet?.id === id) versionCount.value = versions.length
+  } catch (err) {
+    if (props.conceptSet?.id !== id) return
+    logger.error('ConceptSetEditor', 'Failed to load version count', err)
+    versionCount.value = 0
+  }
+}
+
 // Load version count when concept set changes
-watch(
-  () => props.conceptSet?.id,
-  async id => {
-    // An embedded id is a cohort-local CodesetId — querying /conceptset/{id}/version
-    // with it would fetch an unrelated repository set's history.
-    if (props.embedded) {
-      versionCount.value = 0
-      return
-    }
-    if (id && typeof id === 'number') {
-      try {
-        const versions = await getConceptSetVersions(id)
-        versionCount.value = versions.length
-      } catch (err) {
-        logger.error('ConceptSetEditor', 'Failed to load version count', err)
-        versionCount.value = 0
-      }
-    } else {
-      versionCount.value = 0
-    }
-  },
-  { immediate: true }
-)
+watch(() => props.conceptSet?.id, loadVersionCount, { immediate: true })
 
 // ============================================================================
 // Methods
@@ -1438,6 +1434,7 @@ async function onSave() {
     if (editorClosed() || (!result && original !== store.currentSet)) return
     if (result) {
       const savedId = result?.id
+      if (updating) void loadVersionCount(savedId)
       if (savedId !== undefined && savedId !== null) {
         const savedEditor = store.currentSet
         const tagResult = await store.syncTags(savedId, tagsBeforeSave, tagsToPersist)
@@ -1462,6 +1459,7 @@ async function onSave() {
         return
       }
       hasUnsavedChanges.value = false
+      notify.success(tv(updating ? 'conceptSets.updated' : 'conceptSets.created'))
       emit('save', result)
       if (!isPagePresentation.value) {
         emit('update:modelValue', false)
@@ -1926,6 +1924,7 @@ async function onOptimizeCreate(payload: { name: string; items: ConceptSetItem[]
     notify.success(
       tv('cs.manager.optimizeCreated', { name: created.name })
     )
+    emit('created-copy', created)
   } finally {
     optimizeSaving.value = false
   }

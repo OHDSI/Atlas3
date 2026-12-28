@@ -162,6 +162,7 @@ describe('ConceptSetEditor optimize', () => {
     expect(useNotifications().items).toEqual([
       expect.objectContaining({ severity: 'success', title: 'Created concept set "Diabetes - OPTIMIZED"' }),
     ])
+    expect(w.emitted('created-copy')).toEqual([[expect.objectContaining({ id: 8 })]])
   })
 
   it('keeps the dialog open and reports a failed create', async () => {
