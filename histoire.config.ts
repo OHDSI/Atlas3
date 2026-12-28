@@ -8,9 +8,9 @@ export default defineConfig({
   theme: {
     title: 'Atlas UI',
     logo: {
-      square: '/src/assets/icons/atlas-ui-library-logo.svg',
-      light: '/src/assets/icons/atlas-ui-library-logo.svg',
-      dark: '/src/assets/icons/atlas-ui-library-logo-dark.svg',
+      square: './src/assets/icons/atlas-ui-library-logo.svg',
+      light: './src/assets/icons/atlas-ui-library-logo.svg',
+      dark: './src/assets/icons/atlas-ui-library-logo-dark.svg',
     },
     logoHref: 'https://github.com/OHDSI/Atlas3',
     colors: {
@@ -30,6 +30,8 @@ export default defineConfig({
   },
   storyMatch: ['src/components/ui/**/*.story.vue'],
   vite: {
+    // Histoire's sandbox uses top-level await. Atlas itself still targets ES2020.
+    build: { target: 'es2022' },
     base: '/Atlas3/',
     resolve: {
       alias: {
@@ -41,6 +43,7 @@ export default defineConfig({
     groups: [
       { id: 'top', title: '' },
       { id: 'components', title: 'Components' },
+      { id: 'charts', title: 'Charts' },
     ],
   },
 })

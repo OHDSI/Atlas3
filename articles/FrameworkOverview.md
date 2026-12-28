@@ -4,7 +4,7 @@ A comprehensive guide to the technologies, tools, and frameworks that make up th
 
 ## Core Technologies
 
-### Frontend Framework: Vue.js 3.4+
+### Frontend Framework: Vue.js 3.5+
 **Purpose**: Progressive reactive UI framework  
 **Key Features**:
 - Composition API with `<script setup>` syntax (recommended pattern)
@@ -29,7 +29,7 @@ A comprehensive guide to the technologies, tools, and frameworks that make up th
 
 ## Build & Deployment
 
-### Vite 5.4+
+### Vite 7.3+
 **Purpose**: Modern, fast build tool and dev server  
 **Key Commands**:
 ```bash
@@ -54,7 +54,7 @@ The `npm run build` command:
 
 ## UI & Components
 
-### Vuetify 3.5+
+### Vuetify 3.13+
 **Purpose**: Material Design component library for Vue  
 **Features**:
 - Pre-built components (buttons, cards, modals, data tables, etc.)
@@ -80,7 +80,7 @@ The `npm run build` command:
 
 ## State Management & Routing
 
-### Pinia 2.1+
+### Pinia 3
 **Purpose**: Vue state management store  
 **Patterns**:
 - Define stores in `src/stores/` as composables
@@ -92,7 +92,7 @@ The `npm run build` command:
 
 **Docs**: https://pinia.vuejs.org/
 
-### Vue Router 4.2+
+### Vue Router 4.6+
 **Purpose**: Client-side routing  
 **Key Points**:
 - Routes defined in `src/router/`
@@ -127,7 +127,7 @@ The `npm run build` command:
 
 ## Code Quality & Standards
 
-### ESLint 8.55+
+### ESLint 10
 **Purpose**: Static code analysis and linting  
 **Configuration**:
 - Vue 3 recommended rules via `eslint-plugin-vue`
@@ -137,7 +137,8 @@ The `npm run build` command:
 
 **Run Linting**:
 ```bash
-npm run lint     # Lint and auto-fix issues
+npm run lint     # Check for lint errors
+npm run lint:fix # Apply automatic fixes
 ```
 
 **Git Hook**: Linting runs automatically before every commit via Husky (blocks commits with lint errors)
@@ -174,7 +175,7 @@ git commit --no-verify
 
 ## Testing
 
-### Vitest 1.6+
+### Vitest 4.1+
 **Purpose**: Unit testing framework (Vite-native, fast)  
 **Features**:
 - Global test APIs (`describe`, `it`, `expect`)
@@ -198,7 +199,7 @@ npm run type-check             # Verify TypeScript (no runtime)
 
 **See**: [vitest.config.ts](../vitest.config.ts) and [TestVueComponents_HOWTO.md](TestVueComponents_HOWTO.md)
 
-### Playwright 1.40+
+### Playwright 1.66+
 **Purpose**: End-to-end (E2E) browser testing  
 **Features**:
 - Automated browser testing across Chrome (Chromium)
@@ -234,7 +235,7 @@ npm run test:e2e:report       # View HTML report from last run
 
 ## Validation & Data
 
-### Zod 3.22+
+### Zod 4.6+
 **Purpose**: Runtime schema validation and type inference  
 **Use Cases**:
 - Validate API responses before using in app
@@ -265,7 +266,7 @@ type User = z.infer<typeof userSchema>
 - Tree-shakeable (only import what you use)
 - Timezone and locale support
 
-### Data Visualization: ECharts 6.0+ with vue-echarts 8.0+
+### Data Visualization: ECharts 6.0+ with vue-echarts 8.4+
 - Reactive charting library
 - Vue component wrapper for easy integration
 - Pie, bar, line, scatter plot support
@@ -274,7 +275,7 @@ type User = z.infer<typeof userSchema>
 - Generate unique identifiers for records, requests, etc.
 - Multiple algorithms (v4 for random, etc.)
 
-### CSV Parsing: papaparse 5.5+
+### CSV Parsing: papaparse 5.7+
 - Parse CSV files for import/export workflows
 
 ### VueUse: @vueuse/core 14.0+
@@ -287,7 +288,14 @@ type User = z.infer<typeof userSchema>
 
 ## Development & Documentation
 
-### Histoire 0.17+
+### Histoire 1.0.0-beta.8
+
+Keep Histoire and its Vue plugin on the same version. This beta pins vulnerable
+versions of `cross-spawn`, `tar`, `zod` and `@modelcontextprotocol/server`.
+The npm overrides apply only to this beta. When upgrading, remove that block,
+refresh the lockfile and run `npm ci`, `npm audit` and `npm run ui:build`.
+Check that the new release resolves patched versions before merging.
+
 **Purpose**: Storybook-like component documentation  
 **Commands**:
 ```bash

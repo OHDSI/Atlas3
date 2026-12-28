@@ -72,7 +72,7 @@
     "@axe-core/playwright": "^4.14.1",
     "@eslint/compat": "^2.0.0",
     "@eslint/js": "^10.0.0",
-    "@histoire/plugin-vue": "1.0.0-beta.1",
+    "@histoire/plugin-vue": "1.0.0-beta.8",
     "@microsoft/api-extractor": "^7.60.1",
     "@playwright/test": "1.66.1",
     "@stryker-mutator/core": "10.3.0",
@@ -93,7 +93,7 @@
     "eslint-plugin-vuejs-accessibility": "^2.6.3",
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.0.0",
-    "histoire": "1.0.0-beta.1",
+    "histoire": "1.0.0-beta.8",
     "husky": "^9.1.7",
     "jsdom": "^27.1.0",
     "prettier": "^3.10.3",
@@ -107,5 +107,13 @@
     "vitest": "4.1.12",
     "vue-eslint-parser": "^10.0.0",
     "vue-tsc": "^3.4.5"
+  },
+  "overrides": {
+    "histoire@1.0.0-beta.8": {
+      "cross-spawn": "^7.1.2",
+      "@modelcontextprotocol/server": "^2.3.0",
+      "tar": "^8.0.2",
+      "zod": "$zod"
+    }
   }
 }
