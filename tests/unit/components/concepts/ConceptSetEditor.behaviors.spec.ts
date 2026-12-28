@@ -545,6 +545,12 @@ describe('ConceptSetEditor behaviors', () => {
 
   describe('primary button', () => {
 
+    it('lets a named draft from the creation dialog be saved without another edit', async () => {
+      const w = await mountReady({ presentation: 'page', conceptSet: { name: 'Draft', items: [] } })
+      expect(primary(w).attributes('disabled')).toBeUndefined()
+      expect(w.find('[data-testid="cs-editor-unsaved-indicator"]').exists()).toBe(true)
+    })
+
     it('stays disabled until there is something to save (#645)', async () => {
       const w = await mountReady({ presentation: 'page' })
       expect(primary(w).attributes('disabled')).toBeDefined()

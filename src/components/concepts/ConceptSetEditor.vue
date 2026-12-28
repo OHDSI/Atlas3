@@ -1364,7 +1364,8 @@ watch(
       form.value = {
         name: newSet.name || '',
       }
-      hasUnsavedChanges.value = false
+      // A name entered in the creation dialog is already an unsaved edit.
+      hasUnsavedChanges.value = isPagePresentation.value && !isEditMode.value && !!form.value.name.trim()
     } else {
       // Reset form for new concept set
       form.value = {
