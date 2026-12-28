@@ -68,6 +68,8 @@ console.log(
 export default {
   packageManager: 'npm',
   testRunner: 'vitest',
+  plugins: ['@stryker-mutator/*', './scripts/stryker-vue-macros.mjs'],
+  ignorers: ['vue-compiler-macros'],
   vitest: { configFile: 'vitest.config.ts' },
   coverageAnalysis: 'perTest',
   reporters: ['html', 'clear-text', 'progress', 'json'],
