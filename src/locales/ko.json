@@ -98,8 +98,7 @@
     "jobs": "실행내역",
     "pathways": "코호트 경로",
     "incidenceRates": "Incidence Rates",
-    "analysis": "분석",
-    "profiles": "프로필"
+    "analysis": "분석"
   },
   "options": {
     "after": "다음",
@@ -1116,6 +1115,8 @@
     }
   },
   "profiles": {
+    "findAPerson": "환자 찾기",
+    "openFullProfile": "전체 프로필 열기",
     "personId": "사람(Person) ID",
     "highlightNone": "없음",
     "gender": "성별",

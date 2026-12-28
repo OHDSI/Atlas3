@@ -185,8 +185,7 @@
     "jobs": "Jobs",
     "pathways": "Cohort Pathways",
     "docs": "User manual",
-    "analysis": "Analysis",
-    "profiles": "Profiles"
+    "analysis": "Analysis"
   },
   "route": {
     "home": {
@@ -2056,6 +2055,7 @@
     }
   },
   "profiles": {
+    "openFullProfile": "Open full profile",
     "personId": "Person Id",
     "searchConceptsToHighlight": "Search concepts to highlight",
     "highlightNone": "None",

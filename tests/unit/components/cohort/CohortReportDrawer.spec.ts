@@ -76,6 +76,9 @@ describe('CohortReportDrawer', () => {
     const profile = wrapper.getComponent({ name: 'ProfileSidePanel' })
     expect(profile.props()).toMatchObject({ sourceKey: 'CCAE', personId: '42', cohortId: 1 })
     expect(wrapper.find('.text-h6').text()).toContain('42')
+    const action = wrapper.get('[data-testid="open-full-profile"]')
+    expect(action.attributes('target')).toBe('_blank')
+    expect(action.attributes('rel')).toContain('noopener')
 
     await wrapper.get('[data-testid="report-drawer-back"]').trigger('click')
     expect(wrapper.emitted('back')).toHaveLength(1)
@@ -85,6 +88,7 @@ describe('CohortReportDrawer', () => {
     const withPerson = mountDrawer({ reportType: 'profile', personId: '42' }).find('.text-h6').text()
     const wrapper = mountDrawer({ reportType: 'profile', personId: null })
     expect(wrapper.find('[data-testid="stub-profile"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="open-full-profile"]').exists()).toBe(false)
     expect(wrapper.find('.text-h6').text()).not.toBe(withPerson)
     expect(wrapper.find('.text-h6').text()).not.toContain('42')
   })
@@ -106,6 +110,7 @@ describe('CohortReportDrawer', () => {
     expect(wrapper.find('[data-testid="stub-inclusion"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="stub-samples"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="stub-profile"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="open-full-profile"]').exists()).toBe(false)
   })
 
   it('renders no content while closed', () => {

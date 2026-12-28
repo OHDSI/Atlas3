@@ -237,6 +237,26 @@ describe('DataSourcesView', () => {
     })
   })
 
+  it('offers person lookup only for a selected CDM source', async () => {
+    const source = createMockDataSource({ sourceId: 1, sourceKey: 'CDM_A' })
+    const resultsOnly = createMockDataSource({
+      sourceId: 2, sourceKey: 'RESULTS', daimons: source.daimons.filter(d => d.daimonType === 'Results'),
+    })
+    mockListDataSources.mockResolvedValue([source, resultsOnly])
+    wrapper = mountComponent()
+    await flushPromises()
+    const lookup = () => wrapper.find('[data-testid="find-person"]')
+    store.selectedSourceId = 1
+    await wrapper.vm.$nextTick()
+    expect(lookup().attributes('aria-label')).toBe(tr('profiles.findAPerson'))
+    store.selectedSourceId = 2
+    await wrapper.vm.$nextTick()
+    expect(lookup().exists()).toBe(false)
+    store.selectedSourceId = null
+    await wrapper.vm.$nextTick()
+    expect(lookup().exists()).toBe(false)
+  })
+
   describe('Header Display', () => {
     it('should show source name and report type in subtitle when both selected', async () => {
       const mockSource = createMockDataSource({ sourceId: 1, sourceName: 'Test Database', sourceKey: 'TEST' })

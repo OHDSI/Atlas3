@@ -121,8 +121,7 @@
     "incidenceRates": "発生率",
     "jobs": "ジョブ",
     "pathways": "コホートパスウェイ",
-    "analysis": "解析",
-    "profiles": "プロファイル"
+    "analysis": "解析"
   },
   "route": {
     "home": {
@@ -1426,6 +1425,8 @@
     }
   },
   "profiles": {
+    "findAPerson": "人物を検索",
+    "openFullProfile": "プロフィール全体を開く",
     "personId": "人ID",
     "highlightNone": "なし",
     "gender": "性別",

@@ -229,14 +229,13 @@ afterEach(() => {
 })
 
 describe('NavBar core navigation', () => {
-  it('renders the core sections in order with translated titles', async () => {
+  it('renders the four core sections in order with translated titles', async () => {
     wrapper = await mountNav()
     expect(navLinks(wrapper).map(l => l.text())).toEqual([
       tr('navigation.datasources'),
       tr('navigation.conceptsets'),
       tr('navigation.cohortdefinitions'),
       tr('navigation.analysis'),
-      tr('navigation.profiles'),
     ])
   })
 
@@ -246,31 +245,14 @@ describe('NavBar core navigation', () => {
       await link.trigger('click')
     }
     await flushPromises()
-    expect(h.push.mock.calls.map(c => c[0])).toEqual([
-      '/datasources',
-      '/concepts',
-      '/cohorts',
-      '/analysis',
-      '/profiles',
-    ])
+    expect(h.push.mock.calls.map(c => c[0])).toEqual(['/datasources', '/concepts', '/cohorts', '/analysis'])
   })
 
   it('hides core items disabled by configuration', async () => {
     h.config.disabledCore = ['analysis']
     wrapper = await mountNav()
     expect(navLinks(wrapper).map(l => l.text())).not.toContain(tr('navigation.analysis'))
-    expect(navLinks(wrapper)).toHaveLength(4)
-  })
-
-  it('marks Profiles active on a person profile but not on the API keys page', async () => {
-    h.currentPath.value = '/profiles/SYNPUF/7'
-    wrapper = await mountNav()
-    expect(activeLabels(wrapper)).toEqual([tr('navigation.profiles')])
-    wrapper.unmount()
-
-    h.currentPath.value = '/profile/api-keys'
-    wrapper = await mountNav()
-    expect(activeLabels(wrapper)).toEqual([])
+    expect(navLinks(wrapper)).toHaveLength(3)
   })
 
   it('marks the item matching the current route as active', async () => {
@@ -335,7 +317,7 @@ describe('NavBar plugin menu items', () => {
     })
     wrapper = await mountNav()
     expect(logger.error).toHaveBeenCalled()
-    expect(navLinks(wrapper)).toHaveLength(5)
+    expect(navLinks(wrapper)).toHaveLength(4)
   })
 
   it('reloads menu items when a watched plugin finishes loading, not on other states', async () => {

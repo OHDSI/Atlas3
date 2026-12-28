@@ -98,8 +98,7 @@
     "jobs": "执行历史",
     "pathways": "队列路径",
     "incidenceRates": "Incidence Rates",
-    "analysis": "分析",
-    "profiles": "数据概要"
+    "analysis": "分析"
   },
   "options": {
     "after": "在  之后",
@@ -1116,6 +1115,8 @@
     }
   },
   "profiles": {
+    "findAPerson": "查找患者",
+    "openFullProfile": "打开完整档案",
     "personId": "病人ID",
     "highlightNone": "无",
     "gender": "性别",

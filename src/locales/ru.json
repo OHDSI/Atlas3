@@ -185,8 +185,7 @@
     "jobs": "Задания",
     "pathways": "Траектории когорт",
     "docs": "Руководство пользователя",
-    "analysis": "Анализ",
-    "profiles": "Профили"
+    "analysis": "Анализ"
   },
   "route": {
     "home": {
@@ -1983,6 +1982,7 @@
     }
   },
   "profiles": {
+    "openFullProfile": "Открыть полный профиль",
     "personId": "ID пациента",
     "searchConceptsToHighlight": "Поиск концептов для подсветки",
     "highlightNone": "Нет",
