@@ -43,7 +43,7 @@
       :items-per-page="itemsPerPage"
       :empty-text="t('ir.list.empty').value"
       testid="incidence-rates-table"
-      :can-copy-item="item => canCopy && !!item.id"
+      :can-copy-item="item => canCopy && !copying && !!item.id"
       :can-delete-item="item => entityAccess.canDelete(item.id)"
       :selected-tags="filters.selectedTags"
       @open="handleOpen"
@@ -101,6 +101,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useIncidenceRates } from '@/composables/useIncidenceRates'
 import { useI18n } from '@/composables/useI18n'
+import { useSingleFlight } from '@/composables/useSingleFlight'
 import { useIncidenceRateStore } from '@/stores/incidence-rate'
 import { usePermissions } from '@/composables/usePermissions'
 import { useEntityAccessFor } from '@/composables/useEntityAccess'
@@ -203,12 +204,12 @@ function handleOpen(ir: IncidenceRate) {
   if (ir.id) router.push(`/incidence-rates/${ir.id}`)
 }
 
-async function handleCopy(ir: IncidenceRate) {
+const { run: handleCopy, pending: copying } = useSingleFlight(async (ir: IncidenceRate) => {
   if (!ir.id) return
   const result = await copyIncidenceRate(ir.id)
   if (result.success && result.data.id) {
     notify.success(tv('views.incidenceRates.copied'))
-    router.push(`/incidence-rates/${result.data.id}`)
+    await router.push(`/incidence-rates/${result.data.id}`)
   } else {
     notify.danger(tv('commonErrors.copyFailed'))
     logger.error(
@@ -217,7 +218,7 @@ async function handleCopy(ir: IncidenceRate) {
       !result.success ? result.error : null
     )
   }
-}
+})
 
 function handleRemove(ir: IncidenceRate) {
   if (!ir.id) return

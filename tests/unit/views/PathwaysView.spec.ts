@@ -275,6 +275,20 @@ describe('PathwaysView', () => {
   })
 
   describe('Copy Action', () => {
+    it('makes one copy when the button is double clicked', async () => {
+      vi.mocked(listPathways).mockResolvedValue({ success: true, data: [mkPathway(1)] })
+      wrapper = mountView()
+      await flushPromises()
+
+      const copyButton = wrapper.find(`button[aria-label="${tr('common.copy')}"]`)
+      const element = copyButton.element as HTMLButtonElement
+      element.click()
+      element.click()
+      await flushPromises()
+
+      expect(copyPathway).toHaveBeenCalledTimes(1)
+    })
+
     it('copies the pathway and navigates to the new copy on success', async () => {
       vi.mocked(listPathways).mockResolvedValue({ success: true, data: [mkPathway(1)] })
       vi.mocked(copyPathway).mockResolvedValue({ success: true, data: mkPathway(99) })

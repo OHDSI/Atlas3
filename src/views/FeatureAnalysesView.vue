@@ -73,7 +73,7 @@
       :empty-text="t('featureAnalyses.list.empty').value"
       testid="feature-analyses-table"
       :can-open-item="item => !isPreset(item)"
-      :can-copy-item="item => !isPreset(item) && canCopy && !!item.id"
+      :can-copy-item="item => !isPreset(item) && canCopy && !copying && !!item.id"
       :can-delete-item="item => !isPreset(item) && entityAccess.canDelete(item.id)"
       @open="handleOpen"
       @copy="handleCopy"
@@ -187,6 +187,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useI18n } from '@/composables/useI18n'
+import { useSingleFlight } from '@/composables/useSingleFlight'
 import { useFeatureAnalyses } from '@/composables/useFeatureAnalyses'
 import { useFeatureAnalysesStore } from '@/stores/feature-analyses'
 import { usePermissions } from '@/composables/usePermissions'
@@ -332,13 +333,13 @@ function handleOpen(item: FeatureAnalysisListItem) {
   router.push(`/feature-analyses/${item.id}`)
 }
 
-async function handleCopy(item: FeatureAnalysisListItem) {
+const { run: handleCopy, pending: copying } = useSingleFlight(async (item: FeatureAnalysisListItem) => {
   if (isPreset(item)) return
   const copied = await store.copy(item.id)
   if (copied?.id) {
-    router.push(`/feature-analyses/${copied.id}`)
+    await router.push(`/feature-analyses/${copied.id}`)
   }
-}
+})
 
 async function handleDeleteClick(item: FeatureAnalysisListItem) {
   if (isPreset(item)) return
