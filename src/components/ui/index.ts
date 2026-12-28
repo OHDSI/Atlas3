@@ -1,5 +1,6 @@
 import './formControls.css'
 
+export { default as AtlasSummaryCard } from './AtlasSummaryCard.vue'
 export { default as AtlasCard } from './AtlasCard.vue'
 export { default as AtlasPageShell } from './AtlasPageShell.vue'
 export { default as AtlasCollapsibleSection } from './AtlasCollapsibleSection.vue'
