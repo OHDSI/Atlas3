@@ -17,7 +17,7 @@
     @update:items-per-page="onUpdateItemsPerPage"
   >
     <template
-      v-for="(_, name) in $slots"
+      v-for="(_, name) in slots"
       #[name]="slotProps"
     >
       <slot
@@ -29,7 +29,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, useAttrs } from 'vue'
+import { computed, ref, watch, useAttrs, useSlots, type Slots } from 'vue'
+const slots: Slots = useSlots()
 
 interface SortItem {
   key: string
