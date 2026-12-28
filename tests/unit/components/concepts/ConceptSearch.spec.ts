@@ -86,6 +86,7 @@ describe('ConceptSearch', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     store = useConceptSearchStore()
+    store.searchTerm = 'diabetes'
     vi.clearAllMocks()
     mockSearchConcepts.mockResolvedValue({ success: true, data: [] })
     mockGetConceptRecordCounts.mockResolvedValue(new Map())

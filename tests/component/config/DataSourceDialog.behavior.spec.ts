@@ -374,7 +374,8 @@ describe('DataSourceDialog dialect-specific sections', () => {
 
 describe('DataSourceDialog validation rules', () => {
   type Rule = (v: string) => true | string
-  const emptyMessage = tr('configuration.viewEdit.source.validation.empty')
+  const emptyMessage = tr('common.requiredField')
+  const invalidKeyMessage = tr('configuration.viewEdit.source.validation.invalidKey')
 
   it('requires a name', async () => {
     const wrapper = await openDialog()
@@ -390,9 +391,9 @@ describe('DataSourceDialog validation rules', () => {
     const [required, validKey] = field(wrapper, DIALOG_LABELS.key)!.findComponent({ name: 'VTextField' }).props('rules') as Rule[]
     expect(required('')).toBe(emptyMessage)
     expect(validKey('My_KEY-01')).toBe(true)
-    expect(validKey('has space')).toBe(emptyMessage)
-    expect(validKey('!lead')).toBe(emptyMessage)
-    expect(validKey('trail!')).toBe(emptyMessage)
+    expect(validKey('has space')).toBe(invalidKeyMessage)
+    expect(validKey('!lead')).toBe(invalidKeyMessage)
+    expect(validKey('trail!')).toBe(invalidKeyMessage)
     wrapper.unmount()
   })
 })

@@ -2,6 +2,7 @@ import { PluginMessageBus, HostMessage } from '@/models/PluginModels'
 import { logger } from '@/utils/logger'
 import { usePluginConceptSetChooserStore } from '@/stores/plugin-concept-set-chooser'
 import { usePluginConceptSetEditorStore } from '@/stores/plugin-concept-set-editor'
+import { usePluginUnsavedChangesStore } from '@/stores/plugin-unsaved-changes'
 
 type MessageCallback<T = unknown> = (payload: T) => void
 
@@ -160,6 +161,12 @@ export function setupGlobalMessageHandler(
           router.back()
         }
         break
+
+      case 'navigation:setDirty': {
+        const payload = (message.payload ?? {}) as { dirty?: unknown }
+        usePluginUnsavedChangesStore().setDirty(message.sourcePluginId, payload.dirty === true)
+        break
+      }
 
       case 'notification:show':
         if (notificationService) {

@@ -94,16 +94,25 @@ function buildCacheFailure(sourceKey: string, error: unknown): Error {
   return asError(error)
 }
 
+export interface BuildCacheOptions {
+  /** Share of patients to keep, in (0, 1); omit for a full copy */
+  sampleRate?: number
+}
+
 export async function buildCache(
   sourceKey: string,
-  schemaName?: string
+  schemaName?: string,
+  options: BuildCacheOptions = {}
 ): Promise<BuildCacheResponse> {
   try {
     logger.info('TrexSQL', `Starting cache build for ${sourceKey}`)
 
     const data = await trexRequest<{ message?: string }>(`/trexsql/${sourceKey}/cache`, {
       method: 'POST',
-      body: { schemaName: schemaName || sourceKey.toLowerCase() },
+      body: {
+        schemaName: schemaName || sourceKey.toLowerCase(),
+        ...(options.sampleRate !== undefined && { sampleRate: options.sampleRate }),
+      },
     })
 
     const result = BuildCacheResponseSchema.safeParse(data)
@@ -228,6 +237,23 @@ function expressionQueryFailure(sourceKey: string, key: string, error: unknown):
   return asError(error)
 }
 
+function isRange(v: unknown): v is [number, number] {
+  return Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number')
+}
+
+// Keeps the sampled-cache fields when a response fails schema validation and
+// falls back to the lenient mapping.
+function sampledEstimate(
+  data: Record<string, unknown>,
+  rangeKeys: string[]
+): { approximate?: boolean; sampleRate?: number } & Record<string, unknown> {
+  if (data.approximate !== true) return {}
+  const out: Record<string, unknown> = { approximate: true }
+  if (typeof data.sampleRate === 'number') out.sampleRate = data.sampleRate
+  for (const k of rangeKeys) if (isRange(data[k])) out[k] = data[k]
+  return out
+}
+
 export async function getPatientCount(
   sourceKey: string,
   expression: Record<string, unknown>,
@@ -257,6 +283,7 @@ export async function getPatientCount(
         cohortPatientCount: data?.cohortPatientCount ?? 0,
         totalPatientCount: data?.totalPatientCount ?? 0,
         executionTimeMs: data?.executionTimeMs ?? 0,
+        ...sampledEstimate(data ?? {}, ['cohortPatientCountRange']),
       }
       return patientCount
     }
@@ -384,6 +411,7 @@ export async function getInclusionStats(
         ? (data.ruleCounts as InclusionStatsResult['ruleCounts'])
         : [],
       executionTimeMs: Number(data?.executionTimeMs ?? 0),
+      ...sampledEstimate(data ?? {}, ['entryEventCountRange', 'finalCountRange']),
     }
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') throw error

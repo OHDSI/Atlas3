@@ -33,6 +33,7 @@ interface Props {
   label?: string
   hint?: string
   error?: string
+  optionalLabel?: string
   required?: boolean
   disabled?: boolean
   itemTitle?: string
@@ -48,6 +49,7 @@ const props = withDefaults(defineProps<Props>(), {
   label: undefined,
   hint: undefined,
   error: undefined,
+  optionalLabel: undefined,
   required: false,
   disabled: false,
   itemTitle: 'title',
@@ -67,7 +69,8 @@ defineOptions({ inheritAttrs: false })
 
 const displayLabel = computed(() => {
   if (!props.label) return undefined
-  return props.required ? `${props.label} *` : props.label
+  if (props.required) return `${props.label} *`
+  return props.optionalLabel ? `${props.label} (${props.optionalLabel})` : props.label
 })
 
 const errorMessages = computed(() => (props.error ? [props.error] : undefined))

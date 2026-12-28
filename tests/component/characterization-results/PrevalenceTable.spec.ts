@@ -39,6 +39,8 @@ function makeRow(overrides: Partial<PrevalenceStat> = {}): PrevalenceStat {
   }
 }
 
+const fiveCohorts = ['A', 'B', 'C', 'D', 'E'].map((name, index) => ({ id: index + 1, name }))
+
 describe('PrevalenceTable', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
@@ -262,6 +264,102 @@ describe('PrevalenceTable', () => {
     wrapper.unmount()
   })
 
+  it.each([3, 4])('shows %i cohorts as columns of one table without Std Diff', (cohortCount) => {
+    const cohorts = fiveCohorts.slice(0, cohortCount)
+    const perCohort = (base: number) =>
+      Object.fromEntries(cohorts.map(cohort => [String(cohort.id), base + cohort.id]))
+    const rows = [
+      makeRow({
+        covariateId: 1, covariateName: 'First', cohorts,
+        count: { [DEFAULT_STRATA_KEY]: perCohort(10) },
+        pct: { [DEFAULT_STRATA_KEY]: perCohort(20) },
+      }),
+      makeRow({
+        covariateId: 2, covariateName: 'Second', cohorts,
+        count: { [DEFAULT_STRATA_KEY]: { '1': 7 } },
+        pct: { [DEFAULT_STRATA_KEY]: { '1': 70 } },
+      }),
+    ]
+    const wrapper = mount(PrevalenceTable, {
+      props: {
+        analysisId: 100, analysisName: 'Race', rows, cohorts,
+        strataCounts: { '1': { '0': 200 } },
+      },
+      global: { plugins: [vuetify] },
+      attachTo: document.body,
+    })
+
+    const tables = wrapper.findAll('[data-testid^="char-results-prevalence-table-100-"]')
+    expect(tables).toHaveLength(1)
+    const headerRows = tables[0]!.findAll('thead tr')
+    expect(headerRows[0]!.findAll('th').map(h => h.text()).slice(2, 2 + cohortCount))
+      .toEqual(['A (N=200)', ...cohorts.slice(1).map(cohort => cohort.name)])
+    expect(wrapper.findAll('th.prevalence-table__metric')).toHaveLength(cohortCount * 2)
+    expect(wrapper.findAll('th').some(h => /Std Diff/i.test(h.text()))).toBe(false)
+
+    const bodyRows = tables[0]!.findAll('tbody tr')
+    const cells = (row: number) => bodyRows[row]!.findAll('td').map(cell => cell.text())
+    expect(cells(0).slice(2, 2 + cohortCount * 2))
+      .toEqual(cohorts.flatMap(cohort => [String(10 + cohort.id), `${(20 + cohort.id).toFixed(2)}%`]))
+    // A covariate missing from a cohort keeps its row, with blanks in that cohort's columns.
+    expect(cells(1).slice(2, 6)).toEqual(['7', '70.00%', '\u2014', '\u2014'])
+    wrapper.unmount()
+  })
+
+  it('gives every subgroup its own table with the cohorts as columns', () => {
+    const cohorts = fiveCohorts.slice(0, 3)
+    const row = makeRow({
+      cohorts,
+      strataNames: { '0': 'All strata', '7': 'Women' },
+      count: { '0': { '1': 100, '2': 50, '3': 25 }, '7': { '1': 20, '2': 10, '3': 5 } },
+      pct: { '0': { '1': 50, '2': 30, '3': 10 }, '7': { '1': 40, '2': 20, '3': 5 } },
+    })
+    const wrapper = mount(PrevalenceTable, {
+      props: { analysisId: 100, analysisName: 'Race', rows: [row], cohorts },
+      global: { plugins: [vuetify] },
+      attachTo: document.body,
+    })
+
+    const counts = (key: string) => wrapper
+      .find(`[data-testid="char-results-prevalence-table-100-comparison-${key}"]`)
+      .findAll('tbody tr td').map(cell => cell.text()).filter((_, index) => [2, 4, 6].includes(index))
+    expect(counts('0')).toEqual(['100', '50', '25'])
+    expect(counts('7')).toEqual(['20', '10', '5'])
+    wrapper.unmount()
+  })
+
+  it('sorts the cohort columns table by any cohort and narrows it to the selected cohorts', async () => {
+    const cohorts = fiveCohorts
+    const rows = [
+      makeRow({
+        covariateId: 1, covariateName: 'Higher', cohorts,
+        count: { [DEFAULT_STRATA_KEY]: { '1': 20, '2': 3, '3': 8 } },
+        pct: { [DEFAULT_STRATA_KEY]: { '1': 20, '2': 3, '3': 8 } },
+      }),
+      makeRow({
+        covariateId: 2, covariateName: 'Lower', cohorts,
+        count: { [DEFAULT_STRATA_KEY]: { '1': 10, '2': 30, '3': 18 } },
+        pct: { [DEFAULT_STRATA_KEY]: { '1': 10, '2': 30, '3': 18 } },
+      }),
+    ]
+    const wrapper = mount(PrevalenceTable, {
+      props: { analysisId: 100, analysisName: 'Race', rows, cohorts, selectedCohortIds: [1, 2, 3] },
+      global: { plugins: [vuetify] },
+      attachTo: document.body,
+    })
+
+    const tables = () => wrapper.findAll('[data-testid^="char-results-prevalence-table-100-"]')
+    expect(tables()).toHaveLength(1)
+    await wrapper.get('[data-testid="char-results-sort-count-100-overall-2"]').trigger('click')
+    expect(tables()[0]!.find('tbody tr td').text()).toBe('Lower')
+    await wrapper.get('[data-testid="char-results-sort-count-100-overall-1"]').trigger('click')
+    expect(tables()[0]!.find('tbody tr td').text()).toBe('Higher')
+
+    await wrapper.setProps({ selectedCohortIds: [] })
+    expect(tables()).toHaveLength(5)
+    wrapper.unmount()
+  })
+
   it('emits explore on the explore button click', async () => {
     const row = makeRow()
     const wrapper = mount(PrevalenceTable, {
@@ -303,16 +401,13 @@ describe('PrevalenceTable', () => {
   })
 
   it('synchronizes the pagers beneath each cohort table', async () => {
-    const cohorts = [
-      { id: 1, name: 'A' },
-      { id: 2, name: 'B' },
-      { id: 3, name: 'C' },
-    ]
+    const cohorts = fiveCohorts
+    const values = Object.fromEntries(cohorts.map(cohort => [String(cohort.id), 1]))
     const rows = Array.from({ length: 26 }, (_, index) => makeRow({
       covariateId: index + 1,
       cohorts,
-      count: { [DEFAULT_STRATA_KEY]: { '1': 1, '2': 1, '3': 1 } },
-      pct: { [DEFAULT_STRATA_KEY]: { '1': 1, '2': 1, '3': 1 } },
+      count: { [DEFAULT_STRATA_KEY]: values },
+      pct: { [DEFAULT_STRATA_KEY]: values },
     }))
     const wrapper = mount(PrevalenceTable, {
       props: { analysisId: 100, analysisName: 'Race', rows, cohorts },
@@ -321,28 +416,26 @@ describe('PrevalenceTable', () => {
     })
 
     const pagers = wrapper.findAllComponents({ name: 'ResultsTablePagination' })
-    expect(pagers).toHaveLength(3)
+    expect(pagers).toHaveLength(5)
     await pagers[0]!.vm.$emit('update:page', 2)
-    expect(pagers.map(pager => pager.props('page'))).toEqual([2, 2, 2])
+    expect(pagers.map(pager => pager.props('page'))).toEqual([2, 2, 2, 2, 2])
     wrapper.unmount()
   })
 
   it('sorts every cohort table together and toggles only ascending and descending', async () => {
-    const cohorts = [
-      { id: 1, name: 'A' },
-      { id: 2, name: 'B' },
-      { id: 3, name: 'C' },
-    ]
+    const cohorts = fiveCohorts
+    const higher = { '1': 20, '2': 3, '3': 8, '4': 1, '5': 1 }
+    const lower = { '1': 10, '2': 30, '3': 18, '4': 2, '5': 2 }
     const rows = [
       makeRow({
         covariateId: 1, covariateName: 'Higher', cohorts,
-        count: { [DEFAULT_STRATA_KEY]: { '1': 20, '2': 3, '3': 8 } },
-        pct: { [DEFAULT_STRATA_KEY]: { '1': 20, '2': 3, '3': 8 } },
+        count: { [DEFAULT_STRATA_KEY]: higher },
+        pct: { [DEFAULT_STRATA_KEY]: higher },
       }),
       makeRow({
         covariateId: 2, covariateName: 'Lower', cohorts,
-        count: { [DEFAULT_STRATA_KEY]: { '1': 10, '2': 30, '3': 18 } },
-        pct: { [DEFAULT_STRATA_KEY]: { '1': 10, '2': 30, '3': 18 } },
+        count: { [DEFAULT_STRATA_KEY]: lower },
+        pct: { [DEFAULT_STRATA_KEY]: lower },
       }),
     ]
     const wrapper = mount(PrevalenceTable, {
@@ -354,16 +447,16 @@ describe('PrevalenceTable', () => {
     const countHeader = () => wrapper.get('[data-testid="char-results-sort-count-100-overall-1"]')
     await countHeader().trigger('click')
     const tables = wrapper.findAll('[data-testid^="char-results-prevalence-table-100-"]')
-    expect(tables.map(table => table.find('tbody tr td').text())).toEqual(['Higher', 'Higher', 'Higher'])
+    expect(tables.map(table => table.find('tbody tr td').text())).toEqual(Array(5).fill('Higher'))
     expect(countHeader().attributes('aria-sort')).toBe('descending')
 
     await countHeader().trigger('click')
-    expect(tables.map(table => table.find('tbody tr td').text())).toEqual(['Lower', 'Lower', 'Lower'])
+    expect(tables.map(table => table.find('tbody tr td').text())).toEqual(Array(5).fill('Lower'))
     expect(countHeader().attributes('aria-sort')).toBe('ascending')
 
     const pctHeader = () => wrapper.get('[data-testid="char-results-sort-pct-100-overall-1"]')
     await pctHeader().trigger('click')
-    expect(tables.map(table => table.find('tbody tr td').text())).toEqual(['Higher', 'Higher', 'Higher'])
+    expect(tables.map(table => table.find('tbody tr td').text())).toEqual(Array(5).fill('Higher'))
     expect(pctHeader().attributes('aria-sort')).toBe('descending')
     expect(countHeader().attributes('aria-sort')).toBeUndefined()
     wrapper.unmount()

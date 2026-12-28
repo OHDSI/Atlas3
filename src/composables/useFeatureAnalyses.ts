@@ -6,6 +6,7 @@
  * refresh action, and per-type counts so the list view can build facets
  * without poking at internals.
  */
+import { pageItems } from '@/utils/page-items'
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 
@@ -26,9 +27,7 @@ export function useFeatureAnalyses() {
    * Filtered + paginated slice for the current page.
    */
   const paginatedFeatureAnalyses = computed<FeatureAnalysisListItem[]>(() => {
-    const start = (pagination.page.value - 1) * pagination.itemsPerPage.value
-    const end = start + pagination.itemsPerPage.value
-    return filteredFeatureAnalyses.value.slice(start, end)
+    return pageItems(filteredFeatureAnalyses.value, pagination.page.value, pagination.itemsPerPage.value)
   })
 
   /**

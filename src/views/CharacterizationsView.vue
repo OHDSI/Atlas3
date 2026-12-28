@@ -45,7 +45,7 @@
       :items-per-page="itemsPerPage"
       :empty-text="t('cc.list.empty').value"
       testid="characterizations-table"
-      :can-copy-item="item => canCopy && !!item.id"
+      :can-copy-item="item => canCopy && !copying && !!item.id"
       :can-delete-item="item => entityAccess.canDelete(item.id)"
       :selected-tags="store.filters.selectedTags"
       @open="handleOpen"
@@ -55,24 +55,16 @@
     />
 
     <template
-      v-if="!loading && totalItems > itemsPerPage"
+      v-if="!loading && totalItems > 0"
       #pagination
     >
-      <AtlasButton
-        variant="ghost"
-        :disabled="!canGoPrevious"
-        @click="previousPage"
-      >
-        {{ t('datatable.language.paginate.previous') }}
-      </AtlasButton>
-      <span class="characterizations-view__range">{{ rangeDisplay }}</span>
-      <AtlasButton
-        variant="ghost"
-        :disabled="!canGoNext"
-        @click="nextPage"
-      >
-        {{ t('configuration.userImport.wizard.buttons.next') }}
-      </AtlasButton>
+      <ListPagination
+        :page="page"
+        :items-per-page="itemsPerPage"
+        :total-items="totalItems"
+        @update:page="setPage"
+        @update:items-per-page="setItemsPerPage"
+      />
     </template>
   </AnalysisListLayout>
 
@@ -103,11 +95,13 @@
 </template>
 
 <script setup lang="ts">
+import { pageItems } from '@/utils/page-items'
 import { AtlasButton, AtlasDialog } from '@/components/ui'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useI18n } from '@/composables/useI18n'
+import { useSingleFlight } from '@/composables/useSingleFlight'
 import { useCharacterizations } from '@/composables/useCharacterizations'
 import { useCharacterizationStore } from '@/stores/characterization'
 import { usePermissions } from '@/composables/usePermissions'
@@ -117,6 +111,7 @@ import type { CharacterizationListItem } from '@/models/characterization.types'
 import AnalysisListLayout from '@/components/analysis/AnalysisListLayout.vue'
 import AnalysisDataTable from '@/components/analysis/AnalysisDataTable.vue'
 import ConceptSetFilters from '@/components/concepts/ConceptSetFilters.vue'
+import ListPagination from '@/components/shared/ListPagination.vue'
 import EntityImportButton from '@/components/shared/EntityImportButton.vue'
 import { importCharacterization } from '@/services/characterization.service'
 import { useNotifications } from '@/stores/notifications'
@@ -140,11 +135,8 @@ const {
   totalItems,
   page,
   itemsPerPage,
-  canGoPrevious,
-  canGoNext,
-  rangeDisplay,
-  nextPage,
-  previousPage,
+  setPage,
+  setItemsPerPage,
   refresh,
 } = useCharacterizations()
 
@@ -174,8 +166,7 @@ const sortedCharacterizations = computed(() => {
 })
 
 const paginatedCharacterizations = computed(() => {
-  const start = (page.value - 1) * itemsPerPage.value
-  return sortedCharacterizations.value.slice(start, start + itemsPerPage.value)
+  return pageItems(sortedCharacterizations.value, page.value, itemsPerPage.value)
 })
 
 const headers = computed(() => [
@@ -210,12 +201,12 @@ function handleOpen(item: CharacterizationListItem) {
   router.push(`/characterizations/${item.id}`)
 }
 
-async function handleCopy(item: CharacterizationListItem) {
+const { run: handleCopy, pending: copying } = useSingleFlight(async (item: CharacterizationListItem) => {
   const copied = await store.copy(item.id)
   if (copied?.id) {
-    router.push(`/characterizations/${copied.id}`)
+    await router.push(`/characterizations/${copied.id}`)
   }
-}
+})
 
 function handleDeleteClick(item: CharacterizationListItem) {
   selectedCC.value = item
@@ -260,11 +251,4 @@ defineExpose({ importDesign, onImported })
   max-width: 360px;
   flex: 1 1 280px;
 }
-
-.characterizations-view__range {
-  font-size: 0.875rem;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  padding: 0 12px;
-}
-
 </style>

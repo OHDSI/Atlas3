@@ -10,6 +10,7 @@ import type { Version, VersionedAsset } from '@/components/versions/types'
 import { getPathway, assignPathwayTag, unassignPathwayTag } from '@/services/pathway.service'
 import type { Tag } from '@/models/webapi.types'
 import { getPathwayVersion } from '@/services/pathway-versions.service'
+import { isNameTooLong } from '@/utils/asset-name'
 import { logger } from '@/utils/logger'
 import { assignedTags, syncAssetTags } from '@/utils/asset-tags'
 import { useI18n } from '@/composables/useI18n'
@@ -239,6 +240,8 @@ export const usePathwayStore = defineStore('pathway', () => {
     }
     if (!p.name || p.name.trim() === '') {
       errors.push({ field: 'name', message: tv('commonErrors.nameRequired'), severity: 'error' })
+    } else if (isNameTooLong(p.name)) {
+      errors.push({ field: 'name', message: tv('commonErrors.lengthValidation'), severity: 'error' })
     }
     if (p.targetCohorts.length === 0) {
       errors.push({

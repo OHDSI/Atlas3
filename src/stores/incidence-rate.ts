@@ -23,6 +23,7 @@ import {
 } from '@/services/incidence-rate.service'
 import type { Tag } from '@/models/webapi.types'
 import { getIncidenceRateVersion } from '@/services/incidence-rate-versions.service'
+import { isNameTooLong } from '@/utils/asset-name'
 import { logger } from '@/utils/logger'
 import { assignedTags, syncAssetTags } from '@/utils/asset-tags'
 import { useI18n } from '@/composables/useI18n'
@@ -359,6 +360,8 @@ export const useIncidenceRateStore = defineStore('incidence-rate', () => {
     }
     if (!ir.name || ir.name.trim() === '') {
       errors.push({ field: 'name', message: tv('commonErrors.nameRequired'), severity: 'error' })
+    } else if (isNameTooLong(ir.name)) {
+      errors.push({ field: 'name', message: tv('commonErrors.lengthValidation'), severity: 'error' })
     }
     if (!ir.expression?.timeAtRisk) {
       errors.push({ field: 'expression', message: tv('incidenceRate.validation.designIncomplete'), severity: 'error' })
@@ -468,7 +471,11 @@ export const useIncidenceRateStore = defineStore('incidence-rate', () => {
   }
 
   const canSave = computed(
-    () => isDirty.value && !!currentIR.value?.name?.trim() && !isPreviewMode.value
+    () =>
+      isDirty.value &&
+      !!currentIR.value?.name?.trim() &&
+      !isNameTooLong(currentIR.value.name) &&
+      !isPreviewMode.value
   )
   const canGenerate = computed(
     () =>

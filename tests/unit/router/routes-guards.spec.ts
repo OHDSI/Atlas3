@@ -47,7 +47,10 @@ vi.mock('@/stores/incidence-rate', () => ({
   useIncidenceRateStore: () => irStore,
 }))
 
+import { createPinia, setActivePinia } from 'pinia'
 import { routes } from '@/router/routes'
+import { useNotifications } from '@/stores/notifications'
+import { tr } from '../../helpers/i18n-mock'
 
 const stub = defineComponent({ render: () => h('div') })
 
@@ -73,6 +76,7 @@ function makeRouter() {
 
 describe('version-preview beforeEnter guards', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     cohortStore.loadVersionPreview.mockReset()
     cohortStore.clearPreviewVersion.mockReset()
     conceptSetsStore.loadVersionPreview.mockReset()
@@ -82,6 +86,22 @@ describe('version-preview beforeEnter guards', () => {
     irStore.loadVersionPreview.mockReset()
     irStore.clearPreviewVersion.mockReset()
   })
+
+  it.each(['/cohortdefinition/42/version/99', '/conceptset/9/version/99'])(
+    'says that the version in %s could not be opened',
+    async path => {
+      cohortStore.loadVersionPreview.mockRejectedValue(new Error('not found'))
+      conceptSetsStore.loadVersionPreview.mockRejectedValue(new Error('not found'))
+      await makeRouter().push(path)
+      expect(useNotifications().liveItems).toEqual([
+        expect.objectContaining({
+          severity: 'warning',
+          title: tr('versions.unavailable', { version: '99' }),
+          message: tr('versions.showingCurrent'),
+        }),
+      ])
+    }
+  )
 
   describe('cohort-version-preview', () => {
     it('loads a version preview for a numeric :version', async () => {

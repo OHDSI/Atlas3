@@ -140,6 +140,28 @@ describe('FeatureAnalysisSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it('parses the null aggregate WebAPI returns for demographic criteria', () => {
+    const result = FeatureAnalysisSchema.safeParse({
+      id: 4,
+      name: 'Adults',
+      type: 'CRITERIA_SET',
+      statType: 'DISTRIBUTION',
+      domain: 'DEMOGRAPHICS',
+      design: [
+        {
+          id: 1,
+          name: 'Age over 18',
+          criteriaType: 'DemographicCriteria',
+          aggregate: null,
+          expression: { Age: { Value: 18, Op: 'gt', Extent: null }, Gender: null },
+        },
+      ],
+      conceptSets: [],
+    })
+    expect(result.success).toBe(true)
+    expect(result.data).toMatchObject({ design: [{ name: 'Age over 18', aggregate: undefined }] })
+  })
+
   it('parses a CUSTOM_FE feature analysis (design is SQL string)', () => {
     const fa = {
       name: 'Custom drug-era covariate',
