@@ -366,6 +366,7 @@ import CohortToolbarStatus from './CohortToolbarStatus.vue'
 import AtlasActionToolbar from '@/components/ui/AtlasActionToolbar.vue'
 import { nextConceptSetId } from '@/utils/concept-set-id'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import { isNameTooLong } from '@/utils/asset-name'
 import ConceptSetsListDialog from './ConceptSetsListDialog.vue'
 import CohortJsonDialog from './CohortJsonDialog.vue'
 import CohortSqlDialog from './CohortSqlDialog.vue'
@@ -626,7 +627,12 @@ const canSavePermission = computed(() =>
 // as warnings, and generation refuses an unsaved/invalid design on its own.
 const saving = ref(false)
 const canSave = computed(() => {
-  return !saving.value && cohortName.value.trim().length > 0 && canSavePermission.value
+  return (
+    !saving.value &&
+    cohortName.value.trim().length > 0 &&
+    !isNameTooLong(cohortName.value) &&
+    canSavePermission.value
+  )
 })
 
 const saveDisabledReason = computed<string>(() =>
@@ -634,6 +640,7 @@ const saveDisabledReason = computed<string>(() =>
     entity: tv('const.entityName.cohort'),
     isNew: cohortId.value === null,
     hasName: cohortName.value.trim().length > 0,
+    nameTooLong: isNameTooLong(cohortName.value),
     hasPermission: canSavePermission.value,
     isSaving: saving.value,
     isPreviewing: isPreviewingVersion.value,

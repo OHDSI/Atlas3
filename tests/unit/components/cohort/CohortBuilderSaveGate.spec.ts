@@ -202,6 +202,24 @@ describe('CohortBuilder save gate (issue #262)', () => {
     expect(saveCohortDefinition).not.toHaveBeenCalled()
   })
 
+  it('refuses a name longer than the 255 characters WebAPI stores', async () => {
+    const wrapper = createWrapper()
+    await wrapper.vm.$nextTick()
+    const vm = wrapper.vm as unknown as Vm
+
+    vm.cohortName = 'x'.repeat(255)
+    await wrapper.vm.$nextTick()
+    expect(vm.canSave).toBe(true)
+
+    vm.cohortName = 'x'.repeat(256)
+    await wrapper.vm.$nextTick()
+    expect(vm.canSave).toBe(false)
+
+    const { saveCohortDefinition } = await import('@/services/cohort-definition.service')
+    await expect(vm.handleSave()).resolves.toEqual({ error: expect.stringMatching(/255/) })
+    expect(saveCohortDefinition).not.toHaveBeenCalled()
+  })
+
   it('no longer shows unsaved changes while Save is disabled', async () => {
     const wrapper = createWrapper()
     await wrapper.vm.$nextTick()

@@ -40,6 +40,7 @@ import {
   getMappedSourceCodes,
 } from '@/services/concept-search.service'
 import { useWebAPIStore } from '@/stores/webapi'
+import { withNameSuffix } from '@/utils/asset-name'
 import { logger } from '@/utils/logger'
 import { syncAssetTags } from '@/utils/asset-tags'
 import { toggleTagFilter } from '@/utils/asset-tags'
@@ -370,11 +371,11 @@ export const useConceptSetsStore = defineStore('concept-sets', () => {
       }
 
       const existingNames = new Set(conceptSets.value.map(set => set.name))
-      const baseName = `${source.name} (copy)`
+      const baseName = withNameSuffix(source.name, ' (copy)')
       let name = baseName
       let copyNumber = 2
       while (existingNames.has(name)) {
-        name = `${baseName} ${copyNumber++}`
+        name = withNameSuffix(source.name, ` (copy) ${copyNumber++}`)
       }
 
       const created = await createConceptSet({

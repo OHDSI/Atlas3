@@ -18,6 +18,7 @@
         :readonly="!currentPathway || !canEdit"
         class="pathway-builder__title-input"
         data-testid="pathway-builder-name"
+        @keydown.enter.prevent
         @input="onTitleInput"
       />
     </template>
@@ -277,6 +278,7 @@ import { assignedTags } from '@/utils/asset-tags'
 import type { VersionsConfig, VersionsTableItem } from '@/components/versions/types'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
+import { isNameTooLong } from '@/utils/asset-name'
 import type { Tag } from '@/models/webapi.types'
 
 const store = usePathwayStore()
@@ -292,6 +294,7 @@ const saveDisabledReason = computed<string>(() =>
     entity: tv('const.entityName.pathway'),
     isNew: !currentPathway.value?.id,
     hasName: true,
+    nameTooLong: isNameTooLong(currentPathway.value?.name),
     hasPermission: true,
     isPreviewing: isPreviewMode.value,
     hasValidationErrors: store.hasErrors,
@@ -489,6 +492,8 @@ onBeforeUnmount(() => {
 
 function onTitleInput(event: Event) {
   const target = event.target as HTMLTextAreaElement
+  // The field wraps long names, but a name is a single line.
+  if (/[\r\n]/.test(target.value)) target.value = target.value.replace(/\s*[\r\n]+\s*/g, ' ')
   store.updateMeta({ name: target.value })
 }
 
