@@ -3,7 +3,7 @@
  *
  * For each phenotype from the OHDSI PhenotypeLibrary repo:
  * 1. Import the cohort JSON via the UI Import dialog
- * 2. Save immediately (no changes) → capture BASELINE expression
+ * 2. Rename and save (expression unchanged) → capture BASELINE expression
  * 3. Compare IMPORTED vs BASELINE — fidelity check: did import+save
  *    preserve every field of the original phenotype definition?
  * 4. Add one inclusion rule, save
@@ -270,11 +270,13 @@ test.describe('PhenotypeLibrary Integration Tests', () => {
         await waitForStableElement(saveBtn, settleTimeout)
       }
       await expect(saveBtn).toBeVisible({ timeout: settleTimeout })
-      // Every library definition has an entry event, so a disabled Save is a
-      // failure; checking once and skipping hid slow enables under load.
+      // Save is enabled only for changes, so rename the cohort to save the
+      // imported expression untouched. Every library definition has an entry
+      // event, so a disabled Save after the rename is a failure.
+      await page.locator('.cohort-builder-view__title-input').fill(`${phenotype.name} (saved)`)
       await expect(saveBtn).toBeEnabled({ timeout: settleTimeout })
 
-      // ── Step 4: Save immediately → capture BASELINE ──────────────────
+      // ── Step 4: Save the renamed cohort → capture BASELINE ───────────
       const baselineExpression = await captureNextSaveExpression(page, async () => {
         await page.locator('[data-testid="save-cohort-btn"]').click()
       })

@@ -64,9 +64,14 @@ function mountEditor(pinia: ReturnType<typeof createPinia>, conceptSet?: Record<
   })
 }
 
-async function save(wrapper: ReturnType<typeof mountEditor>) {
+async function renameAndSave(wrapper: ReturnType<typeof mountEditor>, name: string) {
   await flushPromises()
-  await wrapper.find('[data-testid="cs-editor-primary-btn"]').trigger('click')
+  const save = () => wrapper.get('[data-testid="cs-editor-primary-btn"]')
+  expect(save().attributes('disabled')).toBeDefined()
+  await wrapper.get('input').setValue(name)
+  await flushPromises()
+  expect(save().attributes('disabled')).toBeUndefined()
+  await save().trigger('click')
   await flushPromises()
 }
 
@@ -84,7 +89,8 @@ describe('ConceptSetEditor save messages', () => {
     vi.spyOn(store, 'update').mockResolvedValue({ id: 2, name: 'Diabetes', items: [] } as never)
     vi.spyOn(store, 'syncTags').mockResolvedValue({ success: true } as never)
 
-    await save(mountEditor(pinia, { id: 2, name: 'Diabetes', items: [], tags: [] }))
+    const wrapper = mountEditor(pinia, { id: 2, name: 'Original', items: [], tags: [] })
+    await renameAndSave(wrapper, 'Diabetes')
 
     expect(notify.success).toHaveBeenCalledWith('Concept set saved')
     expect(notify.danger).not.toHaveBeenCalled()
@@ -96,9 +102,7 @@ describe('ConceptSetEditor save messages', () => {
     vi.spyOn(store, 'syncTags').mockResolvedValue({ success: true } as never)
 
     const wrapper = mountEditor(pinia)
-    await flushPromises()
-    await wrapper.find('input').setValue('New set')
-    await save(wrapper)
+    await renameAndSave(wrapper, 'New set')
 
     expect(notify.success).toHaveBeenCalledWith('Concept set created')
   })
@@ -107,7 +111,8 @@ describe('ConceptSetEditor save messages', () => {
     const store = useConceptSetsStore()
     vi.spyOn(store, 'update').mockResolvedValue(null as never)
 
-    await save(mountEditor(pinia, { id: 2, name: 'Diabetes', items: [], tags: [] }))
+    const wrapper = mountEditor(pinia, { id: 2, name: 'Original', items: [], tags: [] })
+    await renameAndSave(wrapper, 'Diabetes')
 
     expect(notify.danger).toHaveBeenCalled()
     expect(notify.success).not.toHaveBeenCalled()

@@ -218,9 +218,13 @@
               {{ t('common.close') }}
             </AtlasButton>
 
+            <UnsavedChangesIndicator
+              v-if="showUnsavedIndicator"
+              data-testid="cs-editor-unsaved-indicator"
+            />
             <DisabledReasonTooltip :reason="isPreviewing && canWrite ? '' : saveDisabledReason">
               <AtlasButton
-                :disabled="loading || (isPreviewing ? !canWrite : !formValid || !canSubmit)"
+                :disabled="loading || (isPreviewing ? !canWrite : !formValid || !canSubmit || !hasChangesToSave)"
                 :loading="loading"
                 data-testid="cs-editor-primary-btn"
                 @click="embedded ? onApply() : isPreviewing ? requestSavePreviewAsCurrent() : onSave()"
@@ -441,7 +445,7 @@
   <TagSelectionDialog
     v-model="showTagsDialog"
     :selected-tags="selectedTags"
-    @update:selected-tags="selectedTags = $event"
+    @update:selected-tags="onTagsChanged"
   />
 
   <EntityAccessDialog
@@ -891,6 +895,7 @@ import { useNotifications } from '@/stores/notifications'
 import { usePermissions } from '@/composables/usePermissions'
 import { useEntityAccess } from '@/composables/useEntityAccess'
 import DisabledReasonTooltip from '@/components/shared/DisabledReasonTooltip.vue'
+import UnsavedChangesIndicator from '@/components/shared/UnsavedChangesIndicator.vue'
 import { resolveSaveDisabledReason } from '@/utils/save-disabled-reason'
 import { isConceptMissing, type ConceptSet, type ConceptSetListItem, type Concept, type ConceptSetItem, type ConceptAddFlags } from '@/models/concept-set.types'
 import type { VersionsConfig, VersionsTableItem, User } from '@/components/versions/types'
@@ -993,6 +998,13 @@ const notify = useNotifications()
 const formValid = ref(false)
 const loading = ref(false)
 const hasUnsavedChanges = ref(false)
+// Save and Create are offered only once there is something to save. Apply in
+// an embedded editor hands the set back to its parent, which saves it, so it
+// stays available.
+const hasChangesToSave = computed(() => props.embedded || hasUnsavedChanges.value)
+const showUnsavedIndicator = computed(
+  () => !props.embedded && !isPreviewing.value && hasUnsavedChanges.value
+)
 const editorScope = getCurrentScope()
 const editorClosed = () => editorScope?.active === false
 let editRevision = 0
@@ -1080,6 +1092,11 @@ const showSavePreviewConfirm = ref(false)
 const showTagsDialog = ref(false)
 const showAccessDialog = ref(false)
 const selectedTags = ref<Tag[]>([])
+function onTagsChanged(tags: Tag[]) {
+  selectedTags.value = tags
+  markEdited()
+}
+
 const loadedTags = ref<Tag[]>([])
 // Bulk paste (IDs) dialog state.
 const showPasteDialog = ref(false)
@@ -1348,7 +1365,8 @@ watch(
       form.value = {
         name: newSet.name || '',
       }
-      hasUnsavedChanges.value = false
+      // A name entered in the creation dialog is already an unsaved edit.
+      hasUnsavedChanges.value = isPagePresentation.value && !isEditMode.value && !!form.value.name.trim()
     } else {
       // Reset form for new concept set
       form.value = {
