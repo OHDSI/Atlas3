@@ -59,8 +59,8 @@ export function transformDashboardReport(raw: DashboardAPIResponse): DashboardRe
       intervalIndex: a.intervalIndex,
       countValue: a.countValue,
     })),
-    unit: tv('columns.personCount'),
-    seriesName: tv('columns.personCount'),
+    unit: tv('dataSources.charts.persons'),
+    seriesName: tv('dataSources.charts.persons'),
     xAxisLabel: tv('columns.age'),
   }
 
@@ -91,14 +91,14 @@ export function transformDashboardReport(raw: DashboardAPIResponse): DashboardRe
         xAxisType: 'time' as const,
         series: [
           {
-            name: tv('dataSources.charts.observationCount'),
+            name: tv('dataSources.charts.persons'),
             data: sorted.map(o => o.countValue || 0),
           },
         ],
       }
     })(),
     xAxisLabel: tv('dataSources.charts.month'),
-    yAxisLabel: tv('columns.count'),
+    yAxisLabel: tv('dataSources.charts.persons'),
   }
 
   return {
@@ -370,8 +370,8 @@ export function transformPersonReport(
         intervalSize: 1,
         offset: 0,
         bins: [],
-        unit: tv('columns.personCount'),
-        seriesName: tv('columns.personCount'),
+        unit: tv('dataSources.charts.persons'),
+        seriesName: tv('dataSources.charts.persons'),
         xAxisLabel: tv('dataSources.personReport.yearOfBirth'),
       }
     }
@@ -391,8 +391,8 @@ export function transformPersonReport(
       intervalSize,
       offset,
       bins,
-      unit: tv('columns.personCount'),
-      seriesName: tv('columns.personCount'),
+      unit: tv('dataSources.charts.persons'),
+      seriesName: tv('dataSources.charts.persons'),
       xAxisLabel: tv('dataSources.personReport.yearOfBirth'),
     }
   })()
@@ -507,8 +507,8 @@ export function transformObservationPeriodReport(
               countValue: i.countValue ?? 0,
             }))
             .sort((a, b) => a.intervalIndex - b.intervalIndex),
-          unit: tv('columns.personCount'),
-          seriesName: tv('columns.personCount'),
+          unit: tv('dataSources.charts.persons'),
+          seriesName: tv('dataSources.charts.persons'),
           xAxisLabel: tv('columns.age'),
         }
       : undefined
@@ -534,8 +534,8 @@ export function transformObservationPeriodReport(
             intervalSize: inYears ? intervalSizeDays / DAYS_PER_YEAR : intervalSizeDays,
             offset: 0,
             bins,
-            unit: tv('columns.personCount'),
-            seriesName: tv('columns.personCount'),
+            unit: tv('dataSources.charts.persons'),
+            seriesName: tv('dataSources.charts.persons'),
             xAxisLabel: inYears
               ? tv('dataSources.observationPeriodReport.years')
               : tv('dataSources.observationPeriodReport.days'),

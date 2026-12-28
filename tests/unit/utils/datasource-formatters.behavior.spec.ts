@@ -71,8 +71,8 @@ describe('transformDashboardReport output shape', () => {
         intervalSize: 1,
         offset: 0,
         bins: [{ intervalIndex: 5, countValue: 9 }],
-        unit: 'Person Count',
-        seriesName: 'Person Count',
+        unit: 'Persons',
+        seriesName: 'Persons',
         xAxisLabel: 'Age',
       },
       cumulativeObservation: {
@@ -86,9 +86,9 @@ describe('transformDashboardReport output shape', () => {
         categories: ['', '202301', '202302'],
         monthCodes: [0, 202301, 202302],
         xAxisType: 'time',
-        series: [{ name: 'Observation Count', data: [7, 0, 20] }],
+        series: [{ name: 'Persons', data: [7, 0, 20] }],
         xAxisLabel: 'Month',
-        yAxisLabel: 'Count',
+        yAxisLabel: 'Persons',
       },
     })
     expect(cumulative[0]).toEqual({ xLengthOfObservation: 60, yPercentPersons: 0.5 })
@@ -280,8 +280,8 @@ describe('transformPersonReport', () => {
       intervalSize: 1,
       offset: 0,
       bins: [],
-      unit: 'Person Count',
-      seriesName: 'Person Count',
+      unit: 'Persons',
+      seriesName: 'Persons',
       xAxisLabel: 'Year of Birth',
     })
   })
@@ -301,8 +301,8 @@ describe('transformPersonReport', () => {
         { intervalIndex: 1, countValue: 10 },
         { intervalIndex: 3, countValue: 30 },
       ],
-      unit: 'Person Count',
-      seriesName: 'Person Count',
+      unit: 'Persons',
+      seriesName: 'Persons',
       xAxisLabel: 'Year of Birth',
     })
   })
@@ -332,8 +332,8 @@ describe('transformObservationPeriodReport', () => {
         { intervalIndex: 20, countValue: 2 },
         { intervalIndex: 40, countValue: 4 },
       ],
-      unit: 'Person Count',
-      seriesName: 'Person Count',
+      unit: 'Persons',
+      seriesName: 'Persons',
       xAxisLabel: 'Age',
     })
   })
@@ -362,8 +362,8 @@ describe('transformObservationPeriodReport', () => {
         { intervalIndex: 0, countValue: 5 },
         { intervalIndex: 40, countValue: 1 },
       ],
-      unit: 'Person Count',
-      seriesName: 'Person Count',
+      unit: 'Persons',
+      seriesName: 'Persons',
       xAxisLabel: 'Years',
     })
   })

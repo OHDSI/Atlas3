@@ -1117,9 +1117,7 @@
       "personsWithContinuousObservationByYear": "年別の連続観察対象者数",
       "observationPeriodsPerPerson": "1人あたり観察期間数",
       "personsWithContinuousObservationByMonth": "月別の連続観察対象者数",
-      "people": "人数",
       "days": "日数",
-      "percentOfPopulation": "母集団に占める割合",
       "years": "年数",
       "date": "日付"
     },
@@ -1155,7 +1153,13 @@
     },
     "charts": {
       "records": "レコード",
-      "persons": "人数"
+      "persons": "人数",
+      "ageYears": "年齢（歳）",
+      "distinctConcepts": "異なるコンセプト数",
+      "recordsOrMore": "レコード数（x件以上）",
+      "percentOfPersons": "人数の割合（%）",
+      "date": "日付",
+      "days": "日数"
     }
   },
   "search": {

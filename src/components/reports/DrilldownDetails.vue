@@ -108,6 +108,7 @@
             <v-card-text>
               <BoxPlotChart
                 :data="data.ageAtFirstOccurrence"
+                :y-axis-label="t('dataSources.charts.ageYears').value"
                 :height="400"
                 data-testid="drilldown-ageAtFirstOccurrence"
               />
@@ -127,6 +128,7 @@
             <v-card-text>
               <BoxPlotChart
                 :data="data.lengthOfEra"
+                :y-axis-label="t('dataSources.charts.days').value"
                 :height="400"
                 data-testid="drilldown-lengthOfEra"
               />
@@ -245,6 +247,8 @@
             <v-card-text>
               <BarChart
                 :data="data.byFrequency"
+                :x-axis-label="t('dataSources.charts.recordsOrMore').value"
+                :y-axis-label="t('dataSources.charts.percentOfPersons').value"
                 :height="400"
                 data-testid="drilldown-byFrequency"
               />
@@ -334,6 +338,7 @@ function formatTimeSeriesData(timeSeriesData: TimeSeriesData[]): UILineChartData
         data: timeSeriesData.map(d => d.value),
       },
     ],
+    xAxisLabel: tv('dataSources.charts.date'),
     yAxisLabel: tv('dataSources.drilldown.chartFormat.prevalencePer1000People'),
   }
 }

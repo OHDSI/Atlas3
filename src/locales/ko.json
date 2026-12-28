@@ -899,11 +899,9 @@
       "personsWithContinuousObservationByYear": "연도별 연속 관찰 환자 수",
       "observationPeriodsPerPerson": "환자당 관찰기간",
       "personsWithContinuousObservationByMonth": "월별 연속 관찰 환자 수",
-      "people": "환자 수",
       "days": "일 수",
-      "percentOfPopulation": "인구 비율",
       "years": "년",
-      "date": "일"
+      "date": "날짜"
     },
     "personReport": {
       "ethnicity": "민족",
@@ -937,7 +935,13 @@
     },
     "charts": {
       "records": "기록 수",
-      "persons": "환자수"
+      "persons": "환자수",
+      "ageYears": "나이(세)",
+      "distinctConcepts": "고유 컨셉 수",
+      "recordsOrMore": "기록 수(x개 이상)",
+      "percentOfPersons": "환자 비율(%)",
+      "date": "날짜",
+      "days": "일 수"
     }
   },
   "search": {

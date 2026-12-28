@@ -48,6 +48,7 @@ const props = withDefaults(
   defineProps<{
     data: BoxPlotData[]
     title?: string
+    yAxisLabel?: string
     loading?: boolean
     height?: number
     showExport?: boolean
@@ -55,6 +56,7 @@ const props = withDefaults(
   }>(),
   {
     title: undefined,
+    yAxisLabel: undefined,
     loading: false,
     height: 400,
     showExport: true,
@@ -91,7 +93,7 @@ const chartOption = computed(() => {
     return {}
   }
 
-  return boxPlotChartOptions(props.data, props.title)
+  return boxPlotChartOptions(props.data, props.title, props.yAxisLabel)
 })
 
 /**

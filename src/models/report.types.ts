@@ -394,6 +394,8 @@ export interface BarChartData {
   categories: string[] // X-axis labels
   values: number[] // Y-axis values
   unit?: string // Unit label (e.g., "People", "Count")
+  xAxisLabel?: string
+  yAxisLabel?: string // Defaults to unit
 }
 
 export interface PieChartData {
@@ -492,8 +494,8 @@ export interface WebAPIDrilldownRaw {
   observationsByQualifier?: WebAPIConceptCount[]
   /**
    * Frequency-distribution histogram. WebAPI returns `xCount`
-   * (number of records) and `yNumPersons` (how many people had
-   * that many records). Same shape Atlas 2.15 reads in
+   * (number of records) and `yNumPersons` (despite its name, the
+   * percentage of persons with at least that many records). Same shape Atlas 2.15 reads in
    * components/reports/reportDrilldown.js → parseFrequencyDistribution.
    * Both fields are optional so we tolerate older WebAPI builds.
    */

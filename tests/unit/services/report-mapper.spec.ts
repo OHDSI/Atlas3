@@ -1361,6 +1361,20 @@ describe('report-mapper', () => {
       })
     })
 
+    it('orders byFrequency by record count', () => {
+      const raw: WebAPIDrilldownRaw = {
+        frequencyDistribution: [
+          { xCount: 10, yNumPersons: 0.4 },
+          { xCount: 2, yNumPersons: 23.6 },
+          { xCount: 1, yNumPersons: 59.6 }
+        ]
+      }
+
+      const result = mapDrilldownReport(raw, base.conceptId, base.conceptName, base.conceptPath, 'procedure')
+
+      expect(result.byFrequency).toEqual({ categories: ['1', '2', '10'], values: [59.6, 23.6, 0.4] })
+    })
+
     it('omits breakdowns that are absent', () => {
       const result = mapDrilldownReport({}, base.conceptId, base.conceptName, base.conceptPath, 'visit')
       expect(result.byUnit).toBeUndefined()

@@ -50,11 +50,6 @@
     >
       <MultiLineChart
         :data="data.cumulativeObservation"
-        :x-axis-label="t('dataSources.observationPeriodReport.days').value"
-        :y-axis-label="
-          t('dataSources.observationPeriodReport.percentOfPopulation')
-            .value
-        "
         data-testid="cumulative-observation-chart"
       />
     </ChartSection>
@@ -69,7 +64,7 @@
       <MultiLineChart
         :data="data.observedByMonth"
         :x-axis-label="t('dataSources.observationPeriodReport.date').value"
-        :y-axis-label="t('dataSources.observationPeriodReport.people').value"
+        :y-axis-label="t('dataSources.charts.persons').value"
         data-testid="observed-by-month-chart"
       />
     </ChartSection>
@@ -81,6 +76,7 @@
     >
       <BoxPlotChart
         :data="data.ageByGender"
+        :y-axis-label="t('dataSources.charts.ageYears').value"
         :height="400"
         data-testid="age-by-gender-chart"
       />
@@ -93,6 +89,7 @@
     >
       <BoxPlotChart
         :data="data.durationByGender"
+        :y-axis-label="t('dataSources.observationPeriodReport.days').value"
         :height="400"
         data-testid="duration-by-gender-chart"
       />
@@ -107,6 +104,7 @@
     >
       <BoxPlotChart
         :data="data.durationByAgeDecile"
+        :y-axis-label="t('dataSources.observationPeriodReport.days').value"
         :height="400"
         data-testid="duration-by-age-decile-chart"
       />
@@ -121,8 +119,8 @@
     >
       <BarChart
         :data="data.personsWithContinuousObsByYear"
-        :x-axis-label="t('dataSources.observationPeriodReport.years').value"
-        :y-axis-label="t('dataSources.observationPeriodReport.people').value"
+        :x-axis-label="t('components.charts.year').value"
+        :y-axis-label="t('dataSources.charts.persons').value"
         data-testid="persons-continuous-by-year-chart"
       />
     </ChartSection>

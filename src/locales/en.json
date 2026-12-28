@@ -1355,11 +1355,10 @@
       "percentage": "Percentage",
       "genderDistribution": "Gender Distribution",
       "years": "Years",
-      "observations": "Observations",
       "metric": "Metric",
       "ageGroupGender": "Age Group / Gender",
       "year": "Year",
-      "prevalencePer1000": "Prevalence Per 1000 People"
+      "prevalencePer1000": "Prevalence per 1000 Persons"
     },
     "analysisDataTable": {
       "empty": "No items yet."
@@ -1581,20 +1580,20 @@
       "deathByType": "Death by Type",
       "deathPrevalenceByAgeGenderYear": "Death Prevalence by Age, Gender, Year",
       "deathPrevalenceByMonth": "Death Prevalence by Month",
-      "prevalencePer1000People": "Prevalence Per 1000 People",
+      "prevalencePer1000People": "Prevalence per 1000 Persons",
       "noDataTitle": "No death data available",
       "noDataSubtitle": "This data source has no death records to report on."
     },
     "drilldown": {
       "ageAtFirstOccurrence": "Age at First Occurrence",
       "chartFormat": {
-        "prevalencePer1000People": "Prevalence per 1000 People"
+        "prevalencePer1000People": "Prevalence per 1000 Persons"
       },
       "frequencyDistribution": "Frequency Distribution",
       "prevalenceByMonth": "Prevalence by Month"
     },
     "headingTitle": "Data Sources",
-    "numberOfPeople": "Number of People",
+    "numberOfPeople": "Number of Persons",
     "observationPeriodReport": {
       "ageAtFirstObservation": "Age at First Observation",
       "ageByGender": "Age by Gender",
@@ -1605,9 +1604,7 @@
       "personsWithContinuousObservationByYear": "Persons With Continuous Observation By Year",
       "observationPeriodsPerPerson": "Observation Periods per Person",
       "personsWithContinuousObservationByMonth": "Persons With Continuous Observation By Month",
-      "people": "People",
       "days": "Days",
-      "percentOfPopulation": "Percent of Population",
       "years": "Years",
       "date": "Date",
       "noDataTitle": "No observation period data available",
@@ -1652,13 +1649,17 @@
     "charts": {
       "percentOfPersons": "Percent of Persons",
       "month": "Month",
-      "observationCount": "Observation Count",
       "total": "Total",
       "records": "Records",
       "unknown": "Unknown",
       "cumulativePercent": "Cumulative %",
       "persons": "Persons",
-      "prevalencePer1000": "Prevalence per 1000"
+      "prevalencePer1000": "Prevalence per 1000",
+      "ageYears": "Age (years)",
+      "distinctConcepts": "Distinct Concepts",
+      "recordsOrMore": "Records (x or more)",
+      "date": "Date",
+      "days": "Days"
     }
   },
   "search": {

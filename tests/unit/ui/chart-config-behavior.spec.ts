@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
+import { color } from 'echarts/core'
 import {
   CHART_COLORS,
   CHART_SUBTLE_TEXT,
@@ -360,7 +361,7 @@ describe('dashboardGenderPieOptions', () => {
   it('formats the tooltip with count and percentage labels', () => {
     const opts = asOpts(dashboardGenderPieOptions([{ name: 'MALE', value: 1 }]))
     expect(opts.tooltip.formatter({ name: 'MALE', value: 1200, percent: 48.25 })).toBe(
-      '<strong>MALE</strong><br/>Count: 1.2k<br/>Percentage: 48.3%'
+      '<strong>MALE</strong><br/>Persons: 1.2k<br/>Percentage: 48.3%'
     )
     expect(opts.series[0].label?.formatter).toBe('{b}\n{d}%')
   })
@@ -409,8 +410,8 @@ describe('dashboardAgeBarOptions', () => {
     const unit = asOpts(dashboardAgeBarOptions({ ...base, bins, unit: 'u' }))
     expect(unit.series[0].name).toBe('u')
     const plain = asOpts(dashboardAgeBarOptions({ ...base, bins }))
-    expect(plain.series[0].name).toBe('Count')
-    expect(plain.yAxis.name).toBe('Person Count')
+    expect(plain.series[0].name).toBe('Persons')
+    expect(plain.yAxis.name).toBe('Persons')
     expect(plain.xAxis.name).toBe('Age')
   })
 
@@ -418,11 +419,11 @@ describe('dashboardAgeBarOptions', () => {
     const bins = [{ intervalIndex: 0, countValue: 1 }]
     const ranged = asOpts(dashboardAgeBarOptions({ ...base, bins }))
     expect(ranged.tooltip.formatter({ data: [10, 20, 1500] })).toBe(
-      '<strong>Age: 10 - 20</strong><br/>Count: 1.5k'
+      '<strong>Age: 10 - 20</strong><br/>Persons: 1.5k'
     )
     expect(ranged.tooltip.formatter({})).toBe('')
     const single = asOpts(dashboardAgeBarOptions({ intervalSize: 1, offset: 0, bins, xAxisLabel: 'Days' }))
-    expect(single.tooltip.formatter({ data: [2.5, 3.5, 4] })).toBe('<strong>Days: 2.5</strong><br/>Count: 4')
+    expect(single.tooltip.formatter({ data: [2.5, 3.5, 4] })).toBe('<strong>Days: 2.5</strong><br/>Persons: 4')
   })
 
   it('rounds fractional x ticks to one decimal', () => {
@@ -446,7 +447,7 @@ describe('dashboardCumulativeLineOptions', () => {
   it('formats the tooltip with default or supplied axis labels', () => {
     const opts = asOpts(dashboardCumulativeLineOptions(data))
     expect(opts.tooltip.formatter({ value: [2, 0.5] })).toBe(
-      '<strong>Years: 2</strong><br/>Percentage: 50.0%'
+      '<strong>Years: 2</strong><br/>Percent of Persons: 50.0%'
     )
     const labelled = asOpts(dashboardCumulativeLineOptions({ ...data, xAxisLabel: 'Days', yAxisLabel: 'Share' }))
     expect(labelled.tooltip.formatter([{ value: [3, 0.25] }])).toBe('<strong>Days: 3</strong><br/>Share: 25.0%')
@@ -463,8 +464,8 @@ describe('dashboardCumulativeLineOptions', () => {
     const opts = asOpts(dashboardCumulativeLineOptions(data))
     expect(opts.series[1].itemStyle?.color).toBe(CHART_COLORS[1])
     expect(opts.series[1].areaStyle?.color.colorStops.map(s => s.color)).toEqual([
-      CHART_COLORS[1] + '50',
-      CHART_COLORS[1] + '10',
+      color.modifyAlpha(CHART_COLORS[1]!, 0.31),
+      color.modifyAlpha(CHART_COLORS[1]!, 0.06),
     ])
   })
 })
@@ -482,10 +483,10 @@ describe('dashboardObservationMonthLineOptions', () => {
   it('formats the tooltip as MM/YYYY with an SI count', () => {
     const opts = asOpts(dashboardObservationMonthLineOptions(data))
     expect(opts.tooltip.formatter({ value: [Date.UTC(2003, 2, 1), 1500] })).toBe(
-      '<strong>03/2003</strong><br/>Observations: 1.5k'
+      '<strong>03/2003</strong><br/>Persons: 1.5k'
     )
     expect(opts.tooltip.formatter([{ value: [Date.UTC(2010, 11, 1), 7] }])).toBe(
-      '<strong>12/2010</strong><br/>Observations: 7'
+      '<strong>12/2010</strong><br/>Persons: 7'
     )
   })
 
@@ -493,7 +494,7 @@ describe('dashboardObservationMonthLineOptions', () => {
     const opts = asOpts(dashboardObservationMonthLineOptions(data))
     expect(opts.xAxis.type).toBe('time')
     expect(opts.xAxis.name).toBe('Month')
-    expect(opts.yAxis.name).toBe('Observation Count')
+    expect(opts.yAxis.name).toBe('Persons')
     expect(axisFmt(opts.yAxis)(5e6)).toBe('5.0M')
     expect(opts.series[1].type).toBe('line')
     expect(opts.series[1].itemStyle?.color).toBe(CHART_COLORS[1])
@@ -610,7 +611,7 @@ describe('trellisChartOptions', () => {
       min: 1,
       max: 8,
       gridIndex: 0,
-      name: 'Prevalence Per 1000 People',
+      name: 'Prevalence per 1000 Persons',
       nameLocation: 'middle',
       nameRotate: 90,
       position: 'left',

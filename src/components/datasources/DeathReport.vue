@@ -14,6 +14,7 @@
         <ChartSection :title="t('dataSources.deathReport.ageAtDeath').value">
           <BoxPlotChart
             :data="data.ageAtDeath"
+            :y-axis-label="t('dataSources.charts.ageYears').value"
             :title="
               t('dataSources.deathReport.ageAtDeath').value
             "
