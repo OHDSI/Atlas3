@@ -1462,6 +1462,7 @@ async function onSave() {
         return
       }
       hasUnsavedChanges.value = false
+      notify.success(tv(updating ? 'conceptSets.updated' : 'conceptSets.created'))
       emit('save', result)
       if (!isPagePresentation.value) {
         emit('update:modelValue', false)
