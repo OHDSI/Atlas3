@@ -1698,6 +1698,7 @@ export function boxPlotChartOptions(
 ): EChartsOption {
   trackChartTheme()
   const categories = data.map(d => d.category)
+  const rotated = categories.length > 5
 
   // Convert data to ECharts boxplot format: [min, Q1, median, Q3, max]
   const boxData = data.map(d => [d.min, d.p25, d.median, d.p75, d.max])
@@ -1755,6 +1756,14 @@ export function boxPlotChartOptions(
       bottom: '15%',
       top: title ? '15%' : '10%',
     },
+    // Use the widest label that fits each category's share of the 80% grid,
+    // leaving 8px between labels. ECharts rechecks these widths on resize.
+    media: rotated
+      ? []
+      : [40, 72, 112, 152, 232, 312, 472].map(width => ({
+          query: { minWidth: width === 40 ? 0 : ((width + 8) * categories.length) / 0.8 },
+          option: { xAxis: { axisLabel: { width } } },
+        })),
     xAxis: {
       type: 'category',
       data: categories,
@@ -1765,7 +1774,13 @@ export function boxPlotChartOptions(
       },
       axisLabel: {
         formatter: '{value}',
-        rotate: categories.length > 5 ? 45 : 0,
+        interval: 0,
+        rotate: rotated ? 45 : 0,
+        // Keep dense, angled labels on one line. Horizontal names can use
+        // three lines. The box tooltip still uses the full category name.
+        ...(rotated
+          ? { width: 52, overflow: 'truncate', hideOverlap: true }
+          : { overflow: 'break', lineHeight: 14, height: 42, lineOverflow: 'truncate' }),
       },
       splitLine: {
         show: false,
