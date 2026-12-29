@@ -39,6 +39,10 @@ vi.mock('@/locales/ja.json', () => ({
   },
 }))
 
+vi.mock('@/locales/fr.json', () => ({
+  default: { common: { save: 'Enregistrer' } },
+}))
+
 vi.mock('@/locales/ko.json', () => ({
   default: { common: { save: '저장' } },
 }))
@@ -61,6 +65,7 @@ const mockLocales = [
 // Mirrors BUNDLED_LOCALES in src/stores/locale.ts (ja deliberately last).
 const bundledLocales = [
   { code: 'en', name: 'English' },
+  { code: 'fr', name: 'Français' },
   { code: 'ko', name: '한국어' },
   { code: 'ru', name: 'Русский' },
   { code: 'zh', name: '中文' },
